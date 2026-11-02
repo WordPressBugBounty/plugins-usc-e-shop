@@ -140,6 +140,7 @@ class PAYPAL_CP_SETTLEMENT {
 				add_action( 'usces_action_member_submenu_list', array( $this, 'e_update_settlement' ) );
 				add_filter( 'usces_filter_member_submenu_list', array( $this, 'update_settlement' ), 10, 2 );
 				add_action( 'usces_action_pre_delete_memberdata', array( $this, 'delete_member' ) );
+				add_filter( 'usces_filter_acting_return_module_matched', array( $this, 'acting_return_module_matched' ), 10, 3 );
 			}
 			add_filter( 'usces_filter_confirm_inform', array( $this, 'confirm_inform' ), 10, 5 );
 			add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_scripts' ) );
@@ -3583,6 +3584,22 @@ jQuery( document ).ready( function( $ ) {
 	}
 
 	/**
+	 * カード決済の戻りを PayPal CP の戻りとして認める.
+	 * usces_filter_acting_return_module_matched
+	 *
+	 * @param  bool   $matched       Whether the return matches the selected payment module.
+	 * @param  string $return_acting Acting value of the return.
+	 * @param  string $settlement    Settlement of the selected payment method.
+	 * @return bool
+	 */
+	public function acting_return_module_matched( $matched, $return_acting, $settlement ) {
+		if ( 'acting_paypal_card' === $settlement && 'paypal_card' === $return_acting ) {
+			$matched = true;
+		}
+		return $matched;
+	}
+
+	/**
 	 * 決済完了ページ制御
 	 * usces_filter_check_acting_return_results
 	 *
@@ -5038,7 +5055,7 @@ jQuery.event.add( window, "load", function() {
 			$acting_status = $this->get_acting_status( $order_id, $tracking_id );
 			if ( ! empty( $acting_status ) ) {
 				$class  = ' paypal-' . strtolower( $acting_status );
-				$detail = '<td>' . $value . '<span class="acting-status' . $class . '">' . __( $acting_status, 'usces' ) . '</span></td>';
+				$detail = '<td>' . esc_html( $value ) . '<span class="acting-status' . $class . '">' . __( $acting_status, 'usces' ) . '</span></td>';
 			}
 		}
 		return $detail;

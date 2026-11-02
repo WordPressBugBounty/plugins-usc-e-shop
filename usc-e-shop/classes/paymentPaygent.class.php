@@ -5618,7 +5618,7 @@ jQuery( document ).ready( function( $ ) {
 				if ( isset( $acting_opts['ope'] ) && 'public' == $acting_opts['ope'] ) {
 					$email = trim( $entry['customer']['mailaddress1'] );
 					if ( ! empty( $entry['customer']['tel'] ) ) {
-						$phone = '"phone": "' . str_replace( '-', '', mb_convert_kana( $entry['customer']['tel'], 'a', 'UTF-8' ) ) . '"' . "\n";
+						$phone = '"phone": ' . wp_json_encode( str_replace( '-', '', mb_convert_kana( $entry['customer']['tel'], 'a', 'UTF-8' ) ) ) . "\n";
 					} else {
 						$phone = '';
 					}
@@ -5628,7 +5628,7 @@ jQuery( document ).ready( function( $ ) {
 				}
 				$name1 = $entry['customer']['name1'] . ' ' . $entry['customer']['name2'];
 				if ( ! empty( $entry['customer']['name3'] ) ) {
-					$name2 = '"name2": "' . $entry['customer']['name3'] . ' ' . $entry['customer']['name4'] . '",' . "\n";
+					$name2 = '"name2": ' . wp_json_encode( $entry['customer']['name3'] . ' ' . $entry['customer']['name4'] ) . ',' . "\n";
 				} else {
 					$name2 = '';
 				}
@@ -5660,19 +5660,19 @@ jQuery( document ).ready( function( $ ) {
 								$zip   = $msa_zip;
 							} elseif ( 1 == $idx_msa ) {
 								$additional_shipping_addresses .= '"additional_shipping_addresses": [{' . "\n";
-								$additional_shipping_addresses .= "\t\t\t\t" . '"line1": "' . trim( $destination_info['msa_address3'] ) . '",' . "\n";
-								$additional_shipping_addresses .= "\t\t\t\t" . '"line2": "' . trim( $destination_info['msa_address2'] ) . '",' . "\n";
-								$additional_shipping_addresses .= "\t\t\t\t" . '"city": "' . trim( $destination_info['msa_address1'] ) . '",' . "\n";
-								$additional_shipping_addresses .= "\t\t\t\t" . '"state": "' . trim( $destination_info['msa_pref'] ) . '",' . "\n";
-								$additional_shipping_addresses .= "\t\t\t\t" . '"zip": "' . $msa_zip . '"' . "\n";
+								$additional_shipping_addresses .= "\t\t\t\t" . '"line1": ' . wp_json_encode( trim( $destination_info['msa_address3'] ) ) . ',' . "\n";
+								$additional_shipping_addresses .= "\t\t\t\t" . '"line2": ' . wp_json_encode( trim( $destination_info['msa_address2'] ) ) . ',' . "\n";
+								$additional_shipping_addresses .= "\t\t\t\t" . '"city": ' . wp_json_encode( trim( $destination_info['msa_address1'] ) ) . ',' . "\n";
+								$additional_shipping_addresses .= "\t\t\t\t" . '"state": ' . wp_json_encode( trim( $destination_info['msa_pref'] ) ) . ',' . "\n";
+								$additional_shipping_addresses .= "\t\t\t\t" . '"zip": ' . wp_json_encode( $msa_zip ) . "\n";
 								$additional_shipping_addresses .= "\t\t\t" . '}';
 							} else {
 								$additional_shipping_addresses .= ',' . "\n\t\t\t" . '{' . "\n";
-								$additional_shipping_addresses .= "\t\t\t\t" . '"line1": "' . trim( $destination_info['msa_address3'] ) . '",' . "\n";
-								$additional_shipping_addresses .= "\t\t\t\t" . '"line2": "' . trim( $destination_info['msa_address2'] ) . '",' . "\n";
-								$additional_shipping_addresses .= "\t\t\t\t" . '"city": "' . trim( $destination_info['msa_address1'] ) . '",' . "\n";
-								$additional_shipping_addresses .= "\t\t\t\t" . '"state": "' . trim( $destination_info['msa_pref'] ) . '",' . "\n";
-								$additional_shipping_addresses .= "\t\t\t\t" . '"zip": "' . $msa_zip . '"' . "\n";
+								$additional_shipping_addresses .= "\t\t\t\t" . '"line1": ' . wp_json_encode( trim( $destination_info['msa_address3'] ) ) . ',' . "\n";
+								$additional_shipping_addresses .= "\t\t\t\t" . '"line2": ' . wp_json_encode( trim( $destination_info['msa_address2'] ) ) . ',' . "\n";
+								$additional_shipping_addresses .= "\t\t\t\t" . '"city": ' . wp_json_encode( trim( $destination_info['msa_address1'] ) ) . ',' . "\n";
+								$additional_shipping_addresses .= "\t\t\t\t" . '"state": ' . wp_json_encode( trim( $destination_info['msa_pref'] ) ) . ',' . "\n";
+								$additional_shipping_addresses .= "\t\t\t\t" . '"zip": ' . wp_json_encode( $msa_zip ) . "\n";
 								$additional_shipping_addresses .= "\t\t\t" . '}';
 							}
 							$idx_msa++;
@@ -5757,8 +5757,8 @@ function paidyPay() {
 		"currency": "JPY",
 		"store_name": "<?php echo esc_html( get_option( 'blogname' ) ); ?>",
 		"buyer": {
-			"email": "<?php echo esc_js( $email ); ?>",
-			"name1": "<?php echo esc_js( $name1 ); ?>",
+			"email": <?php echo wp_json_encode( $email ); ?>,
+			"name1": <?php echo wp_json_encode( $name1 ); ?>,
 			<?php wel_esc_script_e( $name2 ); ?>
 			<?php wel_esc_script_e( $phone ); ?>
 		},
@@ -5776,11 +5776,11 @@ function paidyPay() {
 			"tax": <?php wel_esc_script_e( $tax ); ?>
 		},
 		"shipping_address": {
-			"line1": "<?php echo esc_js( $line1 ); ?>",
-			"line2": "<?php echo esc_js( $line2 ); ?>",
-			"city": "<?php echo esc_js( $city ); ?>",
-			"state": "<?php echo esc_js( $state ); ?>",
-			"zip": "<?php echo esc_js( $zip ); ?>"
+			"line1": <?php echo wp_json_encode( $line1 ); ?>,
+			"line2": <?php echo wp_json_encode( $line2 ); ?>,
+			"city": <?php echo wp_json_encode( $city ); ?>,
+			"state": <?php echo wp_json_encode( $state ); ?>,
+			"zip": <?php echo wp_json_encode( $zip ); ?>
 		}
 	};
 	paidyHandler.launch( payload );

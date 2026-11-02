@@ -61,7 +61,7 @@ jQuery( function($) {';
 	selected_delivery_method = \'' . $selected_delivery_method . '\';';
 	if ( isset( $usces_entries['order']['delivery_date'] ) ) {
 		$html .= '
-	selected_delivery_date = \'' . $usces_entries['order']['delivery_date'] . '\';';
+	selected_delivery_date = \'' . esc_js( $usces_entries['order']['delivery_date'] ) . '\';';
 	}
 
 	/* ItemShipping of goods that are in the cart.(カートに入っている商品の発送日目安) */

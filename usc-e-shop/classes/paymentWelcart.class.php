@@ -3585,11 +3585,11 @@ jQuery(document).ready( function( $ ) {
 			$latest_log = $this->get_acting_latest_log( $order_id . '_' . $trans_id );
 			if ( isset( $latest_log['OperateId'] ) ) {
 				$class  = ( ctype_digit( substr( $latest_log['OperateId'], 0, 1 ) ) ) ? ' card-' . mb_strtolower( substr( $latest_log['OperateId'], 1 ) ) : ' card-' . $latest_log['OperateId'];
-				$detail = '<td>' . $value . '<span class="acting-status' . $class . '">' . $this->get_operate_name( $latest_log['OperateId'] ) . '</span></td>';
+				$detail = '<td>' . esc_html( $value ) . '<span class="acting-status' . $class . '">' . $this->get_operate_name( $latest_log['OperateId'] ) . '</span></td>';
 			} elseif ( defined( 'WCEX_AUTO_DELIVERY' ) ) {
 				$regular_id = $usces->get_order_meta_value( 'regular_id', $order_id );
 				if ( ! empty( $regular_id ) && empty( $trans_id ) ) {
-					$detail = '<td>' . $value . '<span class="acting-status card-error">' . __( 'Card unregistered', 'usces' ) . '</span></td>';
+					$detail = '<td>' . esc_html( $value ) . '<span class="acting-status card-error">' . __( 'Card unregistered', 'usces' ) . '</span></td>';
 				}
 			}
 		} elseif ( 'acting_welcart_conv' === $acting_flg ) {
@@ -3597,20 +3597,20 @@ jQuery(document).ready( function( $ ) {
 			$expiration = $this->check_paylimit( $order_id, $trans_id );
 			if ( $expiration ) {
 				if ( ! $usces->is_status( 'receipted', $order_data['order_status'] ) ) {
-					$detail = '<td>' . $value . '<span class="acting-status conv-expiration">' . __( 'Expired', 'usces' ) . '</span></td>';
+					$detail = '<td>' . esc_html( $value ) . '<span class="acting-status conv-expiration">' . __( 'Expired', 'usces' ) . '</span></td>';
 				}
 			} else {
 				$latest_log = $this->get_acting_latest_log( $order_id . '_' . $trans_id );
 				if ( isset( $latest_log['OperateId'] ) && '2Del' === $latest_log['OperateId'] ) {
-					$detail = '<td>' . $value . '<span class="acting-status conv-del">' . __( 'Canceled', 'usces' ) . '</span></td>';
+					$detail = '<td>' . esc_html( $value ) . '<span class="acting-status conv-del">' . __( 'Canceled', 'usces' ) . '</span></td>';
 				} else {
 					$management_status = apply_filters( 'usces_filter_management_status', get_option( 'usces_management_status' ) );
 					if ( $usces->is_status( 'noreceipt', $value ) ) {
-						$detail = '<td>' . $value . '<span class="acting-status conv-noreceipt">' . esc_html( $management_status['noreceipt'] ) . '</span></td>';
+						$detail = '<td>' . esc_html( $value ) . '<span class="acting-status conv-noreceipt">' . esc_html( $management_status['noreceipt'] ) . '</span></td>';
 					} elseif ( $usces->is_status( 'receipted', $value ) ) {
-						$detail = '<td>' . $value . '<span class="acting-status conv-receipted">' . esc_html( $management_status['receipted'] ) . '</span></td>';
+						$detail = '<td>' . esc_html( $value ) . '<span class="acting-status conv-receipted">' . esc_html( $management_status['receipted'] ) . '</span></td>';
 					} else {
-						$detail = '<td>' . $value . '</td>';
+						$detail = '<td>' . esc_html( $value ) . '</td>';
 					}
 				}
 			}
@@ -3619,7 +3619,7 @@ jQuery(document).ready( function( $ ) {
 			$latest_log = $this->get_acting_latest_log( $order_id . '_' . $trans_id );
 			if ( isset( $latest_log['OperateId'] ) ) {
 				$class  = ( ctype_digit( substr( $latest_log['OperateId'], 0, 2 ) ) ) ? ' card-' . mb_strtolower( substr( $latest_log['OperateId'], 2 ) ) : ' card-' . $latest_log['OperateId'];
-				$detail = '<td>' . $value . '<span class="acting-status' . $class . '">' . $this->get_operate_name( $latest_log['OperateId'] ) . '</span></td>';
+				$detail = '<td>' . esc_html( $value ) . '<span class="acting-status' . $class . '">' . $this->get_operate_name( $latest_log['OperateId'] ) . '</span></td>';
 			}
 		}
 		return $detail;

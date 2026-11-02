@@ -787,6 +787,7 @@ function usces_action_acting_transaction() {
 
 		} else {
 			if ( isset( $data['CVS'] ) && isset( $data['SHNO'] ) ) { /* 決済 */
+				DIGITALCHECK_SETTLEMENT::get_instance()->acting_notice_ip_guard( $data );
 				$table_meta_name = $wpdb->prefix . 'usces_order_meta';
 				$query           = $wpdb->prepare( "SELECT `order_id` FROM $table_meta_name WHERE `meta_key` = %s AND `meta_value` = %s", 'SID', $sid );
 				$order_id        = $wpdb->get_var( $query );
@@ -924,6 +925,11 @@ function usces_action_acting_transaction() {
 
 		/* AnotherLane credit */
 	} elseif ( isset( $_REQUEST['SiteId'] ) && isset( $_REQUEST['TransactionId'] ) && isset( $_REQUEST['Result'] ) ) {
+		// AnotherLane のカード決済を利用していないサイトでは受け付けない.
+		if ( ! ANOTHERLANE_SETTLEMENT::get_instance()->is_activate_card() || empty( $usces->options['acting_settings']['anotherlane']['siteid'] ) ) {
+			exit;
+		}
+
 		$data = array();
 		foreach ( $_REQUEST as $key => $value ) {
 			$data[ $key ] = $value;

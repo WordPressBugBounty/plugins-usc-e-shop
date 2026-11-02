@@ -1992,11 +1992,10 @@ jQuery(document).ready(function($) {
 	}
 
 	/**
-	 * 決済結果通知（zeus_conv / zeus_bank）の送信元IPを検証する
+	 * 決済結果通知（zeus_card の Secure Link / zeus_conv / zeus_bank）の送信元IPを検証する
 	 *
 	 * 許可IP以外からのリクエストはエラーログを残して処理を終了する
-	 * 入金状態を変更するサーバー間通知でのみ呼び出すこと
-	 * ブラウザ戻りを伴う zeus_card では呼び出さない
+	 * 受注登録や入金状態を変更するサーバー間通知でのみ呼び出すこと
 	 *
 	 * @return void
 	 */
@@ -2046,6 +2045,22 @@ jQuery(document).ready(function($) {
 			}
 
 			if ( 'OK' === $data['result'] ) {
+				// Secure API の受注は決済リクエストの処理の中で登録するため、ここでは登録しない.
+				$acting_opts = $this->get_acting_settings();
+				if ( 1 !== (int) $acting_opts['connection'] ) {
+					$log = array(
+						'acting' => $data['acting'],
+						'key'    => $data['sendpoint'],
+						'result' => 'NOTICE NOT ACCEPTED',
+						'data'   => $data,
+					);
+					usces_save_order_acting_error( $log );
+					header( 'HTTP/1.0 200 OK' );
+					die( 'error2' );
+				}
+
+				$this->acting_notice_ip_guard();
+
 				$order_data = usces_restore_order_acting_data( $data['sendpoint'] );
 				$order_id   = $this->get_order_id( $data['sendpoint'] );
 				if ( empty( $order_id ) && ! empty( $order_data ) ) {
@@ -3496,10 +3511,10 @@ jQuery(document).ready(function($) {
 				$history .= '<tr>';
 				$history .= '<td class="num">' . $num . '</td>';
 				$history .= '<td class="datetime">' . $data['datetime'] . '</td>';
-				$history .= '<td class="transactionid">' . $order_no . '</td>';
+				$history .= '<td class="transactionid">' . esc_html( $order_no ) . '</td>';
 				$history .= '<td class="status">' . $status_name . '</td>';
 				$history .= '<td class="amount">' . $amount . '</td>';
-				$history .= '<td class="result' . $class . '">' . $err_result . '</td>';
+				$history .= '<td class="result' . $class . '">' . esc_html( $err_result ) . '</td>';
 				$history .= '</tr>';
 				$num--;
 			}
@@ -4809,6 +4824,7 @@ jQuery(document).ready(function($) {
 		} else {
 			if ( ! wp_verify_nonce( $_REQUEST['_nonce'], $acting_flg ) ) {
 				wp_redirect( USCES_CART_URL );
+				exit();
 			}
 		}
 
@@ -5256,7 +5272,7 @@ jQuery(document).ready(function($) {
 				break;
 
 			case 'zeus_conv':
-				if ( $results['acting_return'] ) {
+				if ( $results['acting_return'] && ! empty( $results['wctid'] ) ) {
 					$results[0] = 1;
 				} else {
 					$results[0] = 0;
@@ -5506,7 +5522,7 @@ jQuery(document).ready(function($) {
 				<a href="' . USCES_CUSTOMER_URL . '">もう一度決済を行う 》</a><br />';
 			} else {
 				if ( isset( $_GET['err_code'] ) ) {
-					$form .= '<br />エラーコード：' . filter_input( INPUT_GET, 'err_code' );
+					$form .= '<br />エラーコード：' . esc_html( filter_input( INPUT_GET, 'err_code' ) );
 				}
 				$form .= '<br />
 				カード番号を再入力する場合はこちらをクリックしてください。<br />
@@ -5595,7 +5611,7 @@ jQuery(document).ready(function($) {
 			$l10n .= "'zeus_howpay': '" . $acting_opts['howpay'] . "',\n";
 			$l10n .= "'zeus_thisyear': '" . date_i18n( 'Y' ) . "',\n";
 			$l10n .= "'zeus_pcid': '" . $pcid . "',\n";
-			$l10n .= "'zeus_partofcard': '" . $partofcard . "',\n";
+			$l10n .= "'zeus_partofcard': '" . esc_js( $partofcard ) . "',\n";
 			if ( ! empty( $pcid ) && ! empty( $partofcard ) ) {
 				$member_update_settlement = add_query_arg(
 					array(
@@ -5620,7 +5636,7 @@ jQuery(document).ready(function($) {
 				$l10n       .= "'zeus_thisyear': '" . date_i18n( 'Y' ) . "',\n";
 				$l10n       .= "'zeus_thismonth': '" . date_i18n( 'm' ) . "',\n";
 				$l10n       .= "'zeus_pcid': '" . $pcid . "',\n";
-				$l10n       .= "'zeus_partofcard': '" . $partofcard . "',\n";
+				$l10n       .= "'zeus_partofcard': '" . esc_js( $partofcard ) . "',\n";
 				$l10n       .= "'zeus_card_error': '" . __( 'Credit card information is not appropriate.', 'usces' ) . "',\n";
 				$l10n       .= "'zeus_3ds': '" . $acting_opts['3dsecur'] . "',\n";
 			}

@@ -2643,7 +2643,7 @@ jQuery( document ).ready( function( $ ) {
 						$status_name = $this->get_status_name( $acting_status );
 						break;
 				}
-				$detail = '<td>' . $value . '<span class="acting-status' . $class . '">' . $status_name . '</span></td>';
+				$detail = '<td>' . esc_html( $value ) . '<span class="acting-status' . $class . '">' . $status_name . '</span></td>';
 			}
 		}
 		return $detail;

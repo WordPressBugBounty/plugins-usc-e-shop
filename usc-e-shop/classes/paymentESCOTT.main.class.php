@@ -1393,6 +1393,7 @@ class ESCOTT_MAIN {
 
 		if ( ! wp_verify_nonce( $_REQUEST['_nonce'], $acting_flg ) ) {
 			wp_redirect( USCES_CART_URL );
+			exit();
 		}
 
 		$transaction_date = $this->get_transaction_date();
@@ -1912,7 +1913,7 @@ class ESCOTT_MAIN {
 			$error_message = array_unique( $error_message );
 			if ( 0 < count( $error_message ) ) {
 				$html .= '<div class="error_page_mesage">
-					<p>' . __( 'Error code', 'usces' ) . ' : ' . wp_unslash( $_REQUEST['ResponseCd'] ) . '</p>';
+					<p>' . __( 'Error code', 'usces' ) . ' : ' . esc_html( wp_unslash( $_REQUEST['ResponseCd'] ) ) . '</p>';
 				foreach ( $error_message as $message ) {
 					$html .= '<p>' . $message . '</p>';
 				}

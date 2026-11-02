@@ -312,6 +312,7 @@ console.log(res);
 			$("#uscestabs_item_img #wel-img-pict-id").val(elm_img.attr('data-id'));
 		},
 		save_pict_info: function ( field ) {
+			var post_id = $('#uscestabs_item_images #wel_image_post_id').val();
 			var pict_id = $("#uscestabs_item_img #wel-img-pict-id").val();
 			var ol_elm = $("#uscestabs_item_img .subpict #wel-pict-" + pict_id);
 			var old_val = ol_elm.attr('data-' + field);
@@ -323,6 +324,7 @@ console.log(res);
 				s.data = {
 					'action': 'wel_item_image_ajax',
 					'mode': 'save_pict_info',
+					'post_id': post_id,
 					'pict_id': pict_id,
 					'field': field,
 					'value' : val,

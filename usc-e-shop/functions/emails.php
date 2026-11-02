@@ -543,11 +543,11 @@ function usces_get_thanksmail_htmlbody( $args ) {
 	}
 	$msg_shipping .= '<tr>';
 	$msg_shipping .= '<td style="padding: 0 0 10px; text-align: left; width: 100px; font-weight: normal; vertical-align: text-top;">' . __( 'Delivery date', 'usces' ) . '</td>';
-	$msg_shipping .= '<td style="padding: 0 0 10px 50px; width: calc( 100% - 100px );">' . $entry['order']['delivery_date'] . '</td>';
+	$msg_shipping .= '<td style="padding: 0 0 10px 50px; width: calc( 100% - 100px );">' . esc_html( $entry['order']['delivery_date'] ) . '</td>';
 	$msg_shipping .= '</tr>';
 	$msg_shipping .= '<tr>';
 	$msg_shipping .= '<td style="padding: 0 0 10px; text-align: left; width: 100px; font-weight: normal; vertical-align: text-top;">' . __( 'Delivery Time', 'usces' ) . '</td>';
-	$msg_shipping .= '<td style="padding: 0 0 10px 50px; width: calc( 100% - 100px );">' . $entry['order']['delivery_time'] . '</td>';
+	$msg_shipping .= '<td style="padding: 0 0 10px 50px; width: calc( 100% - 100px );">' . esc_html( $entry['order']['delivery_time'] ) . '</td>';
 	$msg_shipping .= '</tr>';
 
 	$msg_shipping .= '</tbody></table>';
@@ -1039,11 +1039,11 @@ function usces_get_adminmail_htmlbody( $args ) {
 	}
 	$msg_shipping .= '<tr>';
 	$msg_shipping .= '<td style="padding: 0 0 10px; text-align: left; width: 100px; font-weight: normal; vertical-align: text-top;">' . __( 'Delivery date', 'usces' ) . '</td>';
-	$msg_shipping .= '<td style="padding: 0 0 10px 50px; width: calc( 100% - 100px );">' . $data['order_delivery_date'] . '</td>';
+	$msg_shipping .= '<td style="padding: 0 0 10px 50px; width: calc( 100% - 100px );">' . esc_html( $data['order_delivery_date'] ) . '</td>';
 	$msg_shipping .= '</tr>';
 	$msg_shipping .= '<tr>';
 	$msg_shipping .= '<td style="padding: 0 0 10px; text-align: left; width: 100px; font-weight: normal; vertical-align: text-top;">' . __( 'Delivery Time', 'usces' ) . '</td>';
-	$msg_shipping .= '<td style="padding: 0 0 10px 50px; width: calc( 100% - 100px );">' . $data['order_delivery_time'] . '</td>';
+	$msg_shipping .= '<td style="padding: 0 0 10px 50px; width: calc( 100% - 100px );">' . esc_html( $data['order_delivery_time'] ) . '</td>';
 	$msg_shipping .= '</tr>';
 
 	if ( ! empty( $data['order_delidue_date'] ) && '#none#' !== $data['order_delidue_date'] ) {
@@ -1556,14 +1556,32 @@ function usces_send_inquirymail() {
 			$reserve .= $key . ' : ' . $value . "\r\n";
 		}
 	}
-	$mats     = compact( 'inq_name', 'inq_contents', 'inq_mailaddress', 'reserve', 'mail_data' );
+	$mats = compact( 'inq_name', 'inq_contents', 'inq_mailaddress', 'reserve', 'mail_data' );
+
+	// Escape the sender's input for HTML mail.
+	if ( usces_is_html_mail() ) {
+		$body_name             = esc_html( $inq_name );
+		$body_contents         = esc_html( $inq_contents );
+		$body_manager_contents = esc_html( $_POST['inq_contents'] );
+		$body_mailaddress      = esc_html( $inq_mailaddress );
+		$body_reserve          = esc_html( $reserve );
+	} else {
+		$body_name             = $inq_name;
+		$body_contents         = $inq_contents;
+		$body_manager_contents = $_POST['inq_contents'];
+		$body_mailaddress      = $inq_mailaddress;
+		$body_reserve          = $reserve;
+	}
+
+	// Shortcodes are expanded only in the header and footer, not in the sender's input.
 	$subject  = apply_filters( 'usces_filter_inquiry_subject_to_customer', $mail_data['title']['inquiry'], $mats );
-	$message  = apply_filters( 'usces_filter_inquiry_header', $mail_data['header']['inquiry'], $inq_name, $inq_mailaddress ) . "\r\n\r\n";
-	$message .= apply_filters( 'usces_filter_inquiry_reserve', $reserve, $inq_name, $inq_mailaddress );
-	$message .= apply_filters( 'usces_filter_inq_contents', $inq_contents, $inq_name, $inq_mailaddress ) . "\r\n\r\n";
-	$message .= apply_filters( 'usces_filter_inq_footer', $mail_data['footer']['inquiry'], $inq_name, $inq_mailaddress );
+	$message  = do_shortcode( apply_filters( 'usces_filter_inquiry_header', $mail_data['header']['inquiry'], $inq_name, $inq_mailaddress ) ) . "\r\n\r\n";
+	$message .= apply_filters( 'usces_filter_inquiry_reserve', $body_reserve, $inq_name, $inq_mailaddress );
+	$message .= apply_filters( 'usces_filter_inq_contents', $body_contents, $inq_name, $inq_mailaddress ) . "\r\n\r\n";
+	$message .= do_shortcode( apply_filters( 'usces_filter_inq_footer', $mail_data['footer']['inquiry'], $inq_name, $inq_mailaddress ) );
 	if ( 1 === (int) $usces->options['put_customer_name'] ) {
-		$message = sprintf( __( 'Dear %s', 'usces' ), $inq_name ) . "\r\n\r\n" . $message;
+		// translators: %s: name of user.
+		$message = sprintf( __( 'Dear %s', 'usces' ), $body_name ) . "\r\n\r\n" . $message;
 	}
 	do_action( 'usces_action_presend_inquiry_mail', $message, $inq_name, $inq_mailaddress );
 	$para1 = array(
@@ -1575,7 +1593,7 @@ function usces_send_inquirymail() {
 		'reply_to'     => usces_get_first_order_mail(),
 		'return_path'  => $usces->options['error_mail'],
 		'subject'      => $subject,
-		'message'      => do_shortcode( $message ),
+		'message'      => $message,
 	);
 	$para1 = apply_filters( 'usces_send_inquirymail_para_to_customer', $para1, $mats );
 	$res0  = usces_send_mail( $para1 );
@@ -1583,8 +1601,8 @@ function usces_send_inquirymail() {
 	if ( $res0 ) {
 		// translators: %s: name of user.
 		$subject = apply_filters( 'usces_filter_inquiry_subject_to_manager', __( '** An inquiry **', 'usces' ) . '(' . sprintf( _x( '%s', 'honorific', 'usces' ), $inq_name ) . ')', $mats );
-		$message = $reserve . $_POST['inq_contents'] . "\r\n"
-			. "\r\n" . __( "Sender's e-mail address", 'usces' ) . ' : ' . $inq_mailaddress . "\r\n"
+		$message = $body_reserve . $body_manager_contents . "\r\n"
+			. "\r\n" . __( "Sender's e-mail address", 'usces' ) . ' : ' . $body_mailaddress . "\r\n"
 			. "\r\n----------------------------------------------------\r\n"
 			. 'REMOTE_ADDR : ' . $_SERVER['REMOTE_ADDR']
 			. "\r\n----------------------------------------------------\r\n";
@@ -1597,7 +1615,7 @@ function usces_send_inquirymail() {
 			'reply_to'     => usces_get_first_order_mail(),
 			'return_path'  => $usces->options['error_mail'],
 			'subject'      => $subject,
-			'message'      => do_shortcode( $message ),
+			'message'      => $message,
 		);
 		$para2 = apply_filters( 'usces_send_inquirymail_para_to_manager', $para2, $mats );
 		// sleep( 1 );

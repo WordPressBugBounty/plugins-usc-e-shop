@@ -69,7 +69,7 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 				}
 			}
 			if ( 'on' == $acting_opts['howpay'] && isset( $usces_entries['order']['div'] ) && '0' !== $usces_entries['order']['div'] && ! $have_continue_charge ) {
-				$html .= '<input type="hidden" name="div" value="' . $usces_entries['order']['div'] . '">';
+				$html .= '<input type="hidden" name="div" value="' . esc_attr( $usces_entries['order']['div'] ) . '">';
 				switch ( $usces_entries['order']['div'] ) {
 					case '1':
 						$html .= '<input type="hidden" name="METHOD" value="61">';
@@ -376,7 +376,7 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 				<input type="hidden" name="clientip" value="' . $acting_opts['clientip'] . '">
 				<input type="hidden" name="money" value="' . apply_filters( 'usces_filter_acting_amount', $money, $acting_flag ) . '">
 				<input type="hidden" name="sendid" value="' . $memid . '">
-				<input type="hidden" name="usrtel" value="' . $tel . '">
+				<input type="hidden" name="usrtel" value="' . esc_attr( $tel ) . '">
 				<input type="hidden" name="usrmail" value="' . esc_attr( $usces_entries['customer']['mailaddress1'] ) . '">
 				<input type="hidden" name="redirect_url" value="' . $redirect_url . '">
 				<input type="hidden" name="redirect_back_url" value="' . $redirect_back_url . '">
@@ -588,9 +588,9 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 				<input type="hidden" name="shopid" value="' . $acting_opts['shopid'] . '">
 				<input type="hidden" name="cshopid" value="' . $acting_opts['cshopid'] . '">
 				<input type="hidden" name="amount" value="' . $amount . '">
-				<input type="hidden" name="custmKanji" value="' . $custmkanji . '">
+				<input type="hidden" name="custmKanji" value="' . esc_attr( $custmkanji ) . '">
 				<input type="hidden" name="mailaddr" value="' . $mailaddr . '">
-				<input type="hidden" name="tel" value="' . $tel . '">
+				<input type="hidden" name="tel" value="' . esc_attr( $tel ) . '">
 				<input type="hidden" name="schksum" value="' . $schksum . '">';
 			$html      .= '<input type="hidden" name="dummy" value="&#65533;" />';
 			$html      .= '<div class="send"><input name="purchase" type="submit" id="purchase_button" class="checkout_button" value="' . $checkout_button_value . '"' . apply_filters( 'usces_filter_confirm_nextbutton', ' onClick="document.charset=\'Shift_JIS\';"' ) . $purchase_disabled . ' /></div>';

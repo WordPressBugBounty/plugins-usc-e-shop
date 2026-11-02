@@ -23,6 +23,34 @@ function usces_recovery_session_data() {
 	}
 }
 
+/**
+ * Check whether the payment module named in a settlement return matches the payment method of the order.
+ *
+ * @param string $return_acting Acting value of the return.
+ * @param array  $payments      Payment method of the order.
+ * @return bool
+ */
+function usces_is_acting_return_module_matched( $return_acting, $payments ) {
+	$return_acting = preg_replace( '/^acting_/', '', (string) $return_acting );
+	$settlement    = ( isset( $payments['settlement'] ) ) ? $payments['settlement'] : '';
+	$module        = '';
+	if ( 'acting' === $settlement ) {
+		$module = ( isset( $payments['module'] ) ) ? basename( trim( $payments['module'] ), '.php' ) : '';
+	} elseif ( 'acting_' === substr( $settlement, 0, 7 ) ) {
+		$selected_name = substr( $settlement, 7 );
+		foreach ( (array) get_option( 'usces_settlement_selected', array() ) as $selected ) {
+			if ( ! is_string( $selected ) || '' === $selected || strlen( $selected ) <= strlen( $module ) ) {
+				continue;
+			}
+			if ( $selected_name === $selected || 0 === strpos( $selected_name, $selected . '_' ) ) {
+				$module = $selected;
+			}
+		}
+	}
+	$matched = ( '' !== $module && ( $return_acting === $module || 0 === strpos( $return_acting, $module . '_' ) ) );
+	return (bool) apply_filters( 'usces_filter_acting_return_module_matched', $matched, $return_acting, $settlement );
+}
+
 function usces_reg_orderdata( $results = array() ) {
 	global $wpdb, $usces;
 
@@ -48,6 +76,17 @@ function usces_reg_orderdata( $results = array() ) {
 			usces_save_order_acting_error( $log );
 			return 0;
 		} else {
+			// Do not register an order restored from saved data for a payment module other than the one named in the return.
+			if ( isset( $_REQUEST['acting'] ) && ( ! is_string( $_REQUEST['acting'] ) || ! usces_is_acting_return_module_matched( wp_unslash( $_REQUEST['acting'] ), $usces->getPayments( $entry['order']['payment_name'] ) ) ) ) {
+				$log = array(
+					'acting' => 'reg_orderdata',
+					'key'    => $_REQUEST['absolute_trans_id'],
+					'result' => 'PAYMENT MODULE MISMATCH',
+					'data'   => $_REQUEST,
+				);
+				usces_save_order_acting_error( $log );
+				return 0;
+			}
 			$log = array(
 				'acting' => 'reg_orderdata',
 				'key'    => $_REQUEST['absolute_trans_id'],
@@ -1819,7 +1858,7 @@ function usces_check_acting_return() {
 			if ( isset( $_GET['duplicate'] ) && $_GET['duplicate'] == 1 ) {
 				$results[0] = 'duplicate';
 			} elseif ( isset( $_GET['result'] ) ) {
-				$results[0]           = (int) $_GET['result'];
+				$results[0]           = ( ! empty( $_GET['trans_code'] ) && ! empty( $_GET['order_number'] ) ) ? (int) $_GET['result'] : 0;
 				$results['reg_order'] = true;
 			} else {
 				$str = explode( '?', $_GET['acting_return'] );
@@ -1851,7 +1890,7 @@ function usces_check_acting_return() {
 
 		case 'remise_card':
 			$results = $_POST;
-			if ( $_REQUEST['acting_return'] && ( isset( $_REQUEST['X-ERRCODE'] ) && '   ' === $_REQUEST['X-ERRCODE'] ) ) {
+			if ( $_REQUEST['acting_return'] && ( isset( $_REQUEST['X-ERRCODE'] ) && '   ' === $_REQUEST['X-ERRCODE'] ) && ( isset( $_REQUEST['dlseller_update'] ) || ( ! empty( $_REQUEST['X-TRANID'] ) && ! empty( $_REQUEST['X-S_TORIHIKI_NO'] ) ) ) ) {
 				usces_log( 'remise card entry data : ' . print_r( $entry, true ), 'acting_transaction.log' );
 				$results[0] = 1;
 			}else{
@@ -1866,7 +1905,7 @@ function usces_check_acting_return() {
 
 		case 'remise_conv':
 			$results = $_GET;
-			if ( $_REQUEST['acting_return'] && isset( $_REQUEST['X-JOB_ID'] ) && '0:0000' === $_REQUEST['X-R_CODE'] ) {
+			if ( $_REQUEST['acting_return'] && ! empty( $_REQUEST['X-JOB_ID'] ) && ! empty( $_REQUEST['X-S_TORIHIKI_NO'] ) && '0:0000' === $_REQUEST['X-R_CODE'] ) {
 				$results[0] = 1;
 			} else {
 				$results[0] = 0;
@@ -1888,7 +1927,7 @@ function usces_check_acting_return() {
 				);
 				usces_save_order_acting_error( $log );
 			}
-			$results[0]           = ( 1 === $rst ) ? 1 : 0;
+			$results[0]           = ( 1 === $rst && ! empty( $_GET['gid'] ) && ! empty( $_GET['cod'] ) ) ? 1 : 0;
 			$results['reg_order'] = true;
 			break;
 
@@ -1906,7 +1945,7 @@ function usces_check_acting_return() {
 				);
 				usces_save_order_acting_error( $log );
 			}
-			$results[0]           = ( 1 === $rst && 'CPL_PRE' === $_GET['ap'] ) ? 1 : 0;
+			$results[0]           = ( 1 === $rst && 'CPL_PRE' === $_GET['ap'] && ! empty( $_GET['gid'] ) && ! empty( $_GET['cod'] ) ) ? 1 : 0;
 			$results['reg_order'] = true;
 			break;
 
@@ -1924,7 +1963,7 @@ function usces_check_acting_return() {
 				);
 				usces_save_order_acting_error( $log );
 			}
-			$results[0]           = ( 1 === $rst ) ? 1 : 0;
+			$results[0]           = ( 1 === $rst && ! empty( $_GET['gid'] ) && ! empty( $_GET['cod'] ) ) ? 1 : 0;
 			$results['reg_order'] = true;
 			break;
 
@@ -1969,7 +2008,7 @@ function usces_check_acting_return() {
 
 		case 'telecom_card':
 			$results = $_GET;
-			if ( $_REQUEST['result'] ) {
+			if ( $_REQUEST['result'] && ! empty( $_REQUEST['option'] ) ) {
 				usces_log( $acting . ' entry data : ' . print_r( $entry, true ), 'acting_transaction.log' );
 				$results[0] = 1;
 			} else {
@@ -1981,7 +2020,7 @@ function usces_check_acting_return() {
 
 		case 'digitalcheck_card':
 			$results = $_REQUEST;
-			if ( isset( $_REQUEST['SID'] ) ) {
+			if ( ! empty( $_REQUEST['SID'] ) ) {
 				$results[0] = 1;
 			} else {
 				$results[0] = 0;
@@ -2079,7 +2118,7 @@ function usces_check_acting_return_duplicate( $results = array() ) {
 		case 'jpayment_conv':
 		case 'jpayment_bank':
 			$trans_id                      = isset( $_REQUEST['gid'] ) ? $_REQUEST['gid'] : '';
-			$_REQUEST['absolute_trans_id'] = $trans_id;
+			$_REQUEST['absolute_trans_id'] = isset( $_REQUEST['cod'] ) ? $_REQUEST['cod'] : '';
 			break;
 		case 'telecom_card':
 			$trans_id                      = isset( $_REQUEST['option'] ) ? $_REQUEST['option'] : '';

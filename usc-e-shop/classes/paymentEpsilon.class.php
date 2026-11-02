@@ -871,6 +871,7 @@ class EPSILON_SETTLEMENT {
 
 		if ( ! wp_verify_nonce( $_REQUEST['_nonce'], $acting_flg ) ) {
 			wp_redirect( USCES_CART_URL );
+			exit();
 		}
 
 		global $usces;

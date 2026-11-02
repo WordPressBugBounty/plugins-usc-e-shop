@@ -3759,6 +3759,22 @@ class usc_e_shop {
 			}
 		}
 
+		// Reject a settlement return that carries a live cart whose payment method is not an acting module,
+		// or whose payment module differs from the module named in the return.
+		// A genuine server notification has no session cart ( it is restored later from saved data ), so it is left to proceed.
+		if ( isset( $_GET['acting'] ) && false !== $this->cart->num_row() ) {
+			$return_payments   = $this->getPayments( $entry['order']['payment_name'] );
+			$return_settlement = ( isset( $return_payments['settlement'] ) ) ? $return_payments['settlement'] : '';
+			$return_acting     = ( is_string( $_GET['acting'] ) ) ? wp_unslash( $_GET['acting'] ) : '';
+			if ( 'acting' !== substr( $return_settlement, 0, 6 ) || ! usces_is_acting_return_module_matched( $return_acting, $return_payments ) ) {
+				$this->page = 'error';
+				add_filter( 'yoast-ga-push-after-pageview', 'usces_trackPageview_error' );
+				add_action( 'the_post', array( $this, 'action_cartFilter' ) );
+				add_action( 'template_redirect', array( $this, 'template_redirect' ) );
+				return;
+			}
+		}
+
 		$this->payment_results = usces_check_acting_return();
 
 		if ( isset( $this->payment_results[0] ) && 'duplicate' === $this->payment_results[0] ) {

@@ -2396,12 +2396,45 @@ function wc_purchase_entry_recheck( $result ) {
 			'address2' => 'address2',
 			'tel'      => 'tel',
 		);
+
+		/*
+		 * A logged-in member ships to the registered address without passing
+		 * customer_check(), and older member data (registered from the admin
+		 * screen, or with the house number entered in the city field) can have
+		 * a required field blank. Such data has always been accepted for
+		 * orders, so a field that is also blank in the member table is let
+		 * through. A value blanked out by the request while the member table
+		 * has one is still rejected. The member table is read directly because
+		 * the session member data can be overwritten from the request.
+		 * The prefecture is never let through, because a blank prefecture
+		 * yields a zero shipping fee.
+		 */
+		$member_info = array();
+		if ( 1 !== $delivery_flag && $usces->is_member_logged_in() ) {
+			$member      = $usces->get_member();
+			$member_info = $usces->get_member_info( $member['ID'] );
+		}
+		$member_columns = array(
+			'name1'    => 'mem_name1',
+			'zipcode'  => 'mem_zip',
+			'address1' => 'mem_address1',
+			'address2' => 'mem_address2',
+			'tel'      => 'mem_tel',
+		);
+
 		foreach ( $field_map as $mark_key => $entry_key ) {
 			if ( ! usces_is_required_field( $mark_key ) ) {
 				continue;
 			}
 			$value = isset( $address[ $entry_key ] ) ? $address[ $entry_key ] : '';
 			if ( wc_purchase_recheck_value_is_empty( $mark_key, $value ) ) {
+				if ( ! empty( $member_info ) && isset( $member_columns[ $mark_key ] ) ) {
+					$column       = $member_columns[ $mark_key ];
+					$member_value = isset( $member_info[ $column ] ) ? $member_info[ $column ] : '';
+					if ( WCUtils::is_blank( $member_value ) ) {
+						continue;
+					}
+				}
 				wc_purchase_recheck_fail( $mark_key );
 			}
 		}

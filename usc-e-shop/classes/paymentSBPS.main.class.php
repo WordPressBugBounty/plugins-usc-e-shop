@@ -1168,6 +1168,8 @@ class SBPS_MAIN {
 		$connection = $this->get_connection();
 
 		if ( $this->acting_flg_card === $acting_flg && isset( $acting_opts['card_activate'] ) && 'token' === $acting_opts['card_activate'] ) {
+			// 決済金額は送信値を使わず、注文データから算出する.
+			$amount      = usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false );
 			$item_name   = trim( mb_convert_encoding( $post_data['item_name'], 'SJIS', 'UTF-8' ) );
 			$free1       = trim( $post_data['free1'] );
 			$order_rowno = '1';
@@ -1189,7 +1191,7 @@ class SBPS_MAIN {
 			$cardbrand_return_flg = '0';
 			$encrypted_flg        = '1';
 			$request_date         = wp_date( 'YmdHis' );
-			$sps_hashcode         = $acting_opts['merchant_id'] . $acting_opts['service_id'] . trim( $post_data['cust_code'] ) . trim( $post_data['order_id'] ) . trim( $post_data['item_id'] ) . $item_name . trim( $post_data['amount'] ) . $free1 . $order_rowno . trim( $post_data['token'] ) . trim( $post_data['token_key'] ) . $cust_manage_flg . $cardbrand_return_flg . $encrypted_flg . $request_date . trim( $post_data['limit_second'] ) . $acting_opts['hash_key'];
+			$sps_hashcode         = $acting_opts['merchant_id'] . $acting_opts['service_id'] . trim( $post_data['cust_code'] ) . trim( $post_data['order_id'] ) . trim( $post_data['item_id'] ) . $item_name . $amount . $free1 . $order_rowno . trim( $post_data['token'] ) . trim( $post_data['token_key'] ) . $cust_manage_flg . $cardbrand_return_flg . $encrypted_flg . $request_date . trim( $post_data['limit_second'] ) . $acting_opts['hash_key'];
 			$sps_hashcode         = sha1( $sps_hashcode );
 
 			/* 決済要求 */
@@ -1201,7 +1203,7 @@ class SBPS_MAIN {
 	<order_id>' . trim( $post_data['order_id'] ) . '</order_id>
 	<item_id>' . trim( $post_data['item_id'] ) . '</item_id>
 	<item_name>' . base64_encode( $item_name ) . '</item_name>
-	<amount>' . trim( $post_data['amount'] ) . '</amount>
+	<amount>' . $amount . '</amount>
 	<free1>' . base64_encode( $free1 ) . '</free1>
 	<order_rowno>' . $order_rowno . '</order_rowno>
 	<pay_option_manage>
@@ -1242,7 +1244,7 @@ class SBPS_MAIN {
 					if ( isset( $acting_opts['sales'] ) && 'auto' === $acting_opts['sales'] ) {
 						$process_date = $response_credit['res_process_date'];
 						$request_date = wp_date( 'YmdHis' );
-						$sps_hashcode = $acting_opts['merchant_id'] . $acting_opts['service_id'] . $sps_transaction_id . $tracking_id . $process_date . trim( $post_data['amount'] ) . $request_date . trim( $post_data['limit_second'] ) . $acting_opts['hash_key'];
+						$sps_hashcode = $acting_opts['merchant_id'] . $acting_opts['service_id'] . $sps_transaction_id . $tracking_id . $process_date . $amount . $request_date . trim( $post_data['limit_second'] ) . $acting_opts['hash_key'];
 						$sps_hashcode = sha1( $sps_hashcode );
 
 						/* 売上要求（自動売上）*/
@@ -1254,7 +1256,7 @@ class SBPS_MAIN {
 	<tracking_id>' . $tracking_id . '</tracking_id>
 	<processing_datetime>' . $process_date . '</processing_datetime>
 	<pay_option_manage>
-		<amount>' . trim( $post_data['amount'] ) . '</amount>
+		<amount>' . $amount . '</amount>
 	</pay_option_manage>
 	<request_date>' . $request_date . '</request_date>
 	<limit_second>' . trim( $post_data['limit_second'] ) . '</limit_second>
@@ -1471,7 +1473,8 @@ class SBPS_MAIN {
 		} else {
 			$acting_opts = $this->get_acting_settings();
 			if ( isset( $acting_opts['card_activate'] ) && 'token' === $acting_opts['card_activate'] ) {
-				if ( isset( $_REQUEST['res_result'] ) && 'OK' === $_REQUEST['res_result'] ) {
+				$card_ids_missing = ( $this->acting_card === $results['acting'] && ( empty( $_REQUEST['res_tracking_id'] ) || empty( $_REQUEST['res_sps_transaction_id'] ) ) );
+				if ( isset( $_REQUEST['res_result'] ) && 'OK' === $_REQUEST['res_result'] && ! $card_ids_missing ) {
 					$results[0]           = 1;
 					$results['reg_order'] = true;
 				} else {
