@@ -2118,7 +2118,7 @@ function usces_check_acting_return_duplicate( $results = array() ) {
 		case 'jpayment_conv':
 		case 'jpayment_bank':
 			$trans_id                      = isset( $_REQUEST['gid'] ) ? $_REQUEST['gid'] : '';
-			$_REQUEST['absolute_trans_id'] = $trans_id;
+			$_REQUEST['absolute_trans_id'] = isset( $_REQUEST['cod'] ) ? $_REQUEST['cod'] : '';
 			break;
 		case 'telecom_card':
 			$trans_id                      = isset( $_REQUEST['option'] ) ? $_REQUEST['option'] : '';

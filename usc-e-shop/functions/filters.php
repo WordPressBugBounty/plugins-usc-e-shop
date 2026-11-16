@@ -1879,7 +1879,6 @@ function welcart_confirm_check_ajax() {
 
 	$nonce     = filter_input( INPUT_POST, 'wc_nonce', FILTER_SANITIZE_SPECIAL_CHARS );
 	$ajax      = filter_input( INPUT_POST, 'action', FILTER_SANITIZE_SPECIAL_CHARS );
-	$uscesid   = filter_input( INPUT_POST, 'uscesid', FILTER_SANITIZE_SPECIAL_CHARS );
 	$condition = filter_input( INPUT_POST, 'wc_condition' );
 
 	if ( 'welcart_confirm_check' !== $ajax ) {
@@ -1891,10 +1890,16 @@ function welcart_confirm_check_ajax() {
 		$res = 'not permitted2';
 		wp_send_json_error( $res );
 	}
-	if ( PHP_SESSION_NONE === session_status() && $uscesid ) {
-		$sessid = $usces->uscesdc( $uscesid );
-		session_id( $sessid );
-		@session_start(); // phpcs:ignore
+	// On admin-ajax.php the bootstrap session is already closed by usces_close_session()
+	// (admin_init), so reopen the shopper's shop session from its session cookie.
+	if ( PHP_SESSION_NONE === session_status() ) {
+		$usces_options = get_option( 'usces' );
+		$sess_name     = defined( 'USCES_KEY' ) ? USCES_KEY : ( isset( $usces_options['usces_key'] ) ? $usces_options['usces_key'] : '' );
+		if ( '' !== $sess_name && ! empty( $_COOKIE[ $sess_name ] ) ) {
+			$sess_id = preg_replace( '/[^A-Za-z0-9,\-]/', '', wp_unslash( $_COOKIE[ $sess_name ] ) );
+			session_id( $sess_id );
+			@session_start(); // phpcs:ignore
+		}
 	}
 
 	$current['entry'] = $usces->cart->get_entry();
@@ -2248,7 +2253,7 @@ function wc_purchase_nonce( $html, $payments, $acting_flag, $rand, $purchase_dis
 		return $html;
 	}
 
-	$noncekey = 'wc_purchase_nonce' . $usces->get_uscesid( false );
+	$noncekey = $usces->member_nonce_key( 'wc_purchase_nonce' );
 	$html    .= wp_nonce_field( $noncekey, '_purchase_nonce', false, false ) . "\n";
 	return $html;
 }
@@ -2271,13 +2276,9 @@ function wc_purchase_nonce_check() {
 	if ( in_array( $payments['settlement'], $nonacting_settlements ) ) {
 		/*
 		 * Non-acting settlements (cash on delivery, bank transfer and the like)
-		 * used to return here without any nonce check at all, which let a
-		 * crafted request reach order registration without passing through the
-		 * checkout screens. The standard checkout button always emits the
-		 * 'wc_purchase_nonce' field for these settlements (see
-		 * includes/purchase_button.php), so requiring it does not reject a
-		 * legitimate order. Gateway (acting) settlements keep their previous
-		 * behaviour and are handled by the '_purchase_nonce' check below.
+		 * require 'wc_purchase_nonce', which the standard checkout button always
+		 * emits for these settlements (see includes/purchase_button.php).
+		 * Acting settlements are handled by the '_purchase_nonce' check below.
 		 */
 		$purchase_nonce = isset( $_POST['wc_purchase_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['wc_purchase_nonce'] ) ) : '';
 		if ( ! empty( $purchase_nonce ) && wp_verify_nonce( $purchase_nonce, 'wc_purchase_nonce' ) ) {
@@ -2290,8 +2291,7 @@ function wc_purchase_nonce_check() {
 	}
 
 	$nonce    = isset( $_REQUEST['_purchase_nonce'] ) ? $_REQUEST['_purchase_nonce'] : '';
-	$noncekey = 'wc_purchase_nonce' . $usces->get_uscesid( false );
-	if ( empty( $nonce ) || wp_verify_nonce( $nonce, $noncekey ) ) {
+	if ( empty( $nonce ) || $usces->verify_member_nonce( $nonce, 'wc_purchase_nonce' ) ) {
 		return true;
 	}
 
@@ -2357,13 +2357,8 @@ function wc_purchase_entry_recheck( $result ) {
 	$settlement            = isset( $payments['settlement'] ) ? $payments['settlement'] : '';
 
 	/*
-	 * Gate: non-acting settlements only, and fail closed when the settlement
-	 * cannot be resolved. usces_get_payments_by_name() returns a stub array
-	 * with a null settlement for an unknown payment name. Treating that as
-	 * "not our concern" would let a forged payment name skip this guard
-	 * entirely, and usces_purchase() only rejects an unresolved payment when
-	 * the order total is greater than zero, so a zero-total order would slip
-	 * through. An unresolved settlement is therefore validated here.
+	 * Non-acting settlements only. A settlement that cannot be resolved
+	 * from the payment name is also validated here (fail closed).
 	 */
 	$unresolved = WCUtils::is_blank( $settlement );
 	if ( ! $unresolved && ! in_array( $settlement, $nonacting_settlements, true ) ) {
@@ -2551,7 +2546,7 @@ function wc_purchase_recheck_fail( $reason ) {
 function usces_use_point_nonce() {
 	global $usces;
 
-	$noncekey = 'use_point' . $usces->get_uscesid( false );
+	$noncekey = $usces->member_nonce_key( 'use_point' );
 	wp_nonce_field( $noncekey, 'wc_nonce' );
 }
 
@@ -2566,7 +2561,7 @@ function usces_use_point_nonce() {
 function usces_post_member_nonce() {
 	global $usces;
 
-	$noncekey = 'post_member' . $usces->get_uscesid( false );
+	$noncekey = $usces->member_nonce_key( 'post_member' );
 	wp_nonce_field( $noncekey, 'wc_nonce' );
 }
 
@@ -2578,7 +2573,7 @@ function usces_post_member_nonce() {
 function usces_member_login_nonce() {
 	global $usces;
 
-	$noncekey = 'post_member' . $usces->get_uscesid( false );
+	$noncekey = $usces->member_nonce_key( 'post_member' );
 	wp_nonce_field( $noncekey, 'wel_nonce' );
 }
 
@@ -2683,15 +2678,13 @@ function usces_close_session() {
 
 /**
  * Regenerate the session ID on member login (session fixation countermeasure).
- *
- * The uscesid mechanism sets the session id from $_GET['uscesid'], and set_cookie()
- * skips regeneration whenever that parameter is present, so without this the session
- * id chosen by an attacker survives the login. member_just_login() does not call
- * set_cookie() at all.
- *
  * usces_action_after_login
  *
- * @since 2.11.35
+ * Fires on every successful member login path (member_login() / member_just_login()
+ * and extension logins that trigger usces_action_after_login). The uscesid mechanism
+ * itself has been removed and set_cookie() now regenerates unconditionally,
+ * but not every login path calls set_cookie() (member_just_login() does not), so this
+ * hook is what guarantees regeneration on all of them.
  */
 function usces_regenerate_session_on_login() {
 	if ( session_status() == PHP_SESSION_ACTIVE && ! headers_sent() ) {
