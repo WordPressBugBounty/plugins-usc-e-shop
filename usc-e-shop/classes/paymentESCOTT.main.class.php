@@ -1512,7 +1512,12 @@ class ESCOTT_MAIN {
 				/* クイック会員登録 */
 				$quick_member = ( isset( $post_data['quick_member'] ) ) ? $post_data['quick_member'] : '';
 				if ( ! empty( $member['ID'] ) && 'on' === $acting_opts['quickpay'] && 'add' === $quick_member ) {
-					$response_member = $this->escott_member_process( $param_list );
+					/* 3Dセキュア認証の結果は決済電文にのみセットする */
+					$member_param_list = array_diff_key(
+						$param_list,
+						array_flip( array( 'EncodeXId3D', 'MessageVersionNo3D', 'TransactionStatus3D', 'CAVVAlgorithm3D', 'ECI3D', 'CAVV3D', 'SecureResultCode', 'DSTransactionId', 'ThreeDSServerTransactionId' ) )
+					);
+					$response_member   = $this->escott_member_process( $member_param_list );
 					if ( 'OK' === $response_member['ResponseCd'] ) {
 						$param_list['KaiinId']   = $response_member['KaiinId'];
 						$param_list['KaiinPass'] = $response_member['KaiinPass'];

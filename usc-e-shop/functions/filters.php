@@ -2756,19 +2756,12 @@ function print_google_recaptcha_response( $action, $parent_element_id, $form_nam
 
 		// run time reload google captcha token v3 key after 1 minutes.
 		echo '<script>';
-		echo 'var max_google_reload_times = 10;';
-		echo 'var google_reload_times = 1;';
-		echo 'var function_token_reload = setInterval(function(){';
-		echo '	if (google_reload_times > max_google_reload_times) {';
-		echo '		clearInterval(function_token_reload);';
-		echo '	} else { ';
-		echo '		google_reload_times = google_reload_times + 1;';
-		echo '		grecaptcha.ready(function() {';
-		echo '			grecaptcha.execute(\'' . esc_js( $site_key ) . '\', {action: "' . esc_js( $action ) . '"}).then(function(token) {';
-		echo '				jQuery("form #elm_recaptcha_response").val(token);';
-		echo '			});';
+		echo 'setInterval(function(){';
+		echo '	grecaptcha.ready(function() {';
+		echo '		grecaptcha.execute(\'' . esc_js( $site_key ) . '\', {action: "' . esc_js( $action ) . '"}).then(function(token) {';
+		echo '			jQuery("form #elm_recaptcha_response").val(token);';
 		echo '		});';
-		echo '	}';
+		echo '	});';
 		echo '}, 1000*60);';
 		echo '</script>';
 	}

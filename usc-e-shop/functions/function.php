@@ -156,7 +156,7 @@ function usces_reg_orderdata( $results = array() ) {
 		$entry['customer']['address3'],
 		$entry['customer']['tel'],
 		$entry['customer']['fax'],
-		serialize( $entry['delivery'] ),
+		serialize( wel_remove_password_keys( $entry['delivery'] ) ),
 		serialize( $cart ),
 		$entry['order']['note'],
 		$entry['order']['delivery_method'],
@@ -187,7 +187,7 @@ function usces_reg_orderdata( $results = array() ) {
 	}
 
 	if ( ! $order_id ) {
-		usces_log( 'reg_error_entry : ' . print_r( $entry, true ), 'acting_transaction.log' );
+		usces_log( 'reg_error_entry : ' . print_r( wel_entry_for_log( $entry ), true ), 'acting_transaction.log' );
 		return false;
 	}
 
@@ -1891,7 +1891,7 @@ function usces_check_acting_return() {
 		case 'remise_card':
 			$results = $_POST;
 			if ( $_REQUEST['acting_return'] && ( isset( $_REQUEST['X-ERRCODE'] ) && '   ' === $_REQUEST['X-ERRCODE'] ) && ( isset( $_REQUEST['dlseller_update'] ) || ( ! empty( $_REQUEST['X-TRANID'] ) && ! empty( $_REQUEST['X-S_TORIHIKI_NO'] ) ) ) ) {
-				usces_log( 'remise card entry data : ' . print_r( $entry, true ), 'acting_transaction.log' );
+				usces_log( 'remise card entry data : ' . print_r( wel_entry_for_log( $entry ), true ), 'acting_transaction.log' );
 				$results[0] = 1;
 			}else{
 				$results[0] = 0;
@@ -1917,7 +1917,7 @@ function usces_check_acting_return() {
 			$results = $_GET;
 			$rst     = ( isset( $_GET['rst'] ) ) ? (int) $_GET['rst'] : 0;
 			if ( 2 === $rst ) {
-				usces_log( 'jpayment card error : ' . print_r( $entry, true ), 'acting_transaction.log' );
+				usces_log( 'jpayment card error : ' . print_r( wel_entry_for_log( $entry ), true ), 'acting_transaction.log' );
 				$cod = ( isset( $_GET['cod'] ) ) ? $_GET['cod'] : '';
 				$log = array(
 					'acting' => $acting,
@@ -1935,7 +1935,7 @@ function usces_check_acting_return() {
 			$results = $_GET;
 			$rst     = ( isset( $_GET['rst'] ) ) ? (int) $_GET['rst'] : 0;
 			if ( 2 === $rst ) {
-				usces_log( 'jpayment conv error : ' . print_r( $entry, true ), 'acting_transaction.log' );
+				usces_log( 'jpayment conv error : ' . print_r( wel_entry_for_log( $entry ), true ), 'acting_transaction.log' );
 				$cod = ( isset( $_GET['cod'] ) ) ? $_GET['cod'] : '';
 				$log = array(
 					'acting' => $acting,
@@ -1953,7 +1953,7 @@ function usces_check_acting_return() {
 			$results = $_GET;
 			$rst     = ( isset( $_GET['rst'] ) ) ? (int) $_GET['rst'] : 0;
 			if ( 2 === $rst ) {
-				usces_log( 'jpayment bank error : ' . print_r( $entry, true ), 'acting_transaction.log' );
+				usces_log( 'jpayment bank error : ' . print_r( wel_entry_for_log( $entry ), true ), 'acting_transaction.log' );
 				$cod = ( isset( $_GET['cod'] ) ) ? $_GET['cod'] : '';
 				$log = array(
 					'acting' => $acting,
@@ -2009,7 +2009,7 @@ function usces_check_acting_return() {
 		case 'telecom_card':
 			$results = $_GET;
 			if ( $_REQUEST['result'] && ! empty( $_REQUEST['option'] ) ) {
-				usces_log( $acting . ' entry data : ' . print_r( $entry, true ), 'acting_transaction.log' );
+				usces_log( $acting . ' entry data : ' . print_r( wel_entry_for_log( $entry ), true ), 'acting_transaction.log' );
 				$results[0] = 1;
 			} else {
 				usces_log( $acting . ' error : ' . print_r( $_REQUEST, true ), 'acting_transaction.log' );
@@ -2070,7 +2070,7 @@ function usces_check_acting_return() {
 			do_action( 'usces_action_check_acting_return_default' );
 			$results = $_REQUEST;
 			if ( isset( $_REQUEST['result'] ) && true == $_REQUEST['result'] ) {
-				usces_log( $acting . ' entry data : ' . print_r( $entry, true ), 'acting_transaction.log' );
+				usces_log( $acting . ' entry data : ' . print_r( wel_entry_for_log( $entry ), true ), 'acting_transaction.log' );
 				$results[0] = 1;
 			} else {
 				// usces_log( $acting . ' error : ' . print_r( $_REQUEST, true ), 'acting_transaction.log' ); Not necessarily an error.

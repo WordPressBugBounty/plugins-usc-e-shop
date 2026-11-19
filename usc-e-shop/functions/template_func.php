@@ -2362,6 +2362,17 @@ function usces_inquiry_condition() {
 }
 
 /**
+ * Output the signed token field for the inquiry form.
+ * Themes with their own inquiry form need to call this inside the form.
+ *
+ * @since 2.12.8
+ */
+function usces_inquiry_token_field() {
+	global $usces;
+	echo '<input type="hidden" name="usces_inq_token" value="' . esc_attr( $usces->make_inquiry_token() ) . '" />';
+}
+
+/**
  * Inquiry form
  */
 function usces_the_inquiry_form() {
@@ -2397,6 +2408,9 @@ function usces_the_inquiry_form() {
 			$error_message .= __( 'Please input contents.', 'usces' );
 		}
 	}
+	if ( 'inquiry_rejected' === $usces->page ) {
+		$error_message .= __( 'Could not send successfully. Please try again.', 'usces' );
+	}
 
 	if ( 'inquiry_comp' === $usces->page ) :
 		$inq_message = apply_filters( 'usces_filter_inquiry_message_completion', __( 'I send a reply email to a visitor. I ask in a few minutes to be able to have you refer in there being the fear that e-mail address is different again when the email from this shop does not arrive.', 'usces' ) );
@@ -2415,6 +2429,7 @@ function usces_the_inquiry_form() {
 		<?php endif; ?>
 <form name="inquiry_form" method="post">
 <input type="hidden" name="kakuninyou" />
+		<?php usces_inquiry_token_field(); ?>
 <table border="0" cellpadding="0" cellspacing="0" class="inquiry_table">
 <tr>
 <th scope="row"><?php esc_html_e( 'Full name', 'usces' ); ?></th>

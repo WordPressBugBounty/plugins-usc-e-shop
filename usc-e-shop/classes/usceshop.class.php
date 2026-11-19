@@ -1279,6 +1279,9 @@ class usc_e_shop {
 			$_POST = $this->stripslashes_deep_post( $_POST );
 
 			$mail_othermail = get_option( 'usces_mail_othermail', array() );
+			if ( ! is_array( $mail_othermail ) ) {
+				$mail_othermail = array();
+			}
 			foreach ( $_POST['title'] as $key => $value ) {
 				$value = wel_esc_script( $value );
 				if ( 'othermail' == $key ) {
@@ -1372,6 +1375,9 @@ class usc_e_shop {
 			$_POST = $this->stripslashes_deep_post( $_POST );
 
 			$mail_thankyou = get_option( 'usces_mail_thankyou', array() );
+			if ( ! is_array( $mail_thankyou ) ) {
+				$mail_thankyou = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['thankyou'] ) ) {
 				if ( empty( $mail_thankyou['title'] ) && isset( $this->options['mail_default']['title']['thankyou'] ) ) {
 					$mail_thankyou['title'] = $this->options['mail_default']['title']['thankyou'];
@@ -1402,6 +1408,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_thankyou', $mail_thankyou );
 
 			$mail_order = get_option( 'usces_mail_order', array() );
+			if ( ! is_array( $mail_order ) ) {
+				$mail_order = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['order'] ) ) {
 				if ( empty( $mail_order['title'] ) && isset( $this->options['mail_default']['title']['order'] ) ) {
 					$mail_order['title'] = $this->options['mail_default']['title']['order'];
@@ -1432,6 +1441,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_order', $mail_order );
 
 			$mail_inquiry = get_option( 'usces_mail_inquiry', array() );
+			if ( ! is_array( $mail_inquiry ) ) {
+				$mail_inquiry = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['inquiry'] ) ) {
 				if ( empty( $mail_inquiry['title'] ) && isset( $this->options['mail_default']['title']['inquiry'] ) ) {
 					$mail_inquiry['title'] = $this->options['mail_default']['title']['inquiry'];
@@ -1462,6 +1474,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_inquiry', $mail_inquiry );
 
 			$mail_membercomp = get_option( 'usces_mail_membercomp', array() );
+			if ( ! is_array( $mail_membercomp ) ) {
+				$mail_membercomp = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['membercomp'] ) ) {
 				if ( empty( $mail_membercomp['title'] ) && isset( $this->options['mail_default']['title']['membercomp'] ) ) {
 					$mail_membercomp['title'] = $this->options['mail_default']['title']['membercomp'];
@@ -1499,6 +1514,9 @@ class usc_e_shop {
 			$_POST = $this->stripslashes_deep_post( $_POST );
 
 			$mail_completionmail = get_option( 'usces_mail_completionmail', array() );
+			if ( ! is_array( $mail_completionmail ) ) {
+				$mail_completionmail = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['completionmail'] ) ) {
 				if ( empty( $mail_completionmail['title'] ) && isset( $this->options['mail_default']['title']['completionmail'] ) ) {
 					$mail_completionmail['title'] = $this->options['mail_default']['title']['completionmail'];
@@ -1529,6 +1547,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_completionmail', $mail_completionmail );
 
 			$mail_ordermail = get_option( 'usces_mail_ordermail', array() );
+			if ( ! is_array( $mail_ordermail ) ) {
+				$mail_ordermail = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['ordermail'] ) ) {
 				if ( empty( $mail_ordermail['title'] ) && isset( $this->options['mail_default']['title']['ordermail'] ) ) {
 					$mail_ordermail['title'] = $this->options['mail_default']['title']['ordermail'];
@@ -1559,6 +1580,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_ordermail', $mail_ordermail );
 
 			$mail_changemail = get_option( 'usces_mail_changemail', array() );
+			if ( ! is_array( $mail_changemail ) ) {
+				$mail_changemail = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['changemail'] ) ) {
 				if ( empty( $mail_changemail['title'] ) && isset( $this->options['mail_default']['title']['changemail'] ) ) {
 					$mail_changemail['title'] = $this->options['mail_default']['title']['changemail'];
@@ -1589,6 +1613,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_changemail', $mail_changemail );
 
 			$mail_receiptmail = get_option( 'usces_mail_receiptmail', array() );
+			if ( ! is_array( $mail_receiptmail ) ) {
+				$mail_receiptmail = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['receiptmail'] ) ) {
 				if ( empty( $mail_receiptmail['title'] ) && isset( $this->options['mail_default']['title']['receiptmail'] ) ) {
 					$mail_receiptmail['title'] = $this->options['mail_default']['title']['receiptmail'];
@@ -1619,6 +1646,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_receiptmail', $mail_receiptmail );
 
 			$mail_mitumorimail = get_option( 'usces_mail_mitumorimail', array() );
+			if ( ! is_array( $mail_mitumorimail ) ) {
+				$mail_mitumorimail = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['mitumorimail'] ) ) {
 				if ( empty( $mail_mitumorimail['title'] ) && isset( $this->options['mail_default']['title']['mitumorimail'] ) ) {
 					$mail_mitumorimail['title'] = $this->options['mail_default']['title']['mitumorimail'];
@@ -1649,6 +1679,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_mitumorimail', $mail_mitumorimail );
 
 			$mail_cancelmail = get_option( 'usces_mail_cancelmail', array() );
+			if ( ! is_array( $mail_cancelmail ) ) {
+				$mail_cancelmail = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['cancelmail'] ) ) {
 				if ( empty( $mail_cancelmail['title'] ) && isset( $this->options['mail_default']['title']['cancelmail'] ) ) {
 					$mail_cancelmail['title'] = $this->options['mail_default']['title']['cancelmail'];
@@ -3598,7 +3631,19 @@ class usc_e_shop {
 			exit;
 		}
 
-		$check_verify_recaptcha = $this->verifyGoogleRecapcha();
+		// reCAPTCHA is checked on every request except GET / HEAD.
+		// A GET request ( a browser return from Amazon Pay or from a payment service's cancel / back button ) carries no
+		// reCAPTCHA token, and it cannot store any input because cart->entry() reads $_POST only.
+		// It is accepted only when reCAPTCHA has already been passed in this session.
+		// The method is used instead of $_POST['confirm'] so that a POST with confirm=1 only in the query string is still checked.
+		$request_method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : '';
+		if ( 'GET' === $request_method || 'HEAD' === $request_method ) {
+			$option                 = get_option( 'usces_ex' );
+			$recaptcha_enabled      = ! empty( $option['system']['google_recaptcha']['status'] ) && ! empty( $option['system']['google_recaptcha']['site_key'] ) && ! empty( $option['system']['google_recaptcha']['secret_key'] );
+			$check_verify_recaptcha = ! $recaptcha_enabled || ! empty( $_SESSION['usces_recaptcha_passed'] );
+		} else {
+			$check_verify_recaptcha = $this->verifyGoogleRecapcha();
+		}
 		if ( $check_verify_recaptcha ) {
 			// continue process.
 			$this->cart->entry();
@@ -3816,12 +3861,84 @@ class usc_e_shop {
 
 	public function inquiry_button() {
 		if ( ( isset( $_POST['kakuninyou'] ) && empty( $_POST['kakuninyou'] ) ) && isset( $_POST['inq_name'] ) && ! WCUtils::is_blank( $_POST['inq_name'] ) && isset( $_POST['inq_mailaddress'] ) && is_email( trim( $_POST['inq_mailaddress'] ) ) && ! WCUtils::is_blank( $_POST['inq_contents'] ) ) {
-			$res = $this->inquiry_processing();
+			if ( ! $this->verify_inquiry_token() ) {
+				$res = 'inquiry_rejected';
+			} elseif ( ! $this->check_inquiry_send_limit() ) {
+				$res = 'inquiry_error';
+			} else {
+				$res = $this->inquiry_processing();
+			}
 		} else {
 			$res = 'deficiency';
 		}
 
 		$this->page = $res;
+	}
+
+	/**
+	 * Make the signed token embedded in the inquiry form.
+	 * Format: "<time>-<signature>". It proves that this site displayed the form, and when.
+	 *
+	 * @since 2.12.8
+	 *
+	 * @return string
+	 */
+	public function make_inquiry_token() {
+		$time = (string) time();
+		return $time . '-' . wp_hash( $time . '|usces_inquiry', 'nonce' );
+	}
+
+	/**
+	 * Verify the signed token posted with the inquiry form.
+	 * Rejects a post not made from a form this site displayed,
+	 * a post sent within 3 seconds of displaying the form, and a form older than 24 hours.
+	 *
+	 * @since 2.12.8
+	 *
+	 * @return bool
+	 */
+	public function verify_inquiry_token() {
+		if ( ! apply_filters( 'usces_filter_inquiry_require_token', true ) ) {
+			return true;
+		}
+		$token = ( isset( $_POST['usces_inq_token'] ) && is_string( $_POST['usces_inq_token'] ) ) ? wp_unslash( $_POST['usces_inq_token'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- This token is verified below.
+		if ( ! preg_match( '/\A([0-9]{1,12})-([0-9a-f]{32})\z/', $token, $matches ) ) {
+			return false;
+		}
+		if ( ! hash_equals( wp_hash( $matches[1] . '|usces_inquiry', 'nonce' ), $matches[2] ) ) {
+			return false;
+		}
+		$age = time() - (int) $matches[1];
+		return ( 3 <= $age && DAY_IN_SECONDS >= $age );
+	}
+
+	/**
+	 * Count an inquiry sent from the client IP address.
+	 * Allows up to 5 inquiries per hour from the same IP address by default.
+	 *
+	 * @since 2.12.8
+	 *
+	 * @return bool False if the limit has been reached.
+	 */
+	public function check_inquiry_send_limit() {
+		$limit  = (int) apply_filters( 'usces_filter_inquiry_send_limit', 5 );
+		$span   = (int) apply_filters( 'usces_filter_inquiry_send_limit_span', HOUR_IN_SECONDS );
+		$ip     = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '';
+		$key    = 'usces_inq_' . md5( $ip );
+		$now    = time();
+		$record = get_transient( $key );
+		if ( ! is_array( $record ) || ! isset( $record['start'], $record['count'] ) || $span <= $now - (int) $record['start'] ) {
+			$record = array(
+				'start' => $now,
+				'count' => 0,
+			);
+		}
+		if ( $limit <= (int) $record['count'] ) {
+			return false;
+		}
+		$record['count'] = (int) $record['count'] + 1;
+		set_transient( $key, $record, max( 1, (int) $record['start'] + $span - $now ) );
+		return true;
 	}
 
 	public function member_login_page() {
@@ -4045,11 +4162,17 @@ class usc_e_shop {
 		$option   = get_option( 'usces_ex' );
 		$is_human = true;
 		if ( isset( $option['system']['google_recaptcha']['status'] ) && $option['system']['google_recaptcha']['status'] && ! ( empty( $option['system']['google_recaptcha']['site_key'] ) ) && ! ( empty( $option['system']['google_recaptcha']['secret_key'] ) ) ) {
-			if ( isset( $_POST['recaptcha_response'] ) ) {
-				$secret   = isset( $option['system']['google_recaptcha']['secret_key'] ) ? $option['system']['google_recaptcha']['secret_key'] : '';
-				$token    = trim( $_POST['recaptcha_response'] );
+			$token = ( isset( $_POST['recaptcha_response'] ) && is_string( $_POST['recaptcha_response'] ) ) ? trim( wp_unslash( $_POST['recaptcha_response'] ) ) : '';
+			if ( '' === $token ) {
+				$is_human = false;
+			} else {
+				$secret   = $option['system']['google_recaptcha']['secret_key'];
 				$is_human = $this->google_recaptcha_v3_response( $token, $secret );
 			}
+		}
+		$is_human = (bool) apply_filters( 'usces_filter_verify_google_recaptcha', $is_human );
+		if ( $is_human ) {
+			$_SESSION['usces_recaptcha_passed'] = true;
 		}
 		return $is_human;
 	}
@@ -4063,9 +4186,8 @@ class usc_e_shop {
 	 * @return boolean $is_human.
 	 */
 	public function google_recaptcha_v3_response( $token, $secret ) {
-		$is_human = true;
 		if ( empty( $token ) || empty( $secret ) ) {
-			return $is_human;
+			return false;
 		}
 		$option    = get_option( 'usces_ex' );
 		$threshold = isset( $option['system']['google_recaptcha']['score'] ) ? $option['system']['google_recaptcha']['score'] : 0.5;
@@ -4082,9 +4204,7 @@ class usc_e_shop {
 
 		if ( 200 !== wp_remote_retrieve_response_code( $response ) ) {
 			update_option( 'usces_recaptcha_condition', 'response_NG' );
-			return $is_human;
-		} else {
-			update_option( 'usces_recaptcha_condition', 'response_OK' );
+			return (bool) apply_filters( 'usces_filter_google_recaptcha_connection_error', true, $response );
 		}
 
 		$response_body = wp_remote_retrieve_body( $response );
@@ -4098,15 +4218,30 @@ class usc_e_shop {
 			'member_register_settlement',
 			'member_update_settlement',
 		);
-		if ( ! $response_body['success'] || ! in_array( $action, $actions ) ) {
-			update_option( 'usces_recaptcha_condition', 'response_ERROR' );
-			return $is_human;
-		} else {
-			update_option( 'usces_recaptcha_condition', 'response_OK' );
+		if ( empty( $response_body['success'] ) ) {
+			$error_codes  = ( isset( $response_body['error-codes'] ) && is_array( $response_body['error-codes'] ) ) ? $response_body['error-codes'] : array();
+			$token_errors = array(
+				'missing-input-response',
+				'invalid-input-response',
+				'timeout-or-duplicate',
+				'browser-error',
+				'bad-request',
+			);
+			if ( empty( $error_codes ) || array_intersect( $error_codes, $token_errors ) ) {
+				update_option( 'usces_recaptcha_condition', 'response_ERROR' );
+				return false;
+			}
+			// Errors caused by the key or settings are treated the same as a connection error.
+			update_option( 'usces_recaptcha_condition', 'response_NG' );
+			return (bool) apply_filters( 'usces_filter_google_recaptcha_connection_error', true, $response );
 		}
-		$score    = isset( $response_body['score'] ) ? $response_body['score'] : 0;
-		$is_human = $threshold <= $score;
-		return $is_human;
+		if ( ! in_array( $action, $actions, true ) ) {
+			update_option( 'usces_recaptcha_condition', 'response_ERROR' );
+			return false;
+		}
+		update_option( 'usces_recaptcha_condition', 'response_OK' );
+		$score = isset( $response_body['score'] ) ? $response_body['score'] : 0;
+		return $threshold <= $score;
 	}
 
 	public function goDefaultPage() {
@@ -5447,7 +5582,11 @@ class usc_e_shop {
 			$sku      = $cart_row['sku'];
 			$sku_code = urldecode( $cart_row['sku'] );
 
-			$quant    = ( isset( $_POST['quant'][ $i ][ $post_id ][ $sku ] ) ) ? trim( $_POST['quant'][ $i ][ $post_id ][ $sku ] ) : $cart_row['quantity'];
+			if ( isset( $_POST['quant'][ $i ][ $post_id ][ $sku ] ) ) {
+				$quant = is_scalar( $_POST['quant'][ $i ][ $post_id ][ $sku ] ) ? trim( $_POST['quant'][ $i ][ $post_id ][ $sku ] ) : '';
+			} else {
+				$quant = $cart_row['quantity'];
+			}
 			$zaiko_id = (int) $this->getItemZaikoStatusId( $post_id, $sku_code );
 			$stock    = $this->getItemZaikoNum( $post_id, $sku_code );
 			if ( ! isset( $stocks[ $post_id ][ $sku ] ) ) {
@@ -5458,7 +5597,7 @@ class usc_e_shop {
 				}
 			}
 			$checkstock                 = $stocks[ $post_id ][ $sku ];
-			$stocks[ $post_id ][ $sku ] = $stocks[ $post_id ][ $sku ] - $quant;
+			$stocks[ $post_id ][ $sku ] = $stocks[ $post_id ][ $sku ] - (int) $quant;
 			$product                    = wel_get_product( $post_id );
 			$itemRestriction            = isset( $product['itemRestriction'] ) ? $product['itemRestriction'] : '';
 			$itemOrderAcceptable        = $this->getItemOrderAcceptable( $post_id );

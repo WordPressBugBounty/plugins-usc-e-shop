@@ -691,6 +691,39 @@ function usces_log( $log, $file, $type = '', $key = '' ) {
 }
 
 /**
+ * Remove password keys from address data.
+ *
+ * @since 2.12.8
+ * @param mixed $data Customer or delivery data.
+ * @return mixed
+ */
+function wel_remove_password_keys( $data ) {
+	if ( is_array( $data ) ) {
+		unset( $data['password1'], $data['password2'] );
+	}
+	return $data;
+}
+
+/**
+ * Get entry data for log output.
+ *
+ * @since 2.12.8
+ * @param mixed $entry Entry data.
+ * @return mixed
+ */
+function wel_entry_for_log( $entry ) {
+	if ( is_array( $entry ) ) {
+		if ( isset( $entry['customer'] ) ) {
+			$entry['customer'] = wel_remove_password_keys( $entry['customer'] );
+		}
+		if ( isset( $entry['delivery'] ) ) {
+			$entry['delivery'] = wel_remove_password_keys( $entry['delivery'] );
+		}
+	}
+	return $entry;
+}
+
+/**
  * Convenience store name
  *
  * @param string $code Convenience store code.

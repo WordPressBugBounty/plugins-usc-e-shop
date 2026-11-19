@@ -429,58 +429,26 @@ function usces_mail_data() {
 			$mail_data_footer[ $mail ] = $options['mail_default']['footer'][ $mail ];
 		}
 	}
-	$mail_thankyou       = get_option( 'usces_mail_thankyou', array( 'title' => $mail_data_title['thankyou'], 'header' => $mail_data_header['thankyou'], 'footer' => $mail_data_footer['thankyou'] ) );
-	$mail_order          = get_option( 'usces_mail_order', array( 'title' => $mail_data_title['order'], 'header' => $mail_data_header['order'], 'footer' => $mail_data_footer['order'] ) );
-	$mail_inquiry        = get_option( 'usces_mail_inquiry', array( 'title' => $mail_data_title['inquiry'], 'header' => $mail_data_header['inquiry'], 'footer' => $mail_data_footer['inquiry'] ) );
-	$mail_membercomp     = get_option( 'usces_mail_membercomp', array( 'title' => $mail_data_title['membercomp'], 'header' => $mail_data_header['membercomp'], 'footer' => $mail_data_footer['membercomp'] ) );
-	$mail_completionmail = get_option( 'usces_mail_completionmail', array( 'title' => $mail_data_title['completionmail'], 'header' => $mail_data_header['completionmail'], 'footer' => $mail_data_footer['completionmail'] ) );
-	$mail_ordermail      = get_option( 'usces_mail_ordermail', array( 'title' => $mail_data_title['ordermail'], 'header' => $mail_data_header['ordermail'], 'footer' => $mail_data_footer['ordermail'] ) );
-	$mail_changemail     = get_option( 'usces_mail_changemail', array( 'title' => $mail_data_title['changemail'], 'header' => $mail_data_header['changemail'], 'footer' => $mail_data_footer['changemail'] ) );
-	$mail_receiptmail    = get_option( 'usces_mail_receiptmail', array( 'title' => $mail_data_title['receiptmail'], 'header' => $mail_data_header['receiptmail'], 'footer' => $mail_data_footer['receiptmail'] ) );
-	$mail_mitumorimail   = get_option( 'usces_mail_mitumorimail', array( 'title' => $mail_data_title['mitumorimail'], 'header' => $mail_data_header['mitumorimail'], 'footer' => $mail_data_footer['mitumorimail'] ) );
-	$mail_cancelmail     = get_option( 'usces_mail_cancelmail', array( 'title' => $mail_data_title['cancelmail'], 'header' => $mail_data_header['cancelmail'], 'footer' => $mail_data_footer['cancelmail'] ) );
-	$mail_othermail      = get_option( 'usces_mail_othermail', array( 'title' => $mail_data_title['othermail'], 'header' => $mail_data_header['othermail'], 'footer' => $mail_data_footer['othermail'] ) );
-
-	$mail_data           = array();
-	$mail_data['title']  = array(
-		'thankyou'       => $mail_thankyou['title'],
-		'order'          => $mail_order['title'],
-		'inquiry'        => $mail_inquiry['title'],
-		'membercomp'     => $mail_membercomp['title'],
-		'completionmail' => $mail_completionmail['title'],
-		'ordermail'      => $mail_ordermail['title'],
-		'changemail'     => $mail_changemail['title'],
-		'receiptmail'    => $mail_receiptmail['title'],
-		'mitumorimail'   => $mail_mitumorimail['title'],
-		'cancelmail'     => $mail_cancelmail['title'],
-		'othermail'      => $mail_othermail['title'],
+	$mail_keys = array( 'thankyou', 'order', 'inquiry', 'membercomp', 'completionmail', 'ordermail', 'changemail', 'receiptmail', 'mitumorimail', 'cancelmail', 'othermail' );
+	$mail_data = array(
+		'title'  => array(),
+		'header' => array(),
+		'footer' => array(),
 	);
-	$mail_data['header'] = array(
-		'thankyou'       => $mail_thankyou['header'],
-		'order'          => $mail_order['header'],
-		'inquiry'        => $mail_inquiry['header'],
-		'membercomp'     => $mail_membercomp['header'],
-		'completionmail' => $mail_completionmail['header'],
-		'ordermail'      => $mail_ordermail['header'],
-		'changemail'     => $mail_changemail['header'],
-		'receiptmail'    => $mail_receiptmail['header'],
-		'mitumorimail'   => $mail_mitumorimail['header'],
-		'cancelmail'     => $mail_cancelmail['header'],
-		'othermail'      => $mail_othermail['header'],
-	);
-	$mail_data['footer'] = array(
-		'thankyou'       => $mail_thankyou['footer'],
-		'order'          => $mail_order['footer'],
-		'inquiry'        => $mail_inquiry['footer'],
-		'membercomp'     => $mail_membercomp['footer'],
-		'completionmail' => $mail_completionmail['footer'],
-		'ordermail'      => $mail_ordermail['footer'],
-		'changemail'     => $mail_changemail['footer'],
-		'receiptmail'    => $mail_receiptmail['footer'],
-		'mitumorimail'   => $mail_mitumorimail['footer'],
-		'cancelmail'     => $mail_cancelmail['footer'],
-		'othermail'      => $mail_othermail['footer'],
-	);
+	foreach ( $mail_keys as $mail ) {
+		$mail_default = array(
+			'title'  => $mail_data_title[ $mail ],
+			'header' => $mail_data_header[ $mail ],
+			'footer' => $mail_data_footer[ $mail ],
+		);
+		$mail_option  = get_option( 'usces_mail_' . $mail, $mail_default );
+		if ( ! is_array( $mail_option ) ) {
+			$mail_option = $mail_default;
+		}
+		$mail_data['title'][ $mail ]  = $mail_option['title'];
+		$mail_data['header'][ $mail ] = $mail_option['header'];
+		$mail_data['footer'][ $mail ] = $mail_option['footer'];
+	}
 	return apply_filters( 'usces_filter_mail_data', $mail_data, $mail_data_title, $mail_data_header, $mail_data_footer );
 }
 

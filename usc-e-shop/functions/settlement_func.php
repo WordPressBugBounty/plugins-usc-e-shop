@@ -712,6 +712,9 @@ function usces_get_settlement_log_detail( $log_key ) {
 		$post_id    = $ids[0];
 		$sku        = $skus[0];
 		$options    = $array[ $ids[0] ][ $skus[0] ];
+		if ( ! is_array( $options ) ) {
+			$options = array();
+		}
 		$opt_fields = usces_get_opts( $post_id, 'sort' );
 		$optstr     = '';
 		foreach ( (array) $opt_fields as $key => $field ) {

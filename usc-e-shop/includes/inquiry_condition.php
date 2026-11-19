@@ -26,6 +26,9 @@ if( isset($_POST['inq_contents']) && !WCUtils::is_blank($_POST['inq_contents']) 
 	if($usces->page == 'deficiency')
 		$error_message .= __('Please input contents.', 'usces');
 }
+if ( 'inquiry_rejected' === $usces->page ) {
+	$error_message .= __( 'Could not send successfully. Please try again.', 'usces' );
+}
 if( isset($_POST['reserve'])) {
 	foreach($_POST['reserve'] as $key => $value){
 		$key = trim($key);

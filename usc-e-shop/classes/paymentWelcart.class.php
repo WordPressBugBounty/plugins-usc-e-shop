@@ -2088,40 +2088,11 @@ jQuery(document).ready( function( $ ) {
 									$data_list['KaiinPass']       = $response_data['KaiinPass'];
 									$data_list['PayType']         = '01';
 									$data_list['Amount']          = $usces_entries['order']['total_full_price'];
+									$data_list['BillingEmail']    = trim( $usces_entries['customer']['mailaddress1'] );
 									$data_list['ProcNo']          = '0000000';
-									if ( isset( $response_data['EncodeXId3D'] ) ) {
-										$data_list['EncodeXId3D'] = $response_data['EncodeXId3D'];
-									}
-									if ( isset( $response_data['TransactionId3D'] ) ) {
-										$data_list['TransactionId3D'] = $response_data['TransactionId3D'];
-									}
-									if ( isset( $response_data['MessageVersionNo3D'] ) ) {
-										$data_list['MessageVersionNo3D'] = $response_data['MessageVersionNo3D'];
-									}
-									if ( isset( $response_data['TransactionStatus3D'] ) ) {
-										$data_list['TransactionStatus3D'] = $response_data['TransactionStatus3D'];
-									}
-									if ( isset( $response_data['CAVVAlgorithm3D'] ) ) {
-										$data_list['CAVVAlgorithm3D'] = $response_data['CAVVAlgorithm3D'];
-									}
-									if ( isset( $response_data['ECI3D'] ) ) {
-										$data_list['ECI3D'] = $response_data['ECI3D'];
-									}
-									if ( isset( $response_data['CAVV3D'] ) ) {
-										$data_list['CAVV3D'] = $response_data['CAVV3D'];
-									}
-									if ( isset( $response_data['SecureResultCode'] ) ) {
-										$data_list['SecureResultCode'] = $response_data['SecureResultCode'];
-									}
-									if ( isset( $response_data['DSTransactionId'] ) ) {
-										$data_list['DSTransactionId'] = $response_data['DSTransactionId'];
-									}
-									if ( isset( $response_data['ThreeDSServerTransactionId'] ) ) {
-										$data_list['ThreeDSServerTransactionId'] = $response_data['ThreeDSServerTransactionId'];
-									}
-									$data_list['RedirectUrl'] = $redirecturl;
-									$data_query               = http_build_query( $data_list );
-									$encryptvalue             = openssl_encrypt( $data_query, 'aes-128-cbc', $acting_opts['key_aes'], false, $acting_opts['key_iv'] );
+									$data_list['RedirectUrl']     = $redirecturl;
+									$data_query                   = http_build_query( $data_list );
+									$encryptvalue                 = openssl_encrypt( $data_query, 'aes-128-cbc', $acting_opts['key_aes'], false, $acting_opts['key_iv'] );
 									wp_redirect(
 										add_query_arg(
 											array(
@@ -3859,10 +3830,11 @@ jQuery(document).ready( function( $ ) {
 					$data_list['KaiinId']   = $kaiin_id;
 					$data_list['KaiinPass'] = $kaiin_pass;
 				}
-				$data_list['ProcNo']      = '0000000';
-				$data_list['RedirectUrl'] = $redirecturl;
-				$data_query               = http_build_query( $data_list );
-				$encryptvalue             = openssl_encrypt( $data_query, 'aes-128-cbc', $acting_opts['key_aes'], false, $acting_opts['key_iv'] );
+				$data_list['BillingEmail'] = trim( $usces_entries['customer']['mailaddress1'] );
+				$data_list['ProcNo']       = '0000000';
+				$data_list['RedirectUrl']  = $redirecturl;
+				$data_query                = http_build_query( $data_list );
+				$encryptvalue              = openssl_encrypt( $data_query, 'aes-128-cbc', $acting_opts['key_aes'], false, $acting_opts['key_iv'] );
 
 				$param_list['MerchantId']   = $acting_opts['merchant_id'];
 				$param_list['EncryptValue'] = urlencode( $encryptvalue );
@@ -3892,12 +3864,13 @@ jQuery(document).ready( function( $ ) {
 					$data_list['KaiinId']   = $kaiin_id;
 					$data_list['KaiinPass'] = $kaiin_pass;
 				}
-				$data_list['PayType']     = '01';
-				$data_list['Amount']      = $usces_entries['order']['total_full_price'];
-				$data_list['ProcNo']      = '0000000';
-				$data_list['RedirectUrl'] = $redirecturl;
-				$data_query               = http_build_query( $data_list );
-				$encryptvalue             = openssl_encrypt( $data_query, 'aes-128-cbc', $acting_opts['key_aes'], false, $acting_opts['key_iv'] );
+				$data_list['PayType']      = '01';
+				$data_list['Amount']       = $usces_entries['order']['total_full_price'];
+				$data_list['BillingEmail'] = trim( $usces_entries['customer']['mailaddress1'] );
+				$data_list['ProcNo']       = '0000000';
+				$data_list['RedirectUrl']  = $redirecturl;
+				$data_query                = http_build_query( $data_list );
+				$encryptvalue              = openssl_encrypt( $data_query, 'aes-128-cbc', $acting_opts['key_aes'], false, $acting_opts['key_iv'] );
 
 				$param_list['MerchantId']   = $acting_opts['merchant_id'];
 				$param_list['EncryptValue'] = urlencode( $encryptvalue );
@@ -4425,10 +4398,11 @@ jQuery(document).ready( function( $ ) {
 				$data_list['KaiinId']   = $this->get_quick_kaiin_id( $member['ID'] );
 				$data_list['KaiinPass'] = $this->get_quick_pass( $member['ID'] );
 			}
-			$data_list['ProcNo']      = '0000000';
-			$data_list['RedirectUrl'] = $redirecturl;
-			$data_query               = http_build_query( $data_list );
-			$encryptvalue             = openssl_encrypt( $data_query, 'aes-128-cbc', $acting_opts['key_aes'], false, $acting_opts['key_iv'] );
+			$data_list['BillingEmail'] = trim( $member['mailaddress1'] );
+			$data_list['ProcNo']       = '0000000';
+			$data_list['RedirectUrl']  = $redirecturl;
+			$data_query                = http_build_query( $data_list );
+			$encryptvalue              = openssl_encrypt( $data_query, 'aes-128-cbc', $acting_opts['key_aes'], false, $acting_opts['key_iv'] );
 
 			$param_list['MerchantId']   = $acting_opts['merchant_id'];
 			$param_list['EncryptValue'] = urlencode( $encryptvalue );

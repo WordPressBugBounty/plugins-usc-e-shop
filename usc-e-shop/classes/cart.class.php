@@ -273,6 +273,7 @@ class usces_cart {
 	public function crear_cart() {
 		$_SESSION['usces_cart']  = array();
 		$_SESSION['usces_entry'] = array();
+		unset( $_SESSION['usces_recaptcha_passed'] );
 		do_action( 'usces_action_after_clear_cart' );
 	}
 
@@ -552,6 +553,9 @@ class usces_cart {
 		}
 		if ( isset( $_POST['delivery']['delivery_flag'] ) && 0 === (int) $_POST['delivery']['delivery_flag'] ) {
 			foreach ( $_SESSION['usces_entry']['customer'] as $key => $value ) {
+				if ( 'password1' === $key || 'password2' === $key ) {
+					continue;
+				}
 				if ( 'country' === $key && empty( $value ) ) {
 					$_SESSION['usces_entry']['delivery'][ $key ] = usces_get_base_country();
 				} else {

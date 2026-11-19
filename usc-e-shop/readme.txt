@@ -4,7 +4,7 @@ Tags: Welcart, e-Commerce, shopping, cart, store
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.12.7
+Stable tag: 2.12.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -60,7 +60,7 @@ During activation, Welcart writes data to tables such as postmeta, options, and 
 == Frequently Asked Questions ==
 
 = Where do I report security bugs found in this plugin? =
-Please report security vulnerabilities found in the Welcart e-Commerce plugin to support@welcart.com. Please do not post them on the public forum.
+Please report security vulnerabilities found in the Welcart e-Commerce plugin to security@welcart.com. Please do not post them on the public forum.
 
 Please see [Welcart Forum (Japanese)](https://www.welcart.com/community/forums).
 
@@ -72,22 +72,14 @@ Please see [Welcart Forum (Japanese)](https://www.welcart.com/community/forums).
 
 == Changelog ==
 
-2 Nov 2026
-= V2.12.7 =
+19 Nov 2026
+= V2.12.8 =
 -----------
-* Security enhancement (XSS). [WelcartPay/e-SCOTT][ZEUS] The URL parameters on the payment error page are now escaped.
-* Security enhancement. Forged payment notifications and browser returns no longer register an order.
-* Security enhancement. [ZEUS][Epsilon][WelcartPay/e-SCOTT] The payment processing now stops when the nonce check fails.
-* Security enhancement. [SBPS] The token payment amount is now taken from the order data, not the request.
-* Security enhancement. [Payment For][AnotherLane][ZEUS] Added the client IP check to the remaining payment notifications.
-* Security enhancement (XSS, Content Injection). The delivery date and time and the inquiry input in the HTML mail are now escaped, and shortcodes in it are no longer expanded. Thanks to xwashira - Patchstack for the report.
-* Security enhancement (XSS). The payment status field on the order list is now escaped. Thanks to AndrewN - Patchstack for the report.
-* Security enhancement (XSS). [ZEUS] The payment history on the order edit screen is now escaped.
-* Security enhancement (XSS). [ZEUS] The last 4 card digits output to front-end JavaScript are now escaped.
-* Security enhancement (XSS). The customer input on the confirmation and delivery pages is now escaped.
-* Security enhancement (XSS). The URL path output to JavaScript on the new member list is now escaped.
-* [ROBOT PAYMENT] Fixed the bug that no order was created when the kickback arrived before the browser return.
-* Fixed the bug that a member without a house number was sent back to the cart page on bank transfer, etc.
-* Fixed the bug that "Alternative Text" and "Caption" of the item image could not be updated.
+* Security enhancement. reCAPTCHA v3 now rejects submissions with a missing or invalid verification token.
+* Security enhancement. Fixed the bug that the inquiry was accepted even when sent from outside the inquiry form.
+* Security enhancement. The password entered when registering as a member at checkout is no longer saved in the order data or the log.
+* [WelcartPay/e-SCOTT] The 3-D Secure authentication result is now set only in the payment request.
+* [WelcartPay] Fixed the bug that the email address was not passed to the payment page of the link type.
+* Fixed PHP errors.
 
 For older versions, please see the [Changelog Archive (Japanese)](https://www.welcart.com/about/changelog/).
