@@ -1089,7 +1089,9 @@ function usces_update_orderdata() {
 		$query         = $wpdb->prepare( "SELECT * FROM $order_table_name WHERE ID = %d", $ID );
 		$new_orderdata = $wpdb->get_row( $query );
 
-		if ( 'activate' == $usces->options['membersystem_state'] && 'activate' === $usces->options['membersystem_point'] && ! empty( $member_id ) && ! $usces->is_status( 'cancel', $old_status ) ) {
+		// An order placed with points but registered without the member never had its points applied, so there is nothing to restore.
+		$points_not_applied = ( empty( $old_orderdata->mem_id ) && 0 < $old_orderdata->order_usedpoint );
+		if ( 'activate' === $usces->options['membersystem_state'] && 'activate' === $usces->options['membersystem_point'] && ! empty( $member_id ) && ! $points_not_applied && ! $usces->is_status( 'cancel', $old_status ) ) {
 			$point = 0;
 			if ( 0 < $old_orderdata->order_getpoint ) {
 				if ( usces_is_complete_settlement( $old_orderdata->order_payment_name, $old_orderdata->order_status ) || $usces->is_status( 'receipted', $old_orderdata->order_status ) ) {
@@ -1329,6 +1331,16 @@ function usces_update_orderdata() {
 			}
 			if ( $old_orderdata->order_usedpoint != $usedpoint ) {
 				$point -= $old_orderdata->order_usedpoint - $usedpoint;
+			}
+		}
+		// An order placed with points but registered without the member is now linked, so apply its points as they would have been when it was placed.
+		if ( empty( $old_orderdata->mem_id ) && 0 < $old_orderdata->order_usedpoint ) {
+			$point = 0;
+			if ( ! $usces->is_status( 'cancel', $status ) ) {
+				$point += $usedpoint;
+				if ( usces_is_complete_settlement( $_POST['offer']['payment_name'], $status ) || $usces->is_status( 'receipted', $status ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+					$point -= $getpoint;
+				}
 			}
 		}
 		if ( 0 != $point ) {

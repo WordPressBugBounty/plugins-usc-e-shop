@@ -566,6 +566,10 @@ class usces_cart {
 
 		if ( isset( $_POST['offer'] ) ) {
 			foreach ( $_POST['offer'] as $key => $value ) {
+				if ( 'usedpoint' === $key && ! ( usces_is_member_system() && usces_is_member_system_point() && $usces->is_member_logged_in() ) ) {
+					// Accept the used points only from logged-in members when the point system is enabled.
+					continue;
+				}
 				$_SESSION['usces_entry']['order'][ $key ] = trim( $value );
 			}
 		}

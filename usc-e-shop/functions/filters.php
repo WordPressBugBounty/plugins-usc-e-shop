@@ -2745,24 +2745,39 @@ function print_google_recaptcha_response( $action, $parent_element_id, $form_nam
 	if ( isset( $option['system']['google_recaptcha']['status'] ) && $option['system']['google_recaptcha']['status'] && ! ( empty( $option['system']['google_recaptcha']['site_key'] ) ) && ! ( empty( $option['system']['google_recaptcha']['secret_key'] ) ) ) {
 		$site_key = isset( $option['system']['google_recaptcha']['site_key'] ) ? $option['system']['google_recaptcha']['site_key'] : '';
 		echo '<script src="https://www.google.com/recaptcha/api.js?render=' . esc_js( $site_key ) . '"></script>';
+		// The token expires in 2 minutes, and timers stop while the page is in the background.
+		// So the token is refreshed by the elapsed time and when the page is shown again.
 		echo '<script>';
 		echo 'grecaptcha.ready(function() {';
-		echo '	grecaptcha.execute(\'' . esc_js( $site_key ) . '\', {action: "' . esc_js( $action ) . '"}).then(function(token) {';
-		echo '		jQuery("form").append(\'<input type="hidden" id="elm_recaptcha_response" name="recaptcha_response" value="\'+ token +\'">\');';
-		echo '		if(!jQuery("input[type=hidden]").is("[name=recaptcha_response]")) { jQuery("input[name=member_regmode]").after(\'<input type="hidden" id="elm_recaptcha_response" name="recaptcha_response" value="\'+ token +\'">\'); }';
+		echo '	var token_time = 0;';
+		echo '	var token_busy = false;';
+		echo '	var refresh_token = function() {';
+		echo '		if (token_busy) { return; }';
+		echo '		token_busy = true;';
+		echo '		grecaptcha.execute(\'' . esc_js( $site_key ) . '\', {action: "' . esc_js( $action ) . '"}).then(function(token) {';
+		echo '			token_time = Date.now();';
+		echo '			token_busy = false;';
+		echo '			if (jQuery("input#elm_recaptcha_response").length) {';
+		echo '				jQuery("input#elm_recaptcha_response").val(token);';
+		echo '				return;';
+		echo '			}';
+		echo '			jQuery("form").append(\'<input type="hidden" id="elm_recaptcha_response" name="recaptcha_response" value="\'+ token +\'">\');';
+		echo '			if(!jQuery("input[type=hidden]").is("[name=recaptcha_response]")) { jQuery("input[name=member_regmode]").after(\'<input type="hidden" id="elm_recaptcha_response" name="recaptcha_response" value="\'+ token +\'">\'); }';
+		echo '		}, function() {';
+		echo '			token_busy = false;';
+		echo '		});';
+		echo '	};';
+		echo '	refresh_token();';
+		echo '	setInterval(function() {';
+		echo '		if (Date.now() - token_time > 60000) { refresh_token(); }';
+		echo '	}, 10000);';
+		echo '	document.addEventListener("visibilitychange", function() {';
+		echo '		if ("visible" === document.visibilityState && Date.now() - token_time > 30000) { refresh_token(); }';
+		echo '	});';
+		echo '	window.addEventListener("pageshow", function(e) {';
+		echo '		if (e.persisted) { refresh_token(); }';
 		echo '	});';
 		echo '});';
-		echo '</script>';
-
-		// run time reload google captcha token v3 key after 1 minutes.
-		echo '<script>';
-		echo 'setInterval(function(){';
-		echo '	grecaptcha.ready(function() {';
-		echo '		grecaptcha.execute(\'' . esc_js( $site_key ) . '\', {action: "' . esc_js( $action ) . '"}).then(function(token) {';
-		echo '			jQuery("form #elm_recaptcha_response").val(token);';
-		echo '		});';
-		echo '	});';
-		echo '}, 1000*60);';
 		echo '</script>';
 	}
 }

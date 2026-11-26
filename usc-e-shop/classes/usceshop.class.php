@@ -3726,7 +3726,7 @@ class usc_e_shop {
 	 * Purchase
 	 */
 	public function purchase() {
-		global $wp_query;
+		global $wpdb, $wp_query;
 		do_action( 'usces_pre_purchase' );
 		if ( false === $this->cart->num_row() ) {
 			header( 'location: ' . get_option( 'home' ) );
@@ -3750,6 +3750,43 @@ class usc_e_shop {
 		do_action( 'usces_purchase_validate' );
 
 		$entry = $this->cart->get_entry();
+
+		// Used points are not allowed for guests or when the member or point system is disabled.
+		$used_point = (int) ( $entry['order']['usedpoint'] ?? 0 );
+		if ( 0 < $used_point
+			&& ( ! usces_is_member_system()
+				|| ! usces_is_member_system_point()
+				|| ! $this->is_member_logged_in() ) ) {
+			$this->cart->set_order_entry( array( 'usedpoint' => 0 ) );
+			$this->error_message = __( 'Invalid value. Please enter in the numbers.', 'usces' );
+			$this->page          = 'confirm';
+			add_action( 'the_post', array( $this, 'action_cartFilter' ) );
+			add_action( 'template_redirect', array( $this, 'template_redirect' ) );
+			return;
+		}
+
+		// The member's points may have decreased after the confirm page was displayed, so compare the used points with them again.
+		$used_point = ( isset( $entry['order']['usedpoint'] ) ) ? (int) $entry['order']['usedpoint'] : 0;
+		if ( 0 < $used_point && usces_is_member_system() && usces_is_member_system_point() && $this->is_member_logged_in() ) {
+			$member_table = usces_get_tablename( 'usces_member' );
+			$mem_point    = (int) $wpdb->get_var( $wpdb->prepare( "SELECT mem_point FROM $member_table WHERE ID = %d", $_SESSION['usces_member']['ID'] ) );
+			if ( $used_point > $mem_point ) {
+				$_SESSION['usces_member']['point'] = $mem_point;
+				$this->cart->set_order_entry( array( 'usedpoint' => 0 ) );
+				$this->set_cart_fees( $this->get_member(), array() );
+				$this->error_message = __( 'You have exceeded the maximum available.', 'usces' ) . ' ' . __( 'Max', 'usces' ) . ' ' . $mem_point . ' ' . __( 'points', 'usces' );
+				$this->page          = 'confirm';
+				add_filter( 'yoast-ga-push-after-pageview', 'usces_trackPageview_confirm' );
+				add_action( 'the_post', array( $this, 'action_cartFilter' ) );
+				add_action( 'template_redirect', array( $this, 'template_redirect' ) );
+				return;
+			}
+		}
+
+		// Recalculate the amounts on the server side so that the fee values sent with the purchase request are not stored in the order without validation.
+		$this->set_cart_fees( $this->get_member(), array() );
+		$entry = $this->cart->get_entry();
+
 		$this->error_message = $this->zaiko_check();
 		if ( WCUtils::is_blank( $this->error_message ) && 0 < $this->cart->num_row() ) {
 			$acting_status = '';
@@ -8677,7 +8714,7 @@ class usc_e_shop {
 	}
 
 	public function set_cart_fees( $member, $entries ) {
-		global $usces_entries;
+		global $wpdb, $usces_entries;
 
 		$carts             = $this->cart->get_cart();
 		$entries           = $this->cart->get_entry();
@@ -8694,6 +8731,15 @@ class usc_e_shop {
 
 		$payments  = $this->getPayments( $entries['order']['payment_name'] );
 		$use_point = ( isset( $entries['order']['usedpoint'] ) ) ? (int) $entries['order']['usedpoint'] : 0;
+		// The used points in the session may be left over from a previous order, so compare them with the member's current points.
+		if ( 0 < $use_point && usces_is_member_system() && usces_is_member_system_point() && $this->is_member_logged_in() ) {
+			$member_table = usces_get_tablename( 'usces_member' );
+			$mem_point    = (int) $wpdb->get_var( $wpdb->prepare( "SELECT mem_point FROM $member_table WHERE ID = %d", $_SESSION['usces_member']['ID'] ) );
+			if ( $use_point > $mem_point ) {
+				$use_point                     = 0;
+				$entries['order']['usedpoint'] = 0;
+			}
+		}
 		if ( $this->is_reduced_taxrate() ) {
 			$usces_tax                    = Welcart_Tax::get_instance();
 			$discount                     = $usces_tax->get_order_discount( $carts );
@@ -9614,10 +9660,12 @@ class usc_e_shop {
 
 	public function save_order_acting_data( $rand ) {
 		global $wpdb;
+		$member     = $this->get_member();
 		$data       = serialize(
 			array(
-				'cart'  => $this->cart->get_cart(),
-				'entry' => $this->cart->get_entry(),
+				'cart'      => $this->cart->get_cart(),
+				'entry'     => $this->cart->get_entry(),
+				'member_id' => ( $this->is_member_logged_in() ) ? (int) $member['ID'] : 0,
 			)
 		);
 		$table_name = $wpdb->prefix . 'usces_access';

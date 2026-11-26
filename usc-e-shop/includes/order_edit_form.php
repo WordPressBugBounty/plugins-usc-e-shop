@@ -1447,7 +1447,7 @@ function check_usedPoint( usedpoint ) {
 		alert('<?php esc_html_e( 'Please enter a numeric value.', 'usces' ); ?>');
 		ret = false;
 	}
-	var mem_id = <?php echo ( isset( $data['mem_id'] ) ? esc_js( $data['mem_id'] ) : 0 ); ?>;
+	var mem_id = parseInt( jQuery( '#member_id' ).val(), 10 ) || 0;
 	if( 0 == mem_id && 0 != usedpoint ){
 		alert('<?php esc_html_e( 'As a non-member, points cannot be entered.', 'usces' ); ?>');
 		ret = false;

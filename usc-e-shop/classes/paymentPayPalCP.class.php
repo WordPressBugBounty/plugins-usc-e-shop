@@ -513,6 +513,10 @@ jQuery( document ).ready( function( $ ) {
 			}
 		}).done( function( retVal, dataType ) {
 			var action_url = retVal.action_url;
+			if ( ! action_url ) {
+				alert( 'PayPal error: ' + ( retVal.res ? retVal.res : 'unknown' ) );
+				return;
+			}
 			$( "#seller_nonce" ).val( retVal.seller_nonce );
 			$( '#onboarding' ).attr( 'href', action_url + '&displayMode=minibrowser' );
 			$( '#onboarding' )[0].click();
@@ -4179,8 +4183,11 @@ jQuery.event.add( window, "load", function() {
 				$body = array();
 				if ( 'ja' === usces_get_local_language() ) {
 					$body['preferred_language_code'] = 'ja-JP';
-					$addresses                       = array( 'country_code' => 'JP' );
-					$body['business_entity']         = array( $addresses );
+					$body['business_entity']         = array(
+						'addresses' => array(
+							array( 'country_code' => 'JP' ),
+						),
+					);
 				}
 				$body['operations']     = array( $operations );
 				$body['products']       = $products;
@@ -4215,6 +4222,7 @@ jQuery.event.add( window, "load", function() {
 						'action_url'   => $action_url,
 						'res'          => $res,
 						'seller_nonce' => $seller_nonce,
+						'detail'       => $response_data,
 					)
 				);
 				break;

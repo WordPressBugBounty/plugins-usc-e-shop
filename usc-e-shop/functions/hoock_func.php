@@ -110,20 +110,27 @@ function usces_action_acting_construct() {
  * usces_main
  */
 function usces_restore_acting_session_from_store() {
+	global $usces;
+
 	$rand = '';
+	// The member is restored only for a notification that registers the order.
+	$restore_member = false;
 	if ( isset( $_POST['X-TRANID'] ) && ! isset( $_POST['OPT'] ) && isset( $_POST['X-S_TORIHIKI_NO'] ) ) {
 		/* remise: 決済成功時（X-ERRLEVEL == 0）のみ復元 */
 		if ( isset( $_POST['X-ERRLEVEL'] ) && 0 == $_POST['X-ERRLEVEL'] ) {
 			$rand = wp_unslash( $_POST['X-S_TORIHIKI_NO'] );
 		}
 	} elseif ( isset( $_POST['SID'] ) && isset( $_POST['FUKA'] ) && isset( $_POST['CVS'] ) ) {
-		/* digitalcheck_conv */
-		$rand = wp_unslash( $_POST['SID'] );
+		/* digitalcheck_card / digitalcheck_conv */
+		$rand           = wp_unslash( $_POST['SID'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$fuka           = substr( wp_unslash( $_POST['FUKA'] ), 0, 24 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$restore_member = ( ( 'acting_digitalcheck_card' === $fuka && isset( $_POST['SEQ'] ) ) || ( 'acting_digitalcheck_conv' === $fuka && isset( $_POST['SHNO'] ) && ! isset( $_POST['SEQ'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 	} elseif ( isset( $_REQUEST['SiteId'] ) && isset( $_REQUEST['rand'] ) ) {
 		/* AnotherLane: 通知は $_REQUEST（GET/POST 両様）。旧 usces_action_acting_construct の
 		 * $_GET['uscesid']=$datas['sesid'] ブリッジの置き換え。KickType サーバー通知で order_processing()
 		 * がカートを読む前にここで DBストアから復元する。 */
-		$rand = wp_unslash( $_REQUEST['rand'] );
+		$rand           = wp_unslash( $_REQUEST['rand'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$restore_member = ( isset( $_REQUEST['KickType'] ) && isset( $_REQUEST['TransactionId'] ) && isset( $_REQUEST['Result'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	}
 
 	if ( '' === $rand ) {
@@ -168,7 +175,20 @@ function usces_restore_acting_session_from_store() {
 	if ( isset( $order_data['entry'] ) ) {
 		$_SESSION['usces_entry'] = $order_data['entry'];
 	}
+	// Restore the member so that the order is registered with the member who placed it.
+	// The member is removed from the session at the end of the request so that the session is not left logged in.
+	if ( $restore_member && ! empty( $order_data['member_id'] ) ) {
+		$usces->set_member_session_data( (int) $order_data['member_id'] );
+		add_action( 'shutdown', 'usces_clear_restored_member_session' );
+	}
 	usces_log( 'acting session restored from DB store (uscesid-independent) : ' . $rand, 'acting_transaction.log' );
+}
+
+/**
+ * Remove the member restored for a settlement notification from the session.
+ */
+function usces_clear_restored_member_session() {
+	unset( $_SESSION['usces_member'] );
 }
 
 /**

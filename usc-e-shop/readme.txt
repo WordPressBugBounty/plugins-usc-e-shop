@@ -4,7 +4,7 @@ Tags: Welcart, e-Commerce, shopping, cart, store
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.12.8
+Stable tag: 2.12.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -72,14 +72,14 @@ Please see [Welcart Forum (Japanese)](https://www.welcart.com/community/forums).
 
 == Changelog ==
 
-19 Nov 2026
-= V2.12.8 =
+26 Nov 2026
+= V2.12.9 =
 -----------
-* Security enhancement. reCAPTCHA v3 now rejects submissions with a missing or invalid verification token.
-* Security enhancement. Fixed the bug that the inquiry was accepted even when sent from outside the inquiry form.
-* Security enhancement. The password entered when registering as a member at checkout is no longer saved in the order data or the log.
-* [WelcartPay/e-SCOTT] The 3-D Secure authentication result is now set only in the payment request.
-* [WelcartPay] Fixed the bug that the email address was not passed to the payment page of the link type.
-* Fixed PHP errors.
+* Security - Point discounts can no longer be applied to orders from guests who are not logged in, or on sites where the point feature is disabled. Thanks to derioii for the report.
+* Security - Amounts such as discounts and shipping charges are now recalculated when an order is placed, so amounts sent from the browser are no longer saved in the order.
+* Fixed - Fixed an issue where, when a customer placed another order after an order using points, the previously used points were deducted again and the customer's point balance could become negative.
+* Fixed - Fixed an issue where, on sites using reCAPTCHA v3, member registration or checkout could fail when the form was submitted after the page had been left open for a while.
+* Fixed - Fixed an issue where orders registered by a payment notification from the payment service provider were not linked to the member, and orders using points could not be updated in the admin panel.
+* Fixed - Fixed an issue where, on sites in Japanese, clicking "Connect to PayPal account" for PayPal Commerce Platform in the live environment resulted in a 404 error and the account could not be connected.
 
 For older versions, please see the [Changelog Archive (Japanese)](https://www.welcart.com/about/changelog/).
