@@ -15,6 +15,22 @@ class TELECOM_SETTLEMENT {
 	 */
 	protected static $instance = null;
 
+	/**
+	 * Source IP addresses of the payment data ( the notice ) sent by Telecom Credit.
+	 * From Telecom Credit's specification for receiving the payment data ( 2011-2012 ): 203.191.250.65-94, 117.102.215.161-174,
+	 * 203.191.240.81-94, 123.50.201.57-62.
+	 *
+	 * @var array
+	 */
+	const ACTING_NOTICE_IPADDRS = array( '203.191.250.64/27', '117.102.215.160/28', '203.191.240.80/28', '123.50.201.56/29' );
+
+	/**
+	 * Name of the way to confirm the card payment ( the verified notice ), for USCES_ACTING_RETURN_GUARD::mark_channel_verified().
+	 *
+	 * @var string
+	 */
+	const NOTICE_CHANNEL = 'telecom_card';
+
 	protected $paymod_id;          // 決済代行会社ID.
 	protected $pay_method;         // 決済種別.
 	protected $acting_name;        // 決済代行会社略称.
@@ -51,6 +67,7 @@ class TELECOM_SETTLEMENT {
 
 		if ( $this->is_activate_card() ) {
 			add_action( 'usces_action_reg_orderdata', array( $this, 'register_orderdata' ) );
+			add_filter( 'usces_filter_reg_orderdata_status', array( $this, 'reg_orderdata_status' ), 10, 2 );
 		}
 
 		if ( $this->is_validity_acting( 'card' ) ) {
@@ -416,6 +433,75 @@ class TELECOM_SETTLEMENT {
 			if ( 'on' == $acting_opts['oneclick'] ) {
 				$usces->set_member_meta_value( 'telecom_oneclick', $member_id );
 			}
+			// The verified notice may have arrived before the browser return. If so, the payment is confirmed.
+			$option = ( is_string( $_REQUEST['option'] ) ) ? sanitize_text_field( wp_unslash( $_REQUEST['option'] ) ) : '';
+			if ( 'acting_telecom_card' === $acting_flg && '' !== $option && USCES_ACTING_RETURN_GUARD::consume_paid_notice( self::NOTICE_CHANNEL, $option ) ) {
+				USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $option );
+			}
+		}
+	}
+
+	/**
+	 * Status of the card order when it is registered.
+	 * The card order is "pending" until the payment is confirmed by the verified notice,
+	 * but only in a shop that has received a verified notice before ( otherwise the notice may not reach the shop ).
+	 * usces_filter_reg_orderdata_status
+	 *
+	 * @param  string $status Order status.
+	 * @param  array  $entry  Entry data.
+	 * @return string
+	 */
+	public function reg_orderdata_status( $status, $entry ) {
+		if ( ! USCES_ACTING_RETURN_GUARD::is_channel_verified( self::NOTICE_CHANNEL ) ) {
+			return $status;
+		}
+		return USCES_ACTING_RETURN_GUARD::pending_status_unless_verified( $status, $entry, 'acting_telecom_card' );
+	}
+
+	/**
+	 * Whether the notice comes from Telecom Credit's servers.
+	 * Only REMOTE_ADDR is used.
+	 *
+	 * @return bool
+	 */
+	public function is_acting_notice_ip_allowed() {
+		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		/**
+		 * Source IP addresses of the settlement company's notices.
+		 * Only for a change of the addresses of the notice servers of the settlement company.
+		 *
+		 * @param array  $allowed IP addresses and ranges ( CIDR ).
+		 * @param string $acting  Acting name.
+		 * @param string $ope     'public' ( Telecom Credit has no separate test servers in its specification ).
+		 */
+		$allowed = apply_filters( 'usces_filter_acting_notice_ipaddrs', self::ACTING_NOTICE_IPADDRS, self::NOTICE_CHANNEL, 'public' );
+		return usces_acting_notice_ip_allowed( $remote_addr, $allowed );
+	}
+
+	/**
+	 * Use a verified card notice: remove "pending" from the order, or keep a mark until the browser return registers it.
+	 * Call this only for a notice whose source, result and amount have been verified.
+	 *
+	 * @param  string $option Transaction number ( option ) issued on the confirmation page.
+	 * @param  array  $data   Notice data to keep with the mark.
+	 * @return void
+	 */
+	public function accept_verified_notice( $option, $data ) {
+		if ( ! is_string( $option ) || '' === $option ) {
+			return;
+		}
+		USCES_ACTING_RETURN_GUARD::mark_channel_verified( self::NOTICE_CHANNEL );
+		$order_id = (int) usces_get_order_id_by_trans_id( $option );
+		if ( $order_id ) {
+			USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $option );
+			return;
+		}
+		// The order is not registered yet: keep the mark, then look for the order again
+		// ( the browser return may have registered it in the meantime ).
+		USCES_ACTING_RETURN_GUARD::save_paid_notice( self::NOTICE_CHANNEL, $option, $data );
+		$order_id = (int) usces_get_order_id_by_trans_id( $option );
+		if ( $order_id && USCES_ACTING_RETURN_GUARD::consume_paid_notice( self::NOTICE_CHANNEL, $option ) ) {
+			USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $option );
 		}
 	}
 

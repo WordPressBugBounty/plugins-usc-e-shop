@@ -38,6 +38,8 @@ add_action( 'admin_footer-post-new.php', 'admin_post_footer' );
 add_action( 'wp_before_admin_bar_render', 'usces_itempage_admin_bar' );
 add_action( 'admin_enqueue_scripts', 'usces_admin_enqueue_scripts' );
 add_action( 'wc_cron', 'usces_cron_do' );
+add_action( 'wc_cron', array( 'USCES_ACTING_RETURN_GUARD', 'clear_expired_restore_tokens' ) );
+add_action( 'wc_cron', array( 'USCES_ACTING_RETURN_GUARD', 'clear_expired_charge_records' ) );
 add_action( 'wc_cron_w', 'usces_cronw_do' );
 // add_action( 'wp', 'usces_login_width_paypal' );
 add_action( 'wp_print_footer_scripts', 'usces_delivery_info_scripts' );

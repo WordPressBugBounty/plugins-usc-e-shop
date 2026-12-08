@@ -2303,6 +2303,9 @@ jQuery( document ).ready( function( $ ) {
 		$tracking_id = wp_unslash( $_POST['tracking_id'] );
 		$billing     = wp_unslash( $_POST['billing'] ); /* continue|regular */
 		$shipping    = usces_have_shipped( $cart );
+		if ( ! $this->is_valid_id( $tracking_id ) ) {
+			wp_send_json( array() );
+		}
 
 		$acting_opts     = $this->get_acting_settings();
 		$api_request_url = ( isset( $acting_opts['api_request_url'] ) ) ? $acting_opts['api_request_url'] : '';
@@ -2377,6 +2380,9 @@ jQuery( document ).ready( function( $ ) {
 
 		$bn_code     = self::API_BN_CODE_PCP;
 		$tracking_id = wp_unslash( $_POST['tracking_id'] );
+		if ( ! $this->is_valid_id( $tracking_id ) ) {
+			wp_send_json( array() );
+		}
 
 		/* Get Access Token */
 		$access_token = $this->get_access_token();
@@ -2405,6 +2411,9 @@ jQuery( document ).ready( function( $ ) {
 		$tracking_id                         = wp_unslash( $_POST['tracking_id'] );
 		$entry['order']['total_items_price'] = $usces->get_total_price( $cart );
 		$entry['pre_card_order']             = true;
+		if ( ! $this->is_valid_id( $tracking_id ) ) {
+			wp_send_json( array() );
+		}
 
 		/* Get Access Token */
 		$access_token = $this->get_access_token();
@@ -2426,6 +2435,9 @@ jQuery( document ).ready( function( $ ) {
 		$this->reattach_shop_session();
 		$acting_opts = $this->get_acting_settings();
 		$tracking_id = wp_unslash( $_POST['tracking_id'] );
+		if ( ! $this->is_valid_id( $tracking_id ) ) {
+			wp_send_json( array() );
+		}
 
 		/* Get Access Token */
 		$access_token = $this->get_access_token();
@@ -2532,7 +2544,7 @@ jQuery( document ).ready( function( $ ) {
 			$resource_id   = ( isset( $post_data['resource_id'] ) ) ? $post_data['resource_id'] : '';
 			$billing_token = ( isset( $post_data['billing_token'] ) ) ? $post_data['billing_token'] : '';
 
-			if ( empty( $tracking_id ) ) {
+			if ( empty( $tracking_id ) || ! $this->is_valid_id( $tracking_id ) || ! $this->is_valid_id( $resource_id ) || ! $this->is_valid_id( $billing_token ) ) {
 				$log = array(
 					'acting' => $this->paymod_id,
 					'key'    => '(empty)',
@@ -2546,6 +2558,23 @@ jQuery( document ).ready( function( $ ) {
 							'acting'        => $this->paymod_id,
 							'acting_return' => 0,
 							'result'        => 0,
+						),
+						USCES_CART_URL
+					)
+				);
+				exit();
+			}
+
+			// The payment of this transaction key has already been recorded.
+			wel_lock_acting_order( 'paypal_cp_' . $tracking_id );
+			if ( $this->get_acting_log( 0, $tracking_id ) ) {
+				wp_redirect(
+					add_query_arg(
+						array(
+							'acting'        => $this->paymod_id,
+							'acting_return' => 1,
+							'result'        => 1,
+							'_nonce'        => ( isset( $post_data['_nonce'] ) ) ? $post_data['_nonce'] : '',
 						),
 						USCES_CART_URL
 					)
@@ -2657,6 +2686,31 @@ jQuery( document ).ready( function( $ ) {
 			} else {
 				/* Get Order */
 				$response_order_data = $this->api_get_order( $access_token, $bn_code, $tracking_id, $resource_id );
+				// The PayPal order must be the one made for this transaction and the current cart. Otherwise it is not captured.
+				if ( isset( $response_order_data['purchase_units'] ) ) {
+					$entry   = $usces->cart->get_entry();
+					$checked = $this->check_order_amount( $response_order_data, $tracking_id, $entry['order']['total_full_price'], 'order' );
+					if ( true !== $checked ) {
+						$log = array(
+							'acting' => $this->paymod_id,
+							'key'    => $tracking_id,
+							'result' => 'PAYPAL ORDER MISMATCH ( ' . $checked . ' )',
+							'data'   => $response_order_data,
+						);
+						usces_save_order_acting_error( $log );
+						wp_redirect(
+							add_query_arg(
+								array(
+									'acting'        => $this->paymod_id,
+									'acting_return' => 0,
+									'result'        => 0,
+								),
+								USCES_CART_URL
+							)
+						);
+						exit();
+					}
+				}
 				if ( isset( $response_order_data['intent'] ) && $cp_intent === $response_order_data['intent'] && isset( $response_order_data['status'] ) && 'APPROVED' === $response_order_data['status'] ) {
 				} else {
 					/**
@@ -2701,6 +2755,36 @@ jQuery( document ).ready( function( $ ) {
 				$response_data = $this->api_authorize_order( $access_token, $bn_code, $tracking_id, $resource_id, $correlation_id, $payment_source );
 			}
 			if ( isset( $response_data['id'] ) && isset( $response_data['status'] ) && 'COMPLETED' === $response_data['status'] ) {
+				// The captured ( authorized ) amount must be the total of the current cart. Otherwise it is refunded ( voided ).
+				$entry   = $usces->cart->get_entry();
+				$kind    = ( 'AUTHORIZE' === $cp_intent ) ? 'authorizations' : 'captures';
+				$checked = $this->check_order_amount( $response_data, $tracking_id, $entry['order']['total_full_price'], $kind );
+				if ( 'no amount' === $checked ) {
+					// When the response has no amount, keep the payment and log it.
+					usces_log( '[' . $this->paymod_id . '] AMOUNT NOT CHECKED : ' . $tracking_id, 'acting_transaction.log' );
+					$checked = true;
+				}
+				if ( true !== $checked ) {
+					$undo = $this->undo_payment( $access_token, $bn_code, $response_data, $kind );
+					$log  = array(
+						'acting' => $this->paymod_id,
+						'key'    => $tracking_id,
+						'result' => 'PAYPAL AMOUNT MISMATCH ( ' . $checked . ', ' . $undo . ' )',
+						'data'   => $response_data,
+					);
+					usces_save_order_acting_error( $log );
+					wp_redirect(
+						add_query_arg(
+							array(
+								'acting'        => $this->paymod_id,
+								'acting_return' => 0,
+								'result'        => 0,
+							),
+							USCES_CART_URL
+						)
+					);
+					exit();
+				}
 				if ( ! empty( $ba_id ) ) {
 					$response_data['ba_id'] = $ba_id;
 				}
@@ -2774,7 +2858,7 @@ jQuery( document ).ready( function( $ ) {
 			$vault            = ( isset( $post_data['vault'] ) ) ? $post_data['vault'] : '';
 
 			if ( 'vault' === $payment_card && ! empty( $payment_token_id ) ) {
-				if ( empty( $tracking_id ) ) {
+				if ( empty( $tracking_id ) || ! $this->is_valid_id( $tracking_id ) ) {
 					$log = array(
 						'acting' => 'paypal_card',
 						'key'    => '(empty)',
@@ -2795,7 +2879,7 @@ jQuery( document ).ready( function( $ ) {
 					exit();
 				}
 			} else {
-				if ( empty( $tracking_id ) || empty( $resource_id ) ) {
+				if ( empty( $tracking_id ) || empty( $resource_id ) || ! $this->is_valid_id( $tracking_id ) || ! $this->is_valid_id( $resource_id ) ) {
 					$log = array(
 						'acting' => 'paypal_card',
 						'key'    => '(empty)',
@@ -2817,6 +2901,23 @@ jQuery( document ).ready( function( $ ) {
 				}
 			}
 
+			// The payment of this transaction key has already been recorded.
+			wel_lock_acting_order( 'paypal_cp_' . $tracking_id );
+			if ( $this->get_acting_log( 0, $tracking_id ) ) {
+				wp_redirect(
+					add_query_arg(
+						array(
+							'acting'        => 'paypal_card',
+							'acting_return' => 1,
+							'result'        => 1,
+							'_nonce'        => ( isset( $post_data['_nonce'] ) ) ? $post_data['_nonce'] : '',
+						),
+						USCES_CART_URL
+					)
+				);
+				exit();
+			}
+
 			$acting_opts     = $this->get_acting_settings();
 			$cp_intent       = ( isset( $acting_opts['intent'] ) ) ? $acting_opts['intent'] : '';
 			$api_request_url = ( isset( $acting_opts['api_request_url'] ) ) ? $acting_opts['api_request_url'] : '';
@@ -2829,6 +2930,28 @@ jQuery( document ).ready( function( $ ) {
 			$payment_source = array();
 
 			if ( 'vault' === $payment_card && ! empty( $payment_token_id ) ) {
+				// A saved card is used only by its member.
+				$member = $usces->get_member();
+				if ( ! $this->is_member_payment_token( $access_token, $member['ID'], $payment_token_id ) ) {
+					$log = array(
+						'acting' => 'paypal_card',
+						'key'    => $tracking_id,
+						'result' => 'VAULT ORDER ERROR',
+						'data'   => $post_data,
+					);
+					usces_save_order_acting_error( $log );
+					wp_redirect(
+						add_query_arg(
+							array(
+								'acting'        => 'paypal_card',
+								'acting_return' => 0,
+								'result'        => 0,
+							),
+							USCES_CART_URL
+						)
+					);
+					exit();
+				}
 				$correlation_id          = ( isset( $post_data['correlation_id'] ) ) ? $post_data['correlation_id'] : '';
 				$payment_source['token'] = array(
 					'id'   => $payment_token_id,
@@ -3025,6 +3148,33 @@ jQuery( document ).ready( function( $ ) {
 				exit();
 			}
 
+			// 3D Secure: ask PayPal for the authentication result before the payment is captured
+			// ( a saved card is not authenticated, as before ).
+			$card_3ds_result = array();
+			if ( isset( $acting_opts['card_3ds'] ) && 'on' === $acting_opts['card_3ds'] && ! ( 'vault' === $payment_card && ! empty( $payment_token_id ) ) ) {
+				$card_3ds_result = $this->get_card_3ds_result( $this->api_get_order( $access_token, $bn_code, $tracking_id, $resource_id ) );
+				if ( ! in_array( $card_3ds_result['liability_shift'], array( 'POSSIBLE', 'YES' ), true ) ) {
+					$log = array(
+						'acting' => 'paypal_card',
+						'key'    => $tracking_id,
+						'result' => '3DS NOT AUTHENTICATED (liability_shift ' . ( ( '' !== $card_3ds_result['liability_shift'] ) ? $card_3ds_result['liability_shift'] : '-' ) . ')',
+						'data'   => $card_3ds_result,
+					);
+					usces_save_order_acting_error( $log );
+					wp_redirect(
+						add_query_arg(
+							array(
+								'acting'        => 'paypal_card',
+								'acting_return' => 0,
+								'result'        => 0,
+							),
+							USCES_CART_URL
+						)
+					);
+					exit();
+				}
+			}
+
 			if ( 'CAPTURE' === $cp_intent ) {
 				/* Capture */
 				$response_data = $this->api_capture_order( $access_token, $bn_code, $tracking_id, $resource_id, $correlation_id, $payment_source );
@@ -3056,13 +3206,42 @@ jQuery( document ).ready( function( $ ) {
 				}
 			}
 			if ( isset( $response_data['id'] ) && 'COMPLETED' === $status ) {
-				if ( 'vault' === $vault && 'another' === $payment_card && ! empty( $payment_token_id ) ) {
+				// The captured ( authorized ) amount must be the total of the current cart. Otherwise it is refunded ( voided ).
+				$kind    = ( 'AUTHORIZE' === $cp_intent ) ? 'authorizations' : 'captures';
+				$checked = $this->check_order_amount( $response_data, $tracking_id, $entry['order']['total_full_price'], $kind );
+				if ( 'no amount' === $checked ) {
+					// When the response has no amount, keep the payment and log it.
+					usces_log( '[paypal_card] AMOUNT NOT CHECKED : ' . $tracking_id, 'acting_transaction.log' );
+					$checked = true;
+				}
+				if ( true !== $checked ) {
+					$undo = $this->undo_payment( $access_token, $bn_code, $response_data, $kind );
+					$log  = array(
+						'acting' => 'paypal_card',
+						'key'    => $tracking_id,
+						'result' => 'PAYPAL AMOUNT MISMATCH ( ' . $checked . ', ' . $undo . ' )',
+						'data'   => $response_data,
+					);
+					usces_save_order_acting_error( $log );
+					wp_redirect(
+						add_query_arg(
+							array(
+								'acting'        => 'paypal_card',
+								'acting_return' => 0,
+								'result'        => 0,
+							),
+							USCES_CART_URL
+						)
+					);
+					exit();
+				}
+				$member = $usces->get_member();
+				if ( 'vault' === $vault && 'another' === $payment_card && ! empty( $payment_token_id ) && $this->is_member_payment_token( $access_token, $member['ID'], $payment_token_id ) ) {
 					$delete_status = $this->api_delete_payment_tokens( $access_token, $payment_token_id );
 				}
-				if ( isset( $acting_opts['card_3ds'] ) && 'on' === $acting_opts['card_3ds'] ) {
-					$response_data['card_3ds']['liability_shift']       = ( isset( $post_data['liability_shift'] ) ) ? $post_data['liability_shift'] : '';
-					$response_data['card_3ds']['enrollment_status']     = ( isset( $post_data['enrollment_status'] ) ) ? $post_data['enrollment_status'] : '';
-					$response_data['card_3ds']['authentication_status'] = ( isset( $post_data['authentication_status'] ) ) ? $post_data['authentication_status'] : '';
+				if ( ! empty( $card_3ds_result ) ) {
+					// Record the result PayPal returned, not the values posted by the browser.
+					$response_data['card_3ds'] = $card_3ds_result;
 				}
 
 				/* Welcart order data registration */
@@ -3332,6 +3511,119 @@ jQuery( document ).ready( function( $ ) {
 	}
 
 	/**
+	 * The 3D Secure result of the card in a PayPal order ( payment_source.card.authentication_result ).
+	 *
+	 * @param  mixed $order PayPal order.
+	 * @return array liability_shift, enrollment_status, authentication_status ( empty strings when missing ).
+	 */
+	private function get_card_3ds_result( $order ) {
+		$auth = ( is_array( $order ) && isset( $order['payment_source']['card']['authentication_result'] ) && is_array( $order['payment_source']['card']['authentication_result'] ) ) ? $order['payment_source']['card']['authentication_result'] : array();
+		$tds  = ( isset( $auth['three_d_secure'] ) && is_array( $auth['three_d_secure'] ) ) ? $auth['three_d_secure'] : array();
+		return array(
+			'liability_shift'       => ( isset( $auth['liability_shift'] ) && is_string( $auth['liability_shift'] ) ) ? $auth['liability_shift'] : '',
+			'enrollment_status'     => ( isset( $tds['enrollment_status'] ) && is_string( $tds['enrollment_status'] ) ) ? $tds['enrollment_status'] : '',
+			'authentication_status' => ( isset( $tds['authentication_status'] ) && is_string( $tds['authentication_status'] ) ) ? $tds['authentication_status'] : '',
+		);
+	}
+
+	/**
+	 * Check a PayPal order ( or the result of its capture / authorization ) against the transaction and the cart total.
+	 *
+	 * @param  array  $order       PayPal order.
+	 * @param  string $tracking_id Transaction key ( reference_id ).
+	 * @param  mixed  $total       The order total.
+	 * @param  string $kind        'order', 'captures' or 'authorizations'.
+	 * @return true|string True, or the reason.
+	 */
+	private function check_order_amount( $order, $tracking_id, $total, $kind ) {
+		$unit = ( isset( $order['purchase_units'][0] ) && is_array( $order['purchase_units'][0] ) ) ? $order['purchase_units'][0] : array();
+		if ( ! isset( $unit['reference_id'] ) || (string) $unit['reference_id'] !== (string) $tracking_id ) {
+			return 'reference_id';
+		}
+		if ( 'order' === $kind ) {
+			$value = ( isset( $unit['amount']['value'] ) ) ? $unit['amount']['value'] : null;
+		} else {
+			$value = ( isset( $unit['payments'][ $kind ][0]['amount']['value'] ) ) ? $unit['payments'][ $kind ][0]['amount']['value'] : null;
+		}
+		if ( null === $value ) {
+			return 'no amount';
+		}
+		$expected = usces_crform( $total, false, false, 'return', false );
+		if ( abs( (float) $value - (float) $expected ) >= 0.005 ) {
+			return 'amount ' . $value . ' / ' . $expected;
+		}
+		return true;
+	}
+
+	/**
+	 * Refund the capture ( or void the authorization ) of a payment that does not match the order.
+	 *
+	 * @param  array  $access_token API Access Token.
+	 * @param  string $bn_code      BN Code.
+	 * @param  array  $order        The result of the capture / authorization.
+	 * @param  string $kind         'captures' or 'authorizations'.
+	 * @return string Status of the refund / void.
+	 */
+	private function undo_payment( $access_token, $bn_code, $order, $kind ) {
+		$id = ( isset( $order['purchase_units'][0]['payments'][ $kind ][0]['id'] ) ) ? $order['purchase_units'][0]['payments'][ $kind ][0]['id'] : '';
+		if ( '' === $id ) {
+			return 'NO PAYMENT ID';
+		}
+		if ( 'authorizations' === $kind ) {
+			return 'VOID ' . $this->api_authorize_void( $access_token, $bn_code, usces_acting_key(), $id );
+		}
+		$acting_opts     = $this->get_acting_settings();
+		$api_request_url = ( isset( $acting_opts['api_request_url'] ) ) ? $acting_opts['api_request_url'] : '';
+		$params          = array(
+			'method'  => 'POST',
+			'headers' => array(
+				'Content-Type'                  => 'application/json;charset=utf-8',
+				'Authorization'                 => 'Bearer ' . $access_token['access_token'],
+				'PayPal-Partner-Attribution-Id' => $bn_code,
+				'PayPal-Request-Id'             => usces_acting_key(),
+			),
+			'timeout' => self::API_TIMEOUT,
+		);
+		$response        = wp_remote_post( $api_request_url . '/v2/payments/captures/' . $id . '/refund', $params );
+		$code            = ( is_wp_error( $response ) ) ? 'ERROR' : (string) wp_remote_retrieve_response_code( $response );
+		return 'REFUND ' . $code;
+	}
+
+	/**
+	 * Whether the value can be used as an ID in a request to PayPal.
+	 *
+	 * @param  mixed $value Value.
+	 * @return bool
+	 */
+	private function is_valid_id( $value ) {
+		return is_string( $value ) && 1 === preg_match( '/\A[0-9A-Za-z_-]*\z/', $value );
+	}
+
+	/**
+	 * Whether the payment token is one of the member's saved cards.
+	 *
+	 * @param  array $access_token     API Access Token.
+	 * @param  mixed $member_id        Member ID.
+	 * @param  mixed $payment_token_id Payment token ID.
+	 * @return bool
+	 */
+	private function is_member_payment_token( $access_token, $member_id, $payment_token_id ) {
+		if ( empty( $member_id ) || ! is_string( $payment_token_id ) || '' === $payment_token_id ) {
+			return false;
+		}
+		$payment_tokens = $this->api_get_payment_tokens( $access_token, $member_id );
+		if ( empty( $payment_tokens['payment_tokens'] ) || ! is_array( $payment_tokens['payment_tokens'] ) ) {
+			return false;
+		}
+		foreach ( $payment_tokens['payment_tokens'] as $payment_token ) {
+			if ( isset( $payment_token['id'] ) && (string) $payment_token['id'] === $payment_token_id ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Orders API.
 	 * /v2/checkout/orders/{id}
 	 *
@@ -3346,13 +3638,13 @@ jQuery( document ).ready( function( $ ) {
 		$acting_opts     = $this->get_acting_settings();
 		$api_request_url = ( isset( $acting_opts['api_request_url'] ) ) ? $acting_opts['api_request_url'] : '';
 
+		// No PayPal-Request-Id: a lookup is not processed twice, and the create request already used the tracking ID.
 		$params   = array(
 			'method'  => 'GET',
 			'headers' => array(
 				'Content-Type'                  => 'application/json;charset=utf-8',
 				'Authorization'                 => 'Bearer ' . $access_token['access_token'],
 				'PayPal-Partner-Attribution-Id' => $bn_code,
-				'PayPal-Request-Id'             => $tracking_id,
 			),
 			'timeout' => self::API_TIMEOUT,
 		);
@@ -3400,7 +3692,9 @@ jQuery( document ).ready( function( $ ) {
 			$body['payment_source'] = $payment_source;
 			$params['body']         = wp_json_encode( $body );
 		}
-		$response = wp_remote_get( $api_request_url . '/v2/checkout/orders/' . $resource_id . '/capture', $params );
+		// The full representation, to check the amount of the capture / authorization.
+		$params['headers']['Prefer'] = 'return=representation';
+		$response                    = wp_remote_get( $api_request_url . '/v2/checkout/orders/' . $resource_id . '/capture', $params );
 		if ( is_wp_error( $response ) ) {
 			$response_data = array();
 		} else {
@@ -3451,7 +3745,9 @@ jQuery( document ).ready( function( $ ) {
 			$body['payment_source'] = $payment_source;
 			$params['body']         = wp_json_encode( $body );
 		}
-		$response = wp_remote_get( $api_request_url . '/v2/checkout/orders/' . $resource_id . '/authorize', $params );
+		// The full representation, to check the amount of the capture / authorization.
+		$params['headers']['Prefer'] = 'return=representation';
+		$response                    = wp_remote_get( $api_request_url . '/v2/checkout/orders/' . $resource_id . '/authorize', $params );
 		if ( is_wp_error( $response ) ) {
 			$response_data = array();
 		} else {
@@ -3847,7 +4143,7 @@ jQuery( document ).ready( function( $ ) {
 
 		$update_mode = ( isset( $_POST['update_mode'] ) ) ? wp_unslash( $_POST['update_mode'] ) : '';
 		if ( 'card-register' === $update_mode ) {
-			check_admin_referer( 'member_update_settlement', 'wc_nonce' );
+			check_admin_referer( 'member_update_settlement_' . $member['ID'], 'wc_nonce' );
 			$verify_action = wel_verify_update_settlement( $member['ID'] );
 			if ( ! $verify_action ) {
 				$usces->error_message .= '<p>' . __( 'Update has been locked. Please contact the store administrator.', 'usces' ) . '</p>';
@@ -3863,7 +4159,11 @@ jQuery( document ).ready( function( $ ) {
 				$payment_source = array();
 
 				/* Authorize */
-				$response_data = $this->api_authorize_order( $access_token, $bn_code, $tracking_id, $resource_id, $correlation_id, $payment_source );
+				if ( $this->is_valid_id( $tracking_id ) && $this->is_valid_id( $resource_id ) ) {
+					$response_data = $this->api_authorize_order( $access_token, $bn_code, $tracking_id, $resource_id, $correlation_id, $payment_source );
+				} else {
+					$response_data = array();
+				}
 				if ( isset( $response_data['id'] ) && isset( $response_data['status'] ) && 'COMPLETED' === $response_data['status'] ) {
 					$done_message   = __( 'Successfully registered.', 'usces' );
 					$purchase_units = $response_data['purchase_units'][0];
@@ -3878,7 +4178,7 @@ jQuery( document ).ready( function( $ ) {
 				}
 			}
 		} elseif ( 'card-update' === $update_mode ) {
-			check_admin_referer( 'member_update_settlement', 'wc_nonce' );
+			check_admin_referer( 'member_update_settlement_' . $member['ID'], 'wc_nonce' );
 			$verify_action = wel_verify_update_settlement( $member['ID'] );
 			if ( ! $verify_action ) {
 				$usces->error_message .= '<p>' . __( 'Update has been locked. Please contact the store administrator.', 'usces' ) . '</p>';
@@ -3892,7 +4192,12 @@ jQuery( document ).ready( function( $ ) {
 					/* Get Access Token */
 					$access_token = $this->get_access_token();
 
-					$delete_status = $this->api_delete_payment_tokens( $access_token, $payment_token_id );
+					// Only the member's own card is replaced.
+					if ( $this->is_valid_id( $tracking_id ) && $this->is_valid_id( $resource_id ) && $this->is_member_payment_token( $access_token, $member['ID'], $payment_token_id ) ) {
+						$delete_status = $this->api_delete_payment_tokens( $access_token, $payment_token_id );
+					} else {
+						$delete_status = '';
+					}
 					if ( 'COMPLETED' === $delete_status ) {
 						$correlation_id = '';
 						$payment_source = array();
@@ -3920,14 +4225,19 @@ jQuery( document ).ready( function( $ ) {
 				}
 			}
 		} elseif ( 'card-delete' === $update_mode ) {
-			check_admin_referer( 'member_update_settlement', 'wc_nonce' );
+			check_admin_referer( 'member_update_settlement_' . $member['ID'], 'wc_nonce' );
 			$payment_token_id = ( isset( $_POST['paypal_payment_token_id'] ) ) ? wp_unslash( $_POST['paypal_payment_token_id'] ) : '';
 			if ( ! empty( $payment_token_id ) ) {
 
 				/* Get Access Token */
 				$access_token = $this->get_access_token();
 
-				$delete_status = $this->api_delete_payment_tokens( $access_token, $payment_token_id );
+				// Only the member's own card is deleted.
+				if ( $this->is_member_payment_token( $access_token, $member['ID'], $payment_token_id ) ) {
+					$delete_status = $this->api_delete_payment_tokens( $access_token, $payment_token_id );
+				} else {
+					$delete_status = '';
+				}
 				if ( 'COMPLETED' === $delete_status ) {
 					$done_message = __( 'Successfully deleted.', 'usces' );
 				} else {
@@ -4042,7 +4352,7 @@ jQuery.event.add( window, "load", function() {
 									<input type="button" name="back" value="<?php esc_attr_e( 'Back to the member page.', 'usces' ); ?>" onclick="location.href='<?php echo esc_url( USCES_MEMBER_URL ); ?>'" />
 									<input type="button" name="top" value="<?php esc_attr_e( 'Back to the top page.', 'usces' ); ?>" onclick="location.href='<?php echo esc_url( home_url() ); ?>'" />
 								</div>
-								<?php wp_nonce_field( 'member_update_settlement', 'wc_nonce' ); ?>
+								<?php wp_nonce_field( 'member_update_settlement_' . $member['ID'], 'wc_nonce' ); ?>
 							</form>
 							<div class="footer_explanation"></div>
 						</div><!-- end of memberinfo -->

@@ -15,6 +15,33 @@ class ANOTHERLANE_SETTLEMENT {
 	 */
 	protected static $instance = null;
 
+	/**
+	 * Access type of the mark that a KickType notice has registered the order of a confirmation.
+	 *
+	 * @since 2.12.10
+	 * @var string
+	 */
+	const KICK_NOTICE_TYPE = 'acting_anotherlane_kick';
+
+	/**
+	 * Source IP addresses of AnotherLane's notices ( KickType ).
+	 * Not known yet ( they are not in the documents that Welcart has ). While the list is empty, the source is not checked
+	 * and the notices are handled as before. A shop that has the addresses from AnotherLane can set them with the filter
+	 * usces_filter_acting_notice_ipaddrs.
+	 *
+	 * @since 2.12.10
+	 * @var array
+	 */
+	const ACTING_NOTICE_IPADDRS = array();
+
+	/**
+	 * Name of the notice, for the filter usces_filter_acting_notice_ipaddrs.
+	 *
+	 * @since 2.12.10
+	 * @var string
+	 */
+	const NOTICE_CHANNEL = 'anotherlane_card';
+
 	protected $paymod_id;          // 決済代行会社ID.
 	protected $pay_method;         // 決済種別.
 	protected $acting_name;        // 決済代行会社略称.
@@ -343,6 +370,112 @@ class ANOTHERLANE_SETTLEMENT {
 			$usces->set_order_meta_value( 'TransactionId', $_REQUEST['TransactionId'], $order_id );
 			$usces->set_order_meta_value( 'wc_trans_id', $_REQUEST['TransactionId'], $order_id );
 		}
+	}
+
+	/**
+	 * Claim the confirmation ( rand ) for the order registered by this KickType notice.
+	 * Only the first notice for a confirmation may register an order: the notices are told apart by
+	 * the ID of the mark each of them inserts, so two notices sent at the same time cannot both register.
+	 *
+	 * @since 2.12.10
+	 * @param  string $rand Number of the confirmation ( the key of the saved order data ).
+	 * @return int ID of the mark when this notice may register the order, otherwise 0.
+	 */
+	public static function claim_kick_notice( $rand ) {
+		global $wpdb;
+
+		if ( ! is_string( $rand ) || '' === $rand || 50 < strlen( $rand ) ) {
+			return 0;
+		}
+		// The saved order data must exist for the confirmation.
+		$saved = usces_get_order_acting_data( $rand );
+		if ( empty( $saved ) || empty( $saved['order_data'] ) ) {
+			return 0;
+		}
+		$res = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->prefix}usces_access ( `acc_key`, `acc_type`, `acc_value`, `acc_date` ) VALUES ( %s, %s, %s, %s )",
+				$rand,
+				self::KICK_NOTICE_TYPE,
+				'',
+				current_time( 'Y-m-d' )
+			)
+		);
+		if ( ! $res ) {
+			return 0;
+		}
+		$mark_id  = (int) $wpdb->insert_id;
+		$first_id = (int) $wpdb->get_var(
+			$wpdb->prepare( "SELECT MIN( `ID` ) FROM {$wpdb->prefix}usces_access WHERE `acc_type` = %s AND `acc_key` = %s", self::KICK_NOTICE_TYPE, $rand )
+		);
+		if ( $mark_id !== $first_id ) {
+			self::release_kick_notice( $mark_id );
+			return 0;
+		}
+		return $mark_id;
+	}
+
+	/**
+	 * Remove the mark of claim_kick_notice(), when the order could not be registered ( the notice sent again may retry ).
+	 *
+	 * @since 2.12.10
+	 * @param  int $mark_id ID of the mark.
+	 * @return void
+	 */
+	public static function release_kick_notice( $mark_id ) {
+		global $wpdb;
+
+		$wpdb->query(
+			$wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_access WHERE `ID` = %d AND `acc_type` = %s", (int) $mark_id, self::KICK_NOTICE_TYPE )
+		);
+	}
+
+	/**
+	 * Whether this request may restore the saved order data of AnotherLane.
+	 * Only the KickType notice of the site ( the server notice that registers the order ) restores it;
+	 * the browser return of the shopper has the shopper's own session.
+	 *
+	 * @since 2.12.10
+	 * @return bool
+	 */
+	public function is_restorable_notice() {
+		$acting_opts = $this->get_acting_settings();
+		if ( ! $this->is_activate_card() || empty( $acting_opts['siteid'] ) ) {
+			return false;
+		}
+		if ( ! isset( $_REQUEST['KickType'], $_REQUEST['SiteId'], $_REQUEST['TransactionId'], $_REQUEST['Result'] ) || ! is_string( $_REQUEST['SiteId'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return false;
+		}
+		if ( ! hash_equals( (string) $acting_opts['siteid'], sanitize_text_field( wp_unslash( $_REQUEST['SiteId'] ) ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return false;
+		}
+		return $this->is_acting_notice_ip_allowed();
+	}
+
+	/**
+	 * Whether the notice comes from AnotherLane's servers.
+	 * Only REMOTE_ADDR is used.
+	 * While no address is known ( the list is empty ), every source is accepted as before.
+	 *
+	 * @since 2.12.10
+	 * @return bool
+	 */
+	public function is_acting_notice_ip_allowed() {
+		/**
+		 * Source IP addresses of the settlement company's notices.
+		 * Only for the addresses of the notice servers of the settlement company.
+		 *
+		 * @param array  $allowed IP addresses and ranges ( CIDR ).
+		 * @param string $acting  Acting name.
+		 * @param string $ope     'public'.
+		 */
+		$allowed = apply_filters( 'usces_filter_acting_notice_ipaddrs', self::ACTING_NOTICE_IPADDRS, self::NOTICE_CHANNEL, 'public' );
+		$allowed = array_filter( array_map( 'trim', array_map( 'strval', (array) $allowed ) ), 'strlen' );
+		if ( empty( $allowed ) ) {
+			return true;
+		}
+		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		return usces_acting_notice_ip_allowed( $remote_addr, $allowed );
 	}
 
 	/**

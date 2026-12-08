@@ -15,6 +15,27 @@ class MIZUHO_SETTLEMENT {
 	 */
 	protected static $instance = null;
 
+	/**
+	 * Name of the way to confirm the card payment ( the check value of the browser return ),
+	 * for USCES_ACTING_RETURN_GUARD::mark_channel_verified() and the mark of the verified return.
+	 *
+	 * @since 2.12.10
+	 * @var string
+	 */
+	const RETURN_CHANNEL = 'mizuho_card';
+
+	/**
+	 * Items of the browser return, in the order assumed for its check value ( rchksum ).
+	 * The way the check value is made is not known ( the specification is not available ): it is assumed to be made
+	 * like the check value of the purchase request ( schksum: the values joined in order, then the hash password, md5 ).
+	 * The check is used only after a return has matched once in the shop ( a wrong assumption never matches,
+	 * and the returns are then handled as before ).
+	 *
+	 * @since 2.12.10
+	 * @var array
+	 */
+	const RETURN_CHECKSUM_FIELDS = array( 'p_ver', 'stdate', 'stran', 'bkcode', 'shopid', 'cshopid', 'amount', 'mbtran', 'bktrans', 'tranid', 'ddate', 'rsltcd', 'rsltdcd' );
+
 	protected $paymod_id;          // 決済代行会社ID.
 	protected $pay_method;         // 決済種別.
 	protected $acting_name;        // 決済代行会社略称.
@@ -56,6 +77,7 @@ class MIZUHO_SETTLEMENT {
 
 		if ( $this->is_activate_card() ) {
 			add_action( 'usces_action_reg_orderdata', array( $this, 'register_orderdata' ) );
+			add_filter( 'usces_filter_reg_orderdata_status', array( $this, 'reg_orderdata_status' ), 10, 2 );
 		}
 	}
 
@@ -467,7 +489,11 @@ class MIZUHO_SETTLEMENT {
 			$data['mbtran'] = esc_sql( $_REQUEST['mbtran'] );
 			$usces->set_order_meta_value( 'acting_' . $_REQUEST['acting'], serialize( $data ), $order_id );
 			$usces->set_order_meta_value( 'wc_trans_id', $_REQUEST['stran'], $order_id );
-
+			// The return whose check value matched has left a mark: the payment is confirmed ( remove "pending" ).
+			$stran = ( isset( $_REQUEST['stran'] ) && is_string( $_REQUEST['stran'] ) ) ? sanitize_text_field( wp_unslash( $_REQUEST['stran'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( 'acting_mizuho_card' === $acting_flg && '' !== $stran && USCES_ACTING_RETURN_GUARD::consume_paid_notice( self::RETURN_CHANNEL, $stran ) ) {
+				USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $stran );
+			}
 		} elseif ( isset( $_REQUEST['acting'] ) && 'mizuho_conv' == $_REQUEST['acting'] ) {
 			$data['stran']   = esc_sql( $_REQUEST['stran'] );
 			$data['mbtran']  = esc_sql( $_REQUEST['mbtran'] );
@@ -477,6 +503,113 @@ class MIZUHO_SETTLEMENT {
 			$usces->set_order_meta_value( 'acting_' . $_REQUEST['acting'], serialize( $data ), $order_id );
 			$usces->set_order_meta_value( 'wc_trans_id', $data['stran'], $order_id );
 		}
+	}
+
+	/**
+	 * Status of the card order when it is registered.
+	 * The card order is "pending" unless its browser return had a matching check value,
+	 * but only in a shop where a return has matched before ( otherwise the assumed way of the check value may be wrong ).
+	 * usces_filter_reg_orderdata_status
+	 *
+	 * @since 2.12.10
+	 * @param  string $status Order status.
+	 * @param  array  $entry  Entry data.
+	 * @return string
+	 */
+	public function reg_orderdata_status( $status, $entry ) {
+		if ( ! USCES_ACTING_RETURN_GUARD::is_channel_verified( self::RETURN_CHANNEL ) ) {
+			return $status;
+		}
+		return USCES_ACTING_RETURN_GUARD::pending_status_unless_verified( $status, $entry, 'acting_mizuho_card' );
+	}
+
+	/**
+	 * Check the browser return of a successful card payment ( from Mizuho Factor, before it is sent on to the cart page ).
+	 * When the check value ( rchksum ) matches, record that the check works in this shop and leave a mark for the order.
+	 *
+	 * @since 2.12.10
+	 * @param  string $stran  Transaction number issued on the confirmation page.
+	 * @param  array  $params Items of the return ( unslashed ).
+	 * @return bool True when the return was confirmed.
+	 */
+	public function check_card_return( $stran, $params ) {
+		if ( ! is_string( $stran ) || '' === $stran || ! is_array( $params ) ) {
+			return false;
+		}
+		if ( ! $this->is_return_checksum_matched( $params ) ) {
+			if ( USCES_ACTING_RETURN_GUARD::is_channel_verified( self::RETURN_CHANNEL ) ) {
+				$log = array(
+					'acting' => 'mizuho_card',
+					'key'    => $stran,
+					'result' => 'RETURN NOT CONFIRMED ( THE CHECK VALUE DOES NOT MATCH )',
+					'data'   => array( 'stran' => $stran ),
+				);
+				usces_save_order_acting_error( $log );
+			}
+			return false;
+		}
+		// The amount, when the return has it, must be the total of the confirmation.
+		if ( isset( $params['amount'] ) && false === USCES_ACTING_RETURN_GUARD::is_amount_matched( $params['amount'], USCES_ACTING_RETURN_GUARD::get_acting_data_total( $stran ) ) ) {
+			$log = array(
+				'acting' => 'mizuho_card',
+				'key'    => $stran,
+				'result' => 'AMOUNT MISMATCH',
+				'data'   => array(
+					'stran'  => $stran,
+					'amount' => is_scalar( $params['amount'] ) ? (string) $params['amount'] : '',
+				),
+			);
+			usces_save_order_acting_error( $log );
+			return false;
+		}
+		USCES_ACTING_RETURN_GUARD::mark_channel_verified( self::RETURN_CHANNEL );
+		USCES_ACTING_RETURN_GUARD::save_paid_notice(
+			self::RETURN_CHANNEL,
+			$stran,
+			array(
+				'stran'  => $stran,
+				'mbtran' => ( isset( $params['mbtran'] ) && is_scalar( $params['mbtran'] ) ) ? (string) $params['mbtran'] : '',
+			)
+		);
+		// A return opened again after the order was registered.
+		$order_id = usces_get_order_id_by_trans_id( $stran );
+		if ( $order_id && USCES_ACTING_RETURN_GUARD::consume_paid_notice( self::RETURN_CHANNEL, $stran ) ) {
+			USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $stran );
+		}
+		return true;
+	}
+
+	/**
+	 * Whether the check value ( rchksum ) of the browser return matches.
+	 * The way it is made is assumed ( RETURN_CHECKSUM_FIELDS ): the values joined in the order of the return, or in the
+	 * order of RETURN_CHECKSUM_FIELDS, then the hash password, md5. Either may match.
+	 *
+	 * @since 2.12.10
+	 * @param  array $params Items of the return ( unslashed ).
+	 * @return bool
+	 */
+	protected function is_return_checksum_matched( $params ) {
+		$acting_opts = $this->get_acting_settings();
+		$hash_pass   = ( isset( $acting_opts['hash_pass'] ) ) ? (string) $acting_opts['hash_pass'] : '';
+		if ( '' === $hash_pass || ! isset( $params['rchksum'] ) || ! is_string( $params['rchksum'] ) || '' === $params['rchksum'] ) {
+			return false;
+		}
+		$received = strtolower( $params['rchksum'] );
+
+		$in_order = '';
+		foreach ( $params as $key => $value ) {
+			if ( 'rchksum' === $key || ! is_scalar( $value ) ) {
+				continue;
+			}
+			$in_order .= (string) $value;
+		}
+		$in_fields = '';
+		foreach ( self::RETURN_CHECKSUM_FIELDS as $key ) {
+			if ( isset( $params[ $key ] ) && is_scalar( $params[ $key ] ) ) {
+				$in_fields .= (string) $params[ $key ];
+			}
+		}
+		return hash_equals( md5( $in_order . $hash_pass ), $received ) || hash_equals( md5( $in_fields . $hash_pass ), $received );
 	}
 
 	/**

@@ -2702,6 +2702,9 @@ function usces_admin_ajax() {
 			die( $res );
 			break;
 	}
+	if ( ! current_user_can( 'wel_manage_order' ) ) {
+		wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+	}
 	do_action( 'usces_action_admin_ajax' );
 }
 

@@ -101,6 +101,10 @@ class DIGITALCHECK_SETTLEMENT {
 			add_action( 'usces_action_reg_orderdata', array( $this, 'register_orderdata' ) );
 		}
 
+		if ( $this->is_activate_card() ) {
+			add_filter( 'usces_filter_reg_orderdata_status', array( $this, 'reg_orderdata_status' ), 10, 2 );
+		}
+
 		if ( $this->is_activate_conv() ) {
 			add_filter( 'usces_filter_payment_detail', array( $this, 'payment_detail' ), 10, 2 );
 			add_filter( 'usces_filter_send_order_mail_payment', array( $this, 'order_mail_payment' ), 10, 6 );
@@ -540,6 +544,72 @@ class DIGITALCHECK_SETTLEMENT {
 	}
 
 	/**
+	 * Status of the card order when it is registered.
+	 * The card order is "pending" until the payment is confirmed by the verified card notice.
+	 * usces_filter_reg_orderdata_status
+	 *
+	 * @param  string $status Order status.
+	 * @param  array  $entry  Entry data.
+	 * @return string
+	 */
+	public function reg_orderdata_status( $status, $entry ) {
+		return USCES_ACTING_RETURN_GUARD::pending_status_unless_verified( $status, $entry, 'acting_digitalcheck_card' );
+	}
+
+	/**
+	 * Item name sent to the settlement company.
+	 * The same value is used on the confirmation page and in the server-side request of the user ID payment.
+	 *
+	 * @param  array $cart Cart.
+	 * @return string Item name (UTF-8).
+	 */
+	public function get_item_name( $cart ) {
+		global $usces;
+
+		if ( empty( $cart ) || ! is_array( $cart ) || ! isset( $cart[0]['post_id'] ) ) {
+			return '';
+		}
+		$item_name = $usces->getItemName( $cart[0]['post_id'] );
+		if ( 1 < count( $cart ) ) {
+			$item_name .= ',' . __( 'Others', 'usces' );
+		}
+		if ( 22 < mb_strlen( $item_name ) ) {
+			$item_name = mb_strimwidth( $item_name, 0, 44, '...', 'UTF-8' );
+		}
+		return $item_name;
+	}
+
+	/**
+	 * Payment due date of the convenience store payment.
+	 * The same value is used on the confirmation page and in the request sent to the settlement company.
+	 *
+	 * @return string Payment deadline (Ymd).
+	 */
+	public function get_conv_kigen() {
+		$acting_opts                = $this->get_acting_settings();
+		$conv_kigen                 = ( isset( $acting_opts['conv_kigen'] ) ) ? (int) $acting_opts['conv_kigen'] : 0;
+		list( $year, $month, $day ) = explode( '-', wp_date( 'Y-m-d' ) );
+		return date( 'Ymd', mktime( 0, 0, 0, (int) $month, (int) $day + $conv_kigen, (int) $year ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- The same calculation as the confirmation page has used.
+	}
+
+	/**
+	 * Amount in the result notice.
+	 * The card notice has the amount in KINGAKU (confirmed with the test environment on 2026-11-29).
+	 * K1 ( the name used when sending ) is read only when KINGAKU is not in the notice.
+	 *
+	 * @param  array $data Notice data.
+	 * @return string|null Amount, or null when the notice has no amount.
+	 */
+	public static function get_notice_amount( $data ) {
+		foreach ( array( 'KINGAKU', 'K1' ) as $key ) {
+			if ( isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) && '' !== (string) $data[ $key ] ) {
+				return (string) wp_unslash( $data[ $key ] );
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * 重複オーダー禁止処理
 	 * usces_filter_check_acting_return_duplicate
 	 *
@@ -586,6 +656,18 @@ class DIGITALCHECK_SETTLEMENT {
 					$data[ $key ] = $value;
 				}
 				$usces->set_order_meta_value( 'acting_digitalcheck_card', serialize( $data ), $order_id );
+
+				if ( ! isset( $_REQUEST['SEQ'] ) ) {
+					$sid = sanitize_text_field( wp_unslash( $_REQUEST['SID'] ) );
+					// The verified notice may have arrived before the browser return. If so, the payment is confirmed.
+					if ( USCES_ACTING_RETURN_GUARD::consume_paid_notice( 'digitalcheck_card', $sid ) ) {
+						USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $sid );
+					}
+					// User ID payment: the shop server itself received OK from the settlement company.
+					if ( USCES_ACTING_RETURN_GUARD::verify_issued_key( 'digitalcheck_card_user_id', $sid ) ) {
+						USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $sid );
+					}
+				}
 			}
 			if ( 'acting_digitalcheck_conv' == $fuka ) {
 				$data        = array();
@@ -774,6 +856,18 @@ class DIGITALCHECK_SETTLEMENT {
 	}
 
 	/**
+	 * Whether the source address of this request is one of the notice servers of PaymentFor.
+	 * Unlike acting_notice_ip_guard(), this does not stop the request.
+	 *
+	 * @since 2.12.10
+	 * @return bool
+	 */
+	public function is_acting_notice_ip_allowed() {
+		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		return usces_acting_notice_ip_allowed( $remote_addr, self::ACTING_NOTICE_IPADDRS );
+	}
+
+	/**
 	 * 決済結果通知の送信元IPを検証する
 	 *
 	 * 許可IP以外からのリクエストはエラーログを残して処理を終了する
@@ -785,10 +879,10 @@ class DIGITALCHECK_SETTLEMENT {
 	 * @return void
 	 */
 	public function acting_notice_ip_guard( $data, $acting = 'digitalcheck_conv' ) {
-		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? wp_unslash( $_SERVER['REMOTE_ADDR'] ) : '';
-		if ( usces_acting_notice_ip_allowed( $remote_addr, self::ACTING_NOTICE_IPADDRS ) ) {
+		if ( $this->is_acting_notice_ip_allowed() ) {
 			return;
 		}
+		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 		$log = array(
 			'acting' => $acting,
 			'key'    => ( isset( $data['SID'] ) ) ? $data['SID'] : '',

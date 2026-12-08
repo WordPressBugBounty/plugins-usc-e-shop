@@ -22,6 +22,21 @@ class ZEUS_SETTLEMENT {
 	const ACTING_NOTICE_IPADDRS = array( '210.164.6.67', '202.221.139.50' );
 
 	/**
+	 * Lifetime in seconds of the one-time token that authorizes restoring the order data
+	 * on the 3-D Secure return (TermUrl).
+	 *
+	 * @var int
+	 */
+	const RESTORE_AUTH_TTL = 600;
+
+	/**
+	 * Transaction keys (sendpoint) whose restore has been authorized in the current request.
+	 *
+	 * @var array
+	 */
+	protected static $restore_authorized = array();
+
+	/**
 	 * Instance of this class.
 	 *
 	 * @var object
@@ -2176,9 +2191,30 @@ jQuery(document).ready(function($) {
 			}
 
 			if ( ! empty( $order_id ) ) {
+				// Do not mark the order as paid unless the amount in the notice is the order total.
+				$order_total    = $this->get_order_total_price( $order_id );
+				$amount_matched = ( isset( $data['money'] ) && is_numeric( $data['money'] ) && (int) $data['money'] === $order_total );
+				if ( ! $amount_matched ) {
+					$log = array(
+						'acting' => $data['acting'],
+						'key'    => $data['sendpoint'],
+						'result' => 'AMOUNT MISMATCH (status ' . $data['status'] . ', notice ' . ( isset( $data['money'] ) ? $data['money'] : '-' ) . ', order ' . $order_total . ')',
+						'data'   => $data,
+					);
+					usces_save_order_acting_error( $log );
+				}
+
+				$receipted = false;
 				if ( '03' === $data['status'] ) {
-					$res = usces_change_order_receipt( $order_id, 'receipted' );
-					do_action( 'usces_action_zeus_bank_receipted', $order_id, $data );
+					if ( ! $amount_matched || 0 < (int) $this->get_order_status( $order_id ) ) {
+						$res = true; // Amount mismatch: leave it unpaid. Already paid: do not fire the action or add the points twice.
+					} else {
+						$res = usces_change_order_receipt( $order_id, 'receipted' );
+						if ( false !== $res ) {
+							do_action( 'usces_action_zeus_bank_receipted', $order_id, $data );
+							$receipted = true;
+						}
+					}
 				} else {
 					$res = usces_change_order_receipt( $order_id, 'noreceipt' );
 				}
@@ -2193,7 +2229,7 @@ jQuery(document).ready(function($) {
 					header( 'HTTP/1.0 200 OK' );
 					die( 'error2' );
 				}
-				if ( '03' === $data['status'] ) {
+				if ( $receipted ) {
 					usces_action_acting_getpoint( $order_id );
 				}
 
@@ -2229,41 +2265,56 @@ jQuery(document).ready(function($) {
 			}
 
 			$order_id = $this->get_order_id( $data['sendpoint'] );
-			if ( ! empty( $order_id ) ) {
-				if ( '05' !== $data['status'] ) {
-					if ( '04' === $data['status'] ) {
-						$res = usces_change_order_receipt( $order_id, 'receipted' );
-						do_action( 'usces_action_zeus_conv_receipted', $order_id, $data );
-					} else {
-						$res = usces_change_order_receipt( $order_id, 'noreceipt' );
-					}
-					if ( false === $res ) {
-						$log = array(
-							'acting' => $data['acting'],
-							'key'    => $data['sendpoint'],
-							'result' => 'ORDER DATA UPDATE ERROR',
-							'data'   => $data,
-						);
-						usces_save_order_acting_error( $log );
-						header( 'HTTP/1.0 200 OK' );
-						die( 'error2' );
-					}
-					if ( '04' === $data['status'] ) {
-						usces_action_acting_getpoint( $order_id );
-					}
+			if ( empty( $order_id ) ) {
+				// The notice can arrive before the order is registered (e.g. the "sales confirmed" test of the test environment).
+				// Keep a mark of the payment so that the order is marked as paid when it is registered.
+				// Other statuses (e.g. 01 at the application) often arrive before the order and do not change the payment, so they are not logged.
+				if ( '04' === $data['status'] || '05' === $data['status'] ) {
+					USCES_ACTING_RETURN_GUARD::save_paid_notice( 'zeus_conv', $data['sendpoint'], $data );
+					$log = array(
+						'acting' => $data['acting'],
+						'key'    => $data['sendpoint'],
+						'result' => 'ORDER NOT FOUND (status ' . $data['status'] . ')',
+						'data'   => $data,
+					);
+					usces_save_order_acting_error( $log );
+				}
+				header( 'HTTP/1.0 200 OK' );
+				die( 'zeus' );
+			}
 
-					$res = $usces->set_order_meta_value( 'acting_' . $data['sendpoint'], usces_serialize( $data ), $order_id );
-					if ( false === $res ) {
-						$log = array(
-							'acting' => $data['acting'],
-							'key'    => $data['sendpoint'],
-							'result' => 'ORDER META DATA UPDATE ERROR',
-							'data'   => $data,
-						);
-						usces_save_order_acting_error( $log );
-						header( 'HTTP/1.0 200 OK' );
-						die( 'error3' );
-					}
+			// 05 (sales confirmed) only matters when 04 (paid) was missed; otherwise the order is already paid.
+			$receipted = false;
+			if ( '04' === $data['status'] || '05' === $data['status'] ) {
+				$receipted = $this->receipt_conv_order( $order_id, $data );
+				$res       = ( false !== $receipted );
+			} else {
+				$res = usces_change_order_receipt( $order_id, 'noreceipt' );
+			}
+			if ( false === $res ) {
+				$log = array(
+					'acting' => $data['acting'],
+					'key'    => $data['sendpoint'],
+					'result' => 'ORDER DATA UPDATE ERROR',
+					'data'   => $data,
+				);
+				usces_save_order_acting_error( $log );
+				header( 'HTTP/1.0 200 OK' );
+				die( 'error2' );
+			}
+
+			if ( '05' !== $data['status'] || true === $receipted ) {
+				$res = $usces->set_order_meta_value( 'acting_' . $data['sendpoint'], usces_serialize( $data ), $order_id );
+				if ( false === $res ) {
+					$log = array(
+						'acting' => $data['acting'],
+						'key'    => $data['sendpoint'],
+						'result' => 'ORDER META DATA UPDATE ERROR',
+						'data'   => $data,
+					);
+					usces_save_order_acting_error( $log );
+					header( 'HTTP/1.0 200 OK' );
+					die( 'error3' );
 				}
 			}
 
@@ -3270,6 +3321,7 @@ jQuery(document).ready(function($) {
 				$xml = $this->get_xml_bnpl( $acting_opts['bnpl_shippingrequest_url'], $request );
 				if ( empty( $xml ) ) {
 					$status = 'NG';
+					unset( $data['linkInfo']['linkPassword'] );
 					wel_zeus_save_acting_log( $data, 'zeus_bnpl', 'shippingrequest', $status, $order_id, $shoporder_id );
 					$status_name   = $this->get_status_name( 'shippingrequest' . $status );
 					$res          .= '<div class="zeus-settlement-admin bnpl-error">' . $status_name . '</div>';
@@ -3299,6 +3351,7 @@ jQuery(document).ready(function($) {
 					}
 				}
 
+				unset( $data['linkInfo']['linkPassword'] );
 				$res                  .= $this->settlement_history_bnpl( $order_id, $shoporder_id );
 				$data['result']        = $res;
 				$data['status']        = $status;
@@ -3387,6 +3440,7 @@ jQuery(document).ready(function($) {
 				$xml = $this->get_xml_bnpl( $acting_opts['bnpl_modifytransaction_url'], $request );
 				if ( empty( $xml ) ) {
 					$status = 'NG';
+					unset( $data['linkInfo']['linkPassword'] );
 					wel_zeus_save_acting_log( $data, 'zeus_bnpl', 'canceltransaction', $status, $order_id, $shoporder_id );
 					$status_name   = $this->get_status_name( 'canceltransaction' . $status );
 					$res          .= '<div class="zeus-settlement-admin bnpl-error">' . $status_name . '</div>';
@@ -3411,6 +3465,7 @@ jQuery(document).ready(function($) {
 					}
 				}
 
+				unset( $data['linkInfo']['linkPassword'] );
 				$res                  .= $this->settlement_history_bnpl( $order_id, $shoporder_id );
 				$data['result']        = $res;
 				$data['status']        = $status;
@@ -3556,12 +3611,12 @@ jQuery(document).ready(function($) {
 				}
 				$history .= '<tr>';
 				$history .= '<td class="num">' . $num . '</td>';
-				$history .= '<td class="datetime">' . $data['datetime'] . '</td>';
-				$history .= '<td class="transaction_id">' . $transaction_id . '</td>';
-				$history .= '<td class="status">' . $status_name . '</td>';
-				$history .= '<td class="status">' . $data['result'] . '</td>';
+				$history .= '<td class="datetime">' . esc_html( $data['datetime'] ) . '</td>';
+				$history .= '<td class="transaction_id">' . esc_html( $transaction_id ) . '</td>';
+				$history .= '<td class="status">' . esc_html( $status_name ) . '</td>';
+				$history .= '<td class="status">' . esc_html( $data['result'] ) . '</td>';
 				$history .= '<td class="amount">' . $amount . '</td>';
-				$history .= '<td class="result' . $class . '">' . $err_result . '</td>';
+				$history .= '<td class="result' . $class . '">' . esc_html( $err_result ) . '</td>';
 				$history .= '</tr>';
 				$num--;
 			}
@@ -4152,6 +4207,8 @@ jQuery(document).ready(function($) {
 				} elseif ( ! empty( $_POST['zeus_token_value'] ) ) {
 					if ( ! wel_check_credit_security() ) {
 						$mes .= __( 'Update has been locked. Please contact the store administrator.', 'usces' ) . '<br />';
+					} else {
+						wel_keep_credit_token( $this->paymod_id, (string) filter_input( INPUT_POST, 'zeus_token_value' ) );
 					}
 				}
 				break;
@@ -4397,6 +4454,7 @@ jQuery(document).ready(function($) {
 				$acting_opts = $this->get_acting_settings();
 				$usces->save_order_acting_data( $rand );
 				usces_save_order_acting_data( $rand );
+				$this->mark_own_key( $rand );
 				$mem_id = '';
 				if ( $usces->is_member_logged_in() ) {
 					$member = $usces->get_member();
@@ -4789,7 +4847,8 @@ jQuery(document).ready(function($) {
 		$cart = $usces->cart->get_cart();
 		if ( empty( $cart ) ) {
 			$tracking_id = filter_input( INPUT_GET, 'sendpoint' );
-			if ( ! empty( $tracking_id ) ) {
+			/* Restore only for a return that carries the one-time token issued in zeus_3dsecure_enrol(). */
+			if ( ! empty( $tracking_id ) && $this->verify_restore_token( $tracking_id, (string) filter_input( INPUT_GET, 'restore_auth' ) ) ) {
 				usces_restore_order_acting_data( $tracking_id );
 			}
 		}
@@ -4813,7 +4872,12 @@ jQuery(document).ready(function($) {
 
 		if ( empty( $cart ) ) {
 			if ( isset( $_REQUEST['sendpoint'] ) ) {
-				usces_restore_order_acting_data( wp_unslash( $_REQUEST['sendpoint'] ) );
+				$sendpoint    = sanitize_text_field( wp_unslash( $_REQUEST['sendpoint'] ) );
+				$restore_auth = ( isset( $_REQUEST['restore_auth'] ) && is_string( $_REQUEST['restore_auth'] ) ) ? sanitize_text_field( wp_unslash( $_REQUEST['restore_auth'] ) ) : '';
+				/* Restore only for a return that carries the one-time token issued in zeus_3dsecure_enrol(). */
+				if ( $this->verify_restore_token( $sendpoint, $restore_auth ) ) {
+					usces_restore_order_acting_data( $sendpoint );
+				}
 				$cart = $usces->cart->get_cart();
 				if ( empty( $cart ) ) {
 					wp_redirect( USCES_CART_URL );
@@ -4845,6 +4909,30 @@ jQuery(document).ready(function($) {
 				/* Auth Reqest */
 				$this->zeus_3dsecure_auth();
 			} else {
+				if ( 1 === (int) $acting_opts['3dsecur'] ) {
+					// Without 3-D Secure only for the transaction and the card answered as out of scope on the enrollment.
+					$outside_key = (string) filter_input( INPUT_POST, 'sendpoint' );
+					if ( ! $this->take_outside( $outside_key, (string) filter_input( INPUT_POST, 'card_option' ), (string) filter_input( INPUT_POST, 'token_key' ) ) ) {
+						$log = array(
+							'acting' => 'zeus_card_API',
+							'key'    => $outside_key,
+							'result' => 'OUTSIDE NOT VERIFIED',
+							'data'   => array(),
+						);
+						usces_save_order_acting_error( $log );
+						wp_redirect(
+							add_query_arg(
+								array(
+									'acting'        => 'zeus_card',
+									'acting_return' => '0',
+									'status'        => 'error',
+								),
+								USCES_CART_URL
+							)
+						);
+						exit();
+					}
+				}
 				$res = $this->zeus_secure_payreq();
 				return $res;
 			}
@@ -4854,8 +4942,15 @@ jQuery(document).ready(function($) {
 
 			// Use the amount from the session, not the posted value.
 			$entry     = $usces->cart->get_entry();
-			$sendid    = ( 'on' === $acting_opts['quickcharge'] && $usces->is_member_logged_in() && isset( $post_data['sendid'] ) ) ? $post_data['sendid'] : '';
 			$sendpoint = ( isset( $post_data['sendpoint'] ) ) ? $post_data['sendpoint'] : '';
+			// The order is registered from the order data saved under sendpoint ( the payment notice ), and the amount is taken
+			// from the session: send nothing unless they are the same ( the cart changed after the confirmation page, or another key ).
+			if ( true !== USCES_ACTING_RETURN_GUARD::is_entry_matched_acting_data( $sendpoint ) ) {
+				USCES_ACTING_RETURN_GUARD::save_amount_log( $sendpoint, 'AMOUNT MISMATCH (cart, sendpoint)', 'zeus_card' );
+				wp_redirect( USCES_CART_URL );
+				exit();
+			}
+			$sendid = $this->get_sendid( ( isset( $post_data['sendid'] ) ) ? $post_data['sendid'] : '', $sendpoint );
 
 			$params             = array();
 			$params['send']     = 'mall';
@@ -4866,6 +4961,25 @@ jQuery(document).ready(function($) {
 				$params['expmm']      = '00';
 			} elseif ( isset( $post_data['token_key'] ) ) {
 				$params['token_key'] = $post_data['token_key'];
+			}
+			if ( isset( $params['token_key'] ) && ! wel_check_credit_token( $this->paymod_id, (string) $params['token_key'] ) ) {
+				$log = array(
+					'acting' => 'zeus_card',
+					'key'    => $sendpoint,
+					'result' => 'CARD INPUT LOCKED',
+					'data'   => array(),
+				);
+				usces_save_order_acting_error( $log );
+				wp_redirect(
+					add_query_arg(
+						array(
+							'acting'        => 'zeus_card',
+							'acting_return' => 0,
+						),
+						USCES_CART_URL
+					)
+				);
+				exit();
 			}
 			$params['money']        = apply_filters( 'zeus_secure_payreq_amount', usces_crform( $entry['order']['total_full_price'], false, false, 'return', false ), $entry );
 			$params['telno']        = str_replace( '-', '', $post_data['telno'] );
@@ -5003,6 +5117,7 @@ jQuery(document).ready(function($) {
 				fclose( $fp );
 
 				if ( false !== strpos( $page, 'Success_order' ) ) {
+					USCES_ACTING_RETURN_GUARD::issue_key( 'zeus_conv', $post_data['sendpoint'] );
 					$result_data = array(
 						'acting'        => 'zeus_conv',
 						'acting_return' => '1',
@@ -5118,6 +5233,12 @@ jQuery(document).ready(function($) {
 				);
 			}
 			$data['details'] = $details;
+			array_walk_recursive(
+				$data,
+				function ( &$value ) {
+					$value = htmlspecialchars( (string) $value, ENT_XML1, 'UTF-8' );
+				}
+			);
 
 			$request  = '<?xml version="1.0" encoding="UTF-8"?>';
 			$request .= '<request>';
@@ -5126,11 +5247,13 @@ jQuery(document).ready(function($) {
 
 			$xml = $this->get_xml_bnpl( $acting_opts['bnpl_transaction_url'], $request );
 			if ( empty( $xml ) ) {
+				$log_data = $data;
+				unset( $log_data['linkInfo']['linkPassword'], $log_data['browserInfo'] );
 				$log = array(
 					'acting' => 'zeus_bnpl',
 					'key'    => $sendpoint,
 					'result' => 'Request Error',
-					'data'   => $request,
+					'data'   => $log_data,
 				);
 				usces_save_order_acting_error( $log );
 				wp_redirect(
@@ -5246,7 +5369,8 @@ jQuery(document).ready(function($) {
 		}
 		if ( ! empty( $tracking_id ) ) {
 			$cart = $usces->cart->get_cart();
-			if ( empty( $cart ) ) {
+			/* Restore only with the one-time token. */
+			if ( empty( $cart ) && $this->verify_restore_token( $tracking_id, (string) filter_input( INPUT_GET, 'restore_auth' ) ) ) {
 				usces_restore_order_acting_data( $tracking_id );
 			}
 		}
@@ -5273,7 +5397,20 @@ jQuery(document).ready(function($) {
 
 			case 'zeus_conv':
 				if ( $results['acting_return'] && ! empty( $results['wctid'] ) ) {
-					$results[0] = 1;
+					$order_no = ( isset( $results['order_no'] ) && is_string( $results['order_no'] ) ) ? $results['order_no'] : '';
+					// Register the order only for the application made in this session, or for a reload after the order was registered.
+					if ( USCES_ACTING_RETURN_GUARD::verify_issued_key( 'zeus_conv', $results['wctid'] ) || usces_get_order_id_by_trans_id( $order_no ) ) {
+						$results[0] = 1;
+					} else {
+						$log = array(
+							'acting' => 'zeus_conv',
+							'key'    => $results['wctid'],
+							'result' => 'RETURN KEY MISMATCH',
+							'data'   => $results,
+						);
+						usces_save_order_acting_error( $log );
+						$results[0] = 0;
+					}
 				} else {
 					$results[0] = 0;
 				}
@@ -5315,6 +5452,10 @@ jQuery(document).ready(function($) {
 			case 'zeus_bnpl':
 				$trans_id = ( isset( $result_data['sendpoint'] ) ) ? $result_data['sendpoint'] : '';
 				break;
+		}
+		// The card payment of the Secure API passes its result as the argument.
+		if ( '' === $acting && isset( $results['acting'], $results['zeusordd'] ) && 'zeus_card' === $results['acting'] ) {
+			$trans_id = $results['zeusordd'];
 		}
 		return $trans_id;
 	}
@@ -5441,6 +5582,12 @@ jQuery(document).ready(function($) {
 			if ( ! empty( $results['order_no'] ) ) {
 				$usces->set_order_meta_value( 'wc_trans_id', $results['order_no'], $order_id );
 				$usces->set_order_meta_value( 'trans_id', $results['order_no'], $order_id );
+			}
+
+			// The paid notice arrived before this order was registered: mark it as paid now.
+			$notice = USCES_ACTING_RETURN_GUARD::pull_paid_notice( 'zeus_conv', $results['wctid'] );
+			if ( null !== $notice ) {
+				$this->receipt_conv_order( $order_id, $notice );
 			}
 
 			/* zeus bnpl */
@@ -5926,7 +6073,7 @@ jQuery(document).ready(function($) {
 		$acting_opts = $this->get_acting_settings();
 
 		if ( isset( $_POST['zeus_card_update'] ) ) {
-			if ( ! wp_verify_nonce( filter_input( INPUT_POST, 'wc_nonce' ), 'member_update_settlement' ) || empty( $_POST['zeus_token_value'] ) ) {
+			if ( ! wp_verify_nonce( filter_input( INPUT_POST, 'wc_nonce' ), 'member_update_settlement_' . $member['ID'] ) || empty( $_POST['zeus_token_value'] ) ) {
 				$usces->error_message .= __( 'failure in update', 'usces' );
 			} else {
 				$verify_action = wel_verify_update_settlement( $member['ID'] );
@@ -6020,7 +6167,7 @@ jQuery.event.add(window,'load',function() {
 			<input type="button" name="top" value="<?php esc_attr_e( 'Back to the top page.', 'usces' ); ?>" onclick="location.href='<?php echo esc_url( home_url() ); ?>'" />
 		</div>
 			<?php do_action( 'usces_action_member_update_settlement_page_inform' ); ?>
-			<?php wp_nonce_field( 'member_update_settlement', 'wc_nonce' ); ?>
+			<?php wp_nonce_field( 'member_update_settlement_' . $member['ID'], 'wc_nonce' ); ?>
 	</form>
 	<div class="footer_explanation">
 			<?php do_action( 'usces_action_member_update_settlement_page_footer' ); ?>
@@ -7163,11 +7310,29 @@ jQuery.event.add(window,'load',function() {
 		$acting_opts = $this->get_acting_settings();
 		$result_data = array();
 		if ( $this->is_activate_card( 'api' ) && 1 === (int) $acting_opts['3dsecur'] ) {
-			$sendid    = ( 'on' === $acting_opts['quickcharge'] && isset( $_POST['sendid'] ) ) ? filter_input( INPUT_POST, 'sendid' ) : '';
 			$sendpoint = filter_input( INPUT_POST, 'sendpoint', FILTER_DEFAULT, array( 'options' => array( 'default' => '' ) ) );
+			$sendid    = $this->get_sendid( (string) filter_input( INPUT_POST, 'sendid' ), (string) $sendpoint );
 			$_nonce    = filter_input( INPUT_POST, '_nonce', FILTER_DEFAULT, array( 'options' => array( 'default' => wp_create_nonce( 'acting_zeus_card' ) ) ) );
 			// uscesid ブリッジ廃止。3DS 戻り（TermUrl）のセッションは sendpoint（取引キー）で
 			// acting_processing() が usces_restore_order_acting_data() 復元するため uscesid は不要.
+
+			/* Only the session that created the transaction key on the confirm page may start 3-D Secure with it. */
+			if ( ! $this->is_own_key( $sendpoint ) ) {
+				$result_data = array(
+					'action' => 'session',
+					'status' => 'error',
+				);
+				wp_send_json( $result_data );
+			}
+			/* The order is registered from the session on the return: start only when it is the same as the order data saved under the key. */
+			if ( true !== USCES_ACTING_RETURN_GUARD::is_entry_matched_acting_data( $sendpoint ) ) {
+				USCES_ACTING_RETURN_GUARD::save_amount_log( $sendpoint, 'AMOUNT MISMATCH (cart, sendpoint)', 'zeus_card_API(3D Enrol)' );
+				$result_data = array(
+					'action' => 'session',
+					'status' => 'error',
+				);
+				wp_send_json( $result_data );
+			}
 
 			$data                               = array();
 			$data['authentication']['clientip'] = $acting_opts['clientip'];
@@ -7176,7 +7341,21 @@ jQuery.event.add(window,'load',function() {
 				$data['card']['history']['key']    = 'sendid';
 				$data['card']['history']['action'] = 'send_email';
 			} elseif ( isset( $_POST['token_key'] ) ) {
-				$data['token_key'] = filter_input( INPUT_POST, 'token_key' );
+				$data['token_key'] = htmlspecialchars( (string) filter_input( INPUT_POST, 'token_key' ), ENT_XML1, 'UTF-8' );
+			}
+			if ( isset( $data['token_key'] ) && ! wel_check_credit_token( $this->paymod_id, (string) filter_input( INPUT_POST, 'token_key' ) ) ) {
+				$log = array(
+					'acting' => 'zeus_card_API(3D Enrol)',
+					'key'    => $sendpoint,
+					'result' => 'CARD INPUT LOCKED',
+					'data'   => array(),
+				);
+				usces_save_order_acting_error( $log );
+				$result_data = array(
+					'action' => 'EnrolReq',
+					'status' => 'error',
+				);
+				wp_send_json( $result_data );
 			}
 			$data['payment']['amount'] = apply_filters( 'zeus_secure_payreq_amount', usces_crform( $entry['order']['total_full_price'], false, false, 'return', false ), $entry );
 			if ( isset( $entry['order']['cbrand'] ) && isset( $entry['order']['howpay'] ) && WCUtils::is_zero( $entry['order']['howpay'] ) ) {
@@ -7192,7 +7371,7 @@ jQuery.event.add(window,'load',function() {
 			$data['use_3ds2_flag']         = '1';
 
 			// リスクベース認証用追加パラメータ.
-			$data['cardHolderInfo']['cardholderName'] = filter_input( INPUT_POST, 'card_name' );
+			$data['cardHolderInfo']['cardholderName'] = htmlspecialchars( (string) filter_input( INPUT_POST, 'card_name' ), ENT_XML1, 'UTF-8' );
 			$data['cardHolderInfo']['email']          = $entry['customer']['mailaddress1'];
 
 			$enrol_req  = '<?xml version="1.0" encoding="utf-8"?>';
@@ -7217,6 +7396,7 @@ jQuery.event.add(window,'load',function() {
 				$enrol_res = $this->xml2assoc( $xml );
 				if ( 'outside' === $enrol_res['response']['result']['status'] ) {
 					usces_ordered_acting_data( $sendpoint, 'propriety' );
+					$this->keep_outside( $sendpoint, (string) filter_input( INPUT_POST, 'card_option' ), (string) filter_input( INPUT_POST, 'token_key' ) );
 					$result_data = array(
 						'action' => 'EnrolReq',
 						'status' => $enrol_res['response']['result']['status'],
@@ -7225,11 +7405,18 @@ jQuery.event.add(window,'load',function() {
 					);
 				} elseif ( 'success' === $enrol_res['response']['result']['status'] ) {
 					usces_ordered_acting_data( $sendpoint, 'propriety' );
+					/* Which order data and amount this 3-D Secure transaction is for: checked again before the payment request. */
+					USCES_ACTING_RETURN_GUARD::save_charge_record( 'zeus_card', $enrol_res['response']['xid'], $sendpoint, $entry['order']['total_full_price'] );
 					$term_data   = array(
 						'purchase'  => '1',
 						'sendpoint' => $sendpoint,
 						'_nonce'    => $_nonce,
 					);
+					/* One-time token that authorizes restoring the order data if the session is lost on the return. */
+					$restore_token = $this->issue_restore_token( $sendpoint );
+					if ( '' !== $restore_token ) {
+						$term_data['restore_auth'] = $restore_token;
+					}
 					$term_url    = add_query_arg( $term_data, USCES_CART_URL );
 					$result_data = array(
 						'action'        => 'EnrolReq',
@@ -7297,8 +7484,8 @@ jQuery.event.add(window,'load',function() {
 			}
 
 			$data          = array();
-			$data['xid']   = $body['MD'];
-			$data['PaRes'] = $body['PaRes'];
+			$data['xid']   = htmlspecialchars( (string) $body['MD'], ENT_XML1, 'UTF-8' );
+			$data['PaRes'] = htmlspecialchars( (string) $body['PaRes'], ENT_XML1, 'UTF-8' );
 			$auth_req      = '<?xml version="1.0" encoding="utf-8" ?>';
 			$auth_req     .= '<request service="secure_link_3d" action="authentication">';
 			$auth_req     .= $this->assoc2xml( $data );
@@ -7349,8 +7536,44 @@ jQuery.event.add(window,'load',function() {
 				exit();
 			}
 
+			/*
+			 * The order is registered from the current session after the payment: request the payment only when the session is
+			 * the order data and the amount with which this 3-D Secure transaction was started ( the cart may have been changed since ).
+			 * The entry total has been recalculated from the current cart in purchase().
+			 */
+			$charge = USCES_ACTING_RETURN_GUARD::get_charge_record( 'zeus_card', $body['MD'] );
+			if ( null === $charge ) {
+				USCES_ACTING_RETURN_GUARD::save_amount_log( $sendpoint, 'CHARGE RECORD NOT FOUND: PAYMENT NOT REQUESTED', 'zeus_card_API(3D Auth)' );
+				wp_redirect(
+					add_query_arg(
+						array(
+							'acting'        => 'zeus_card',
+							'acting_return' => '0',
+							'status'        => 'error',
+						),
+						USCES_CART_URL
+					)
+				);
+				exit();
+			} elseif ( (string) $sendpoint !== $charge['control_key']
+				|| true !== USCES_ACTING_RETURN_GUARD::is_entry_matched_acting_data( $charge['control_key'] )
+				|| ! USCES_ACTING_RETURN_GUARD::is_session_paid_amount( $charge['amount'] ) ) {
+				USCES_ACTING_RETURN_GUARD::save_amount_log( $sendpoint, 'AMOUNT MISMATCH (3D Secure)', 'zeus_card_API(3D Auth)' );
+				wp_redirect(
+					add_query_arg(
+						array(
+							'acting'        => 'zeus_card',
+							'acting_return' => '0',
+							'status'        => 'error',
+						),
+						USCES_CART_URL
+					)
+				);
+				exit();
+			}
+
 			$data        = array();
-			$data['xid'] = $body['MD'];
+			$data['xid'] = htmlspecialchars( (string) $body['MD'], ENT_XML1, 'UTF-8' );
 			$pay_req     = '<?xml version="1.0" encoding="utf-8" ?>';
 			$pay_req    .= '<request service="secure_link_3d" action="payment">';
 			$pay_req    .= $this->assoc2xml( $data );
@@ -7457,8 +7680,8 @@ jQuery.event.add(window,'load',function() {
 		global $usces;
 
 		$acting_opts = $this->get_acting_settings();
-		$sendid      = ( 'on' == $acting_opts['quickcharge'] && isset( $_POST['sendid'] ) ) ? filter_input( INPUT_POST, 'sendid' ) : '';
 		$sendpoint   = ( isset( $_POST['sendpoint'] ) ) ? filter_input( INPUT_POST, 'sendpoint' ) : '';
+		$sendid      = $this->get_sendid( (string) filter_input( INPUT_POST, 'sendid' ), (string) $sendpoint );
 		$outside     = ( isset( $_POST['outside'] ) ) ? filter_input( INPUT_POST, 'outside' ) : '';
 
 		$data                               = array();
@@ -7468,20 +7691,40 @@ jQuery.event.add(window,'load',function() {
 			$data['card']['history']['key']    = 'sendid';
 			$data['card']['history']['action'] = 'send_email';
 		} elseif ( isset( $_POST['token_key'] ) ) {
-			$data['token_key'] = filter_input( INPUT_POST, 'token_key' );
+			$data['token_key'] = htmlspecialchars( (string) filter_input( INPUT_POST, 'token_key' ), ENT_XML1, 'UTF-8' );
+		}
+		if ( isset( $data['token_key'] ) && ! wel_check_credit_token( $this->paymod_id, (string) filter_input( INPUT_POST, 'token_key' ) ) ) {
+			$log = array(
+				'acting' => 'zeus_card_API',
+				'key'    => $sendpoint,
+				'result' => 'CARD INPUT LOCKED',
+				'data'   => array(),
+			);
+			usces_save_order_acting_error( $log );
+			wp_redirect(
+				add_query_arg(
+					array(
+						'acting'        => 'zeus_card',
+						'acting_return' => '0',
+						'status'        => 'error',
+					),
+					USCES_CART_URL
+				)
+			);
+			exit();
 		}
 		// Use the amount from the session, not the posted value.
 		$entry                     = $usces->cart->get_entry();
 		$data['payment']['amount'] = apply_filters( 'zeus_secure_payreq_amount', usces_crform( $entry['order']['total_full_price'], false, false, 'return', false ), $entry );
 		if ( isset( $_POST['howpay'] ) && WCUtils::is_zero( filter_input( INPUT_POST, 'howpay' ) ) ) {
-			$data['payment']['count'] = filter_input( INPUT_POST, 'div' );
+			$data['payment']['count'] = htmlspecialchars( (string) filter_input( INPUT_POST, 'div' ), ENT_XML1, 'UTF-8' );
 		} else {
 			$data['payment']['count'] = '01';
 		}
-		$data['user']['telno']         = str_replace( '-', '', filter_input( INPUT_POST, 'telno' ) );
-		$data['user']['email']         = filter_input( INPUT_POST, 'email' );
+		$data['user']['telno']         = htmlspecialchars( str_replace( '-', '', (string) filter_input( INPUT_POST, 'telno' ) ), ENT_XML1, 'UTF-8' );
+		$data['user']['email']         = htmlspecialchars( (string) filter_input( INPUT_POST, 'email' ), ENT_XML1, 'UTF-8' );
 		$data['uniq_key']['sendid']    = $sendid;
-		$data['uniq_key']['sendpoint'] = $sendpoint;
+		$data['uniq_key']['sendpoint'] = htmlspecialchars( (string) $sendpoint, ENT_XML1, 'UTF-8' );
 
 		$pay_req  = '<?xml version="1.0" encoding="utf-8" ?>';
 		$pay_req .= '<request service="secure_link" action="payment">';
@@ -7829,6 +8072,201 @@ jQuery.event.add(window,'load',function() {
 	}
 
 	/**
+	 * Remember in the shopper's session that the transaction key was issued to this session.
+	 *
+	 * @param  string $key Transaction key (sendpoint).
+	 */
+	protected function mark_own_key( $key ) {
+		if ( ! is_string( $key ) || '' === $key ) {
+			return;
+		}
+		$keys = ( isset( $_SESSION['usces_zeus_own_keys'] ) && is_array( $_SESSION['usces_zeus_own_keys'] ) ) ? $_SESSION['usces_zeus_own_keys'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values written by mark_own_key() only.
+		$now  = time();
+		foreach ( $keys as $own_key => $marked ) {
+			if ( (int) $marked < $now - HOUR_IN_SECONDS ) {
+				unset( $keys[ $own_key ] );
+			}
+		}
+		$keys[ $key ] = $now;
+		if ( 20 < count( $keys ) ) {
+			$keys = array_slice( $keys, -20, null, true );
+		}
+		$_SESSION['usces_zeus_own_keys'] = $keys;
+	}
+
+	/**
+	 * The member number ( sendid ) sent to Zeus.
+	 * The sendid is decided from the logged-in member.
+	 * It is empty unless the quick charge is on and a member is logged in.
+	 *
+	 * @param  string $posted    The sendid posted by the browser ( only compared and logged ).
+	 * @param  string $sendpoint Transaction key ( for the log ).
+	 * @return string
+	 */
+	protected function get_sendid( $posted = '', $sendpoint = '' ) {
+		global $usces;
+
+		$acting_opts = $this->get_acting_settings();
+		if ( ! isset( $acting_opts['quickcharge'] ) || 'on' !== $acting_opts['quickcharge'] ) {
+			return '';
+		}
+		$sendid = '';
+		if ( $usces->is_member_logged_in() ) {
+			$member = $usces->get_member();
+			$sendid = ( isset( $member['ID'] ) ) ? (string) $member['ID'] : '';
+		}
+		$sendid = (string) apply_filters( 'usces_filter_zeus_sendid', $sendid, $usces->get_member() );
+
+		if ( (string) $posted !== $sendid ) {
+			$log = array(
+				'acting' => 'zeus_card',
+				'key'    => $sendpoint,
+				'result' => 'SENDID MISMATCH',
+				'data'   => array(
+					'posted' => (string) $posted,
+					'used'   => $sendid,
+				),
+			);
+			usces_save_order_acting_error( $log );
+		}
+		return $sendid;
+	}
+
+	/**
+	 * Whether the transaction key was issued to the shopper's session.
+	 *
+	 * @param  string $key Transaction key (sendpoint).
+	 * @return bool
+	 */
+	protected function is_own_key( $key ) {
+		return ( is_string( $key ) && '' !== $key && isset( $_SESSION['usces_zeus_own_keys'] ) && is_array( $_SESSION['usces_zeus_own_keys'] ) && isset( $_SESSION['usces_zeus_own_keys'][ $key ] ) );
+	}
+
+	/**
+	 * Keep the transaction that 3-D Secure does not apply to, from the response of the enrollment.
+	 *
+	 * @param string $key         Transaction key (sendpoint).
+	 * @param string $card_option Card option.
+	 * @param string $token       Card token.
+	 */
+	protected function keep_outside( $key, $card_option, $token ) {
+		$_SESSION['usces_zeus_outside'] = array(
+			'key'  => (string) $key,
+			'card' => hash( 'sha256', (string) $card_option . "\n" . (string) $token ),
+		);
+	}
+
+	/**
+	 * Take the transaction kept by keep_outside() ( once ).
+	 *
+	 * @param string $key         Transaction key (sendpoint).
+	 * @param string $card_option Card option.
+	 * @param string $token       Card token.
+	 * @return bool Whether it is the same transaction and card.
+	 */
+	protected function take_outside( $key, $card_option, $token ) {
+		$kept = ( isset( $_SESSION['usces_zeus_outside'] ) && is_array( $_SESSION['usces_zeus_outside'] ) ) ? $_SESSION['usces_zeus_outside'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values written by keep_outside() only.
+		unset( $_SESSION['usces_zeus_outside'] );
+		return ( isset( $kept['key'], $kept['card'] ) && '' !== (string) $key && (string) $key === $kept['key']
+			&& hash_equals( $kept['card'], hash( 'sha256', (string) $card_option . "\n" . (string) $token ) ) );
+	}
+
+	/**
+	 * Issue a one-time token that authorizes restoring the order data saved under the key.
+	 * Call this only for a key owned by the shopper's session.
+	 *
+	 * @param  string $key Transaction key (sendpoint).
+	 * @return string Token, or an empty string when it could not be issued.
+	 */
+	protected function issue_restore_token( $key ) {
+		global $wpdb;
+
+		if ( ! is_string( $key ) || '' === $key ) {
+			return '';
+		}
+		try {
+			$token = bin2hex( random_bytes( 32 ) );
+		} catch ( Exception $e ) {
+			return '';
+		}
+		$ttl  = (int) apply_filters( 'usces_filter_zeus_restore_auth_ttl', self::RESTORE_AUTH_TTL );
+		$data = array(
+			'hash'   => hash( 'sha256', $token ),
+			'expire' => time() + $ttl,
+		);
+
+		$this->delete_restore_token( $key );
+		$res = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->prefix}usces_log ( `datetime`, `log`, `log_type`, `log_key` ) VALUES ( %s, %s, %s, %s )",
+				current_time( 'mysql' ),
+				usces_serialize( $data ),
+				'acting_restore_auth',
+				$key
+			)
+		);
+		return ( $res ) ? $token : '';
+	}
+
+	/**
+	 * Verify and consume the one-time token that authorizes restoring the order data saved under the key.
+	 *
+	 * @param  string $key   Transaction key (sendpoint).
+	 * @param  string $token Token sent back with the return URL.
+	 * @return bool True when the restore is authorized.
+	 */
+	protected function verify_restore_token( $key, $token ) {
+		global $wpdb;
+
+		if ( ! is_string( $key ) || '' === $key ) {
+			return false;
+		}
+		/* Already authorized in this request (e.g. pre_purchase() and then acting_processing()). */
+		if ( ! empty( self::$restore_authorized[ $key ] ) ) {
+			return true;
+		}
+		if ( ! is_string( $token ) || '' === $token ) {
+			return false;
+		}
+
+		$data = usces_unserialize(
+			$wpdb->get_var(
+				$wpdb->prepare( "SELECT `log` FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s ORDER BY `ID` DESC LIMIT 1", 'acting_restore_auth', $key )
+			)
+		);
+		if ( ! is_array( $data ) || empty( $data['hash'] ) || empty( $data['expire'] ) ) {
+			return false;
+		}
+		if ( (int) $data['expire'] < time() ) {
+			$this->delete_restore_token( $key );
+			return false;
+		}
+		if ( ! hash_equals( (string) $data['hash'], hash( 'sha256', $token ) ) ) {
+			return false;
+		}
+		/* Consume the token. Only the request that actually deletes it is authorized. */
+		if ( ! $this->delete_restore_token( $key ) ) {
+			return false;
+		}
+		self::$restore_authorized[ $key ] = true;
+		return true;
+	}
+
+	/**
+	 * Delete the one-time token for the key.
+	 *
+	 * @param  string $key Transaction key (sendpoint).
+	 * @return int|bool Number of deleted rows, or false on error.
+	 */
+	private function delete_restore_token( $key ) {
+		global $wpdb;
+
+		return $wpdb->query(
+			$wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s", 'acting_restore_auth', $key )
+		);
+	}
+
+	/**
 	 * Get order_id by meta_data ( conv, bank )
 	 *
 	 * @param  int $key Order number.
@@ -7882,6 +8320,59 @@ jQuery.event.add(window,'load',function() {
 		$query        = $wpdb->prepare( "SELECT LOCATE( 'receipted', `order_status` ) FROM {$wpdb->prefix}usces_order WHERE `ID` = %d", $order_id );
 		$order_status = $wpdb->get_var( $query );
 		return $order_status;
+	}
+
+	/**
+	 * Mark a convenience store payment order as paid, once.
+	 * Called from the payment notice (status 04 or 05) and from the order registration when the notice came first.
+	 *
+	 * @param  int   $order_id Order number.
+	 * @param  array $data     Notice data.
+	 * @return bool|null True when it was marked as paid now, null when it was already paid, false on error.
+	 */
+	protected function receipt_conv_order( $order_id, $data ) {
+		if ( 0 < (int) $this->get_order_status( $order_id ) ) {
+			return null; // Already paid: do not fire the action or add the points twice.
+		}
+		// Do not mark the order as paid unless the amount in the notice is the order total ( the same check as the bank transfer ).
+		$order_total = $this->get_order_total_price( $order_id );
+		if ( ! isset( $data['money'] ) || ! is_numeric( $data['money'] ) || (int) $data['money'] !== $order_total ) {
+			$log = array(
+				'acting' => 'zeus_conv',
+				'key'    => ( isset( $data['sendpoint'] ) ) ? $data['sendpoint'] : '',
+				'result' => 'AMOUNT MISMATCH (status ' . ( isset( $data['status'] ) ? $data['status'] : '-' ) . ', notice ' . ( isset( $data['money'] ) ? $data['money'] : '-' ) . ', order ' . $order_total . ')',
+				'data'   => $data,
+			);
+			usces_save_order_acting_error( $log );
+			return null;
+		}
+		$res = usces_change_order_receipt( $order_id, 'receipted' );
+		if ( false === $res ) {
+			return false;
+		}
+		do_action( 'usces_action_zeus_conv_receipted', $order_id, $data );
+		usces_action_acting_getpoint( $order_id );
+		return true;
+	}
+
+	/**
+	 * Total amount of the order (the same formula as the other payment modules).
+	 *
+	 * @param  int $order_id Order number.
+	 * @return int|null Total amount, or null when the order is not found.
+	 */
+	protected function get_order_total_price( $order_id ) {
+		global $wpdb;
+
+		$order = $wpdb->get_row(
+			$wpdb->prepare( "SELECT `order_item_total_price`, `order_usedpoint`, `order_discount`, `order_shipping_charge`, `order_cod_fee`, `order_tax` FROM {$wpdb->prefix}usces_order WHERE `ID` = %d", $order_id ),
+			ARRAY_A
+		);
+		if ( empty( $order ) ) {
+			return null;
+		}
+		$total = $order['order_item_total_price'] - $order['order_usedpoint'] + $order['order_discount'] + $order['order_shipping_charge'] + $order['order_cod_fee'] + $order['order_tax'];
+		return (int) round( $total );
 	}
 
 	/**
@@ -8217,6 +8708,8 @@ jQuery.event.add(window,'load',function() {
 				'Client-IP', 'Connection', 'DNT', 'X-Do-Not-Track', 'Host',
 				'Referer', 'User-Agent', 'Keep-Alive', 'UA-CPU', 'Via',
 				'X-Forwarded-For',
+				'Cookie',
+				'Authorization',
 			]
 		);
 

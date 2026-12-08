@@ -27,6 +27,42 @@ class EPSILON_SETTLEMENT {
 	const ACTING_NOTICE_IPADDRS_TEST = array( '210.254.37.214' );
 
 	/**
+	 * URL of the Order Information Check CGI-2 ( production ).
+	 * The specification says Epsilon tells it at the contract: this follows the host of the production order URL. To be confirmed with Epsilon.
+	 *
+	 * @var string
+	 */
+	const SALES_CHECK_URL_PUBLIC = 'https://secure.epsilon.jp/cgi-bin/order/getsales2.cgi';
+
+	/**
+	 * URL of the Order Information Check CGI-2 ( test ).
+	 *
+	 * @var string
+	 */
+	const SALES_CHECK_URL_TEST = 'https://beta.epsilon.jp/cgi-bin/order/getsales2.cgi';
+
+	/**
+	 * Name of the inquiry recorded by USCES_ACTING_RETURN_GUARD::mark_channel_verified() once Epsilon has answered it.
+	 *
+	 * @var string
+	 */
+	const SALES_CHECK_CHANNEL = 'epsilon_sales_check';
+
+	/**
+	 * Scheduled event that asks Epsilon again about an order registered as "pending".
+	 *
+	 * @var string
+	 */
+	const SALES_REQUERY_HOOK = 'usces_epsilon_sales_requery';
+
+	/**
+	 * Seconds before each inquiry made again ( 5, 15, 30 and 60 minutes after the order was registered ).
+	 *
+	 * @var array
+	 */
+	const SALES_REQUERY_DELAYS = array( 300, 600, 900, 1800 );
+
+	/**
 	 * Instance of this class.
 	 *
 	 * @var object
@@ -46,6 +82,14 @@ class EPSILON_SETTLEMENT {
 	 * @var string
 	 */
 	protected $pay_method;
+
+	/**
+	 * Result of the inquiry made on the browser return of this request, used when the order is registered.
+	 * 'status' is 'unconfirmed' when Epsilon did not answer and the order is registered as "pending".
+	 *
+	 * @var array
+	 */
+	protected $sales_check = array();
 
 	/**
 	 * 決済代行会社略称
@@ -101,9 +145,11 @@ class EPSILON_SETTLEMENT {
 		if ( $this->is_validity_acting() ) {
 			add_action( 'usces_after_cart_instant', array( $this, 'acting_transaction' ) );
 			add_filter( 'usces_filter_is_complete_settlement', array( $this, 'is_complete_settlement' ), 10, 3 );
+			add_action( self::SALES_REQUERY_HOOK, array( $this, 'requery_sales' ), 10, 5 );
 
 			if ( $this->is_activate_card() || $this->is_activate_conv() || $this->is_activate_paypay() ) {
 				add_action( 'usces_action_reg_orderdata', array( $this, 'register_order_data' ) );
+				add_filter( 'usces_filter_reg_orderdata_status', array( $this, 'reg_orderdata_status' ), 10, 2 );
 				if ( is_admin() ) {
 					add_filter( 'usces_filter_settle_info_field_keys', array( $this, 'settlement_info_field_keys' ), 10, 2 );
 					add_filter( 'usces_filter_settle_info_field_value', array( $this, 'settlement_info_field_value' ), 10, 3 );
@@ -730,7 +776,11 @@ class EPSILON_SETTLEMENT {
 	public function is_complete_settlement( $complete, $payment_name, $status ) {
 		$payments = usces_get_system_option( 'usces_payment_method', 'name' );
 		if ( isset( $payments[ $payment_name ]['settlement'] ) && ( 'acting_epsilon_card' === $payments[ $payment_name ]['settlement'] || 'acting_epsilon_paypay' === $payments[ $payment_name ]['settlement'] ) ) {
-			$complete = true;
+			// Not complete while the order is "pending" ( the payment could not be confirmed with Epsilon yet ).
+			// The points are added when "pending" is removed ( USCES_ACTING_RETURN_GUARD::mark_order_settled() ).
+			if ( false === strpos( (string) $status, 'pending' ) ) {
+				$complete = true;
+			}
 		}
 		return $complete;
 	}
@@ -770,6 +820,259 @@ class EPSILON_SETTLEMENT {
 			}
 			$usces->set_order_meta_value( $acting_flg, usces_serialize( $results ), $order_id );
 		}
+
+		// Epsilon did not answer on the browser return: the order was registered as "pending". Ask again later.
+		if ( isset( $this->sales_check['status'] ) && 'unconfirmed' === $this->sales_check['status'] ) {
+			$this->schedule_sales_requery( (int) $order_id, $this->sales_check, 1 );
+			$this->sales_check = array();
+		}
+	}
+
+	/**
+	 * Status of the order when it is registered.
+	 * A card or PayPay order is "pending" when Epsilon did not answer the inquiry on the browser return.
+	 * usces_filter_reg_orderdata_status
+	 *
+	 * @param  string $status Order status.
+	 * @param  array  $entry  Entry data.
+	 * @return string
+	 */
+	public function reg_orderdata_status( $status, $entry ) {
+		if ( ! isset( $this->sales_check['status'] ) || 'unconfirmed' !== $this->sales_check['status'] ) {
+			return $status;
+		}
+		if ( false !== strpos( (string) $status, 'pending' ) ) {
+			return $status;
+		}
+		return ( '' === (string) $status ) ? 'pending' : 'pending,' . $status;
+	}
+
+	/**
+	 * Ask Epsilon about the transaction of the order number ( Order Information Check CGI-2, getsales2.cgi ).
+	 * No password is needed: Epsilon accepts it from the source host that the shop has registered to send the orders.
+	 *
+	 * @param  string $order_number Order number issued by the shop server.
+	 * @return array|false Items of the transaction ( an empty array when Epsilon has no such transaction ),
+	 *                     or false when no usable answer was received.
+	 */
+	public function query_sales( $order_number ) {
+		$acting_opts = $this->get_acting_settings();
+		if ( empty( $acting_opts['contract_code'] ) || ! is_scalar( $order_number ) || '' === (string) $order_number ) {
+			return false;
+		}
+		$ope = ( isset( $acting_opts['ope'] ) ) ? $acting_opts['ope'] : '';
+		$url = ( 'public' === $ope ) ? self::SALES_CHECK_URL_PUBLIC : self::SALES_CHECK_URL_TEST;
+		/**
+		 * URL of the Order Information Check CGI-2.
+		 *
+		 * @param string $url URL.
+		 * @param string $ope 'public' or 'test'.
+		 */
+		$url = apply_filters( 'usces_filter_epsilon_sales_check_url', $url, $ope );
+
+		$response = wp_remote_post(
+			$url,
+			array(
+				'timeout' => 10,
+				'body'    => array(
+					'contract_code' => $acting_opts['contract_code'],
+					'order_number'  => (string) $order_number,
+				),
+			)
+		);
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return false;
+		}
+		$body = wp_remote_retrieve_body( $response );
+		if ( false === strpos( $body, '<Epsilon_result' ) ) {
+			return false;
+		}
+		// Each item comes in its own element: <result state="1" />. The values are URL-encoded UTF-8.
+		$items = array();
+		if ( preg_match_all( '/<result\s+([A-Za-z0-9_]+)="([^"]*)"\s*\/>/', $body, $matches, PREG_SET_ORDER ) ) {
+			foreach ( $matches as $match ) {
+				$items[ $match[1] ] = urldecode( $match[2] );
+			}
+		}
+		if ( ! empty( $items ) && ! isset( $items['order_number'] ) ) {
+			return false; // An error answer, not the transaction.
+		}
+		USCES_ACTING_RETURN_GUARD::mark_channel_verified( self::SALES_CHECK_CHANNEL );
+		return $items;
+	}
+
+	/**
+	 * Confirm with Epsilon that the order of the browser return has been paid, before the order is registered.
+	 * When Epsilon does not answer, the order is registered as "pending" and asked about again later
+	 * ( as before, without "pending", in a shop where Epsilon has never answered the inquiry ).
+	 *
+	 * @param  string $order_number Order number of the return ( issued by the shop server for this shopper ).
+	 * @param  string $trans_code   Transaction code of the return.
+	 * @param  array  $entry        Entry data.
+	 * @return bool False when the order must not be registered.
+	 */
+	public function confirm_return_payment( $order_number, $trans_code, $entry ) {
+		global $usces;
+
+		$this->sales_check = array();
+		$payment           = ( ! empty( $entry['order']['payment_name'] ) ) ? $usces->getPayments( $entry['order']['payment_name'] ) : array();
+		$settlement        = ( isset( $payment['settlement'] ) ) ? $payment['settlement'] : '';
+		$amount            = ( isset( $entry['order']['total_full_price'] ) ) ? (string) $entry['order']['total_full_price'] : '';
+		if ( ! in_array( $settlement, $this->pay_method, true ) ) {
+			$this->save_sales_check_error( $order_number, 'SALES CHECK: THE PAYMENT METHOD IS NOT EPSILON', array() );
+			return false;
+		}
+
+		$items = $this->query_sales( $order_number );
+		if ( false === $items ) {
+			if ( ! USCES_ACTING_RETURN_GUARD::is_channel_verified( self::SALES_CHECK_CHANNEL ) ) {
+				return true; // Epsilon has never answered the inquiry in this shop: register the order as before.
+			}
+			if ( 'acting_epsilon_conv' !== $settlement ) {
+				// The convenience store order is registered as unpaid anyway; the card and PayPay orders are "pending".
+				$this->sales_check = array(
+					'status'       => 'unconfirmed',
+					'order_number' => (string) $order_number,
+					'trans_code'   => (string) $trans_code,
+					'amount'       => $amount,
+				);
+			}
+			$this->save_sales_check_error( $order_number, 'SALES CHECK: NO ANSWER FROM EPSILON', array( 'trans_code' => $trans_code ) );
+			return true;
+		}
+
+		$reason = $this->sales_check_failure( $items, $order_number, $trans_code, $amount, $settlement );
+		if ( '' !== $reason ) {
+			$this->save_sales_check_error( $order_number, $reason, $items );
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Why the transaction Epsilon answered does not confirm the payment of the order.
+	 *
+	 * @param  array  $items        Items of the transaction ( query_sales() ).
+	 * @param  string $order_number Order number issued by the shop server.
+	 * @param  string $trans_code   Transaction code of the return.
+	 * @param  string $amount       Total amount of the order.
+	 * @param  string $settlement   Settlement name of the payment method.
+	 * @return string Empty when the payment is confirmed.
+	 */
+	protected function sales_check_failure( $items, $order_number, $trans_code, $amount, $settlement ) {
+		if ( empty( $items ) ) {
+			return 'SALES CHECK: NO SUCH TRANSACTION';
+		}
+		if ( ! isset( $items['order_number'] ) || (string) $order_number !== $items['order_number'] ) {
+			return 'SALES CHECK: ORDER NUMBER MISMATCH';
+		}
+		if ( ! isset( $items['trans_code'] ) || (string) $trans_code !== $items['trans_code'] ) {
+			return 'SALES CHECK: TRANS CODE MISMATCH';
+		}
+		$price = ( isset( $items['item_price'] ) ) ? $items['item_price'] : '';
+		if ( ! is_numeric( $price ) || ! is_numeric( $amount ) || 0.005 < abs( round( (float) $price, 2 ) - round( (float) $amount, 2 ) ) ) {
+			return 'SALES CHECK: AMOUNT MISMATCH (epsilon ' . $price . ', order ' . $amount . ')';
+		}
+		$state = ( isset( $items['state'] ) ) ? $items['state'] : '';
+		if ( 'acting_epsilon_conv' === $settlement ) {
+			// The convenience store order is registered before it is paid: only a cancelled transaction is refused.
+			if ( '9' === $state ) {
+				return 'SALES CHECK: CANCELLED (state 9)';
+			}
+			return '';
+		}
+		// 1: paid, 5: provisional sale ( the shop that makes the sale later ).
+		if ( '1' !== $state && '5' !== $state ) {
+			return 'SALES CHECK: NOT PAID (state ' . $state . ')';
+		}
+		return '';
+	}
+
+	/**
+	 * Schedule the inquiry made again about an order registered as "pending".
+	 *
+	 * @param  int   $order_id Order ID.
+	 * @param  array $check    Order number, transaction code and amount of the return.
+	 * @param  int   $attempt  Number of the inquiry made again ( from 1 ).
+	 * @return void
+	 */
+	protected function schedule_sales_requery( $order_id, $check, $attempt ) {
+		$delays = self::SALES_REQUERY_DELAYS;
+		if ( 0 >= $order_id || ! isset( $delays[ $attempt - 1 ] ) ) {
+			return;
+		}
+		wp_schedule_single_event(
+			time() + $delays[ $attempt - 1 ],
+			self::SALES_REQUERY_HOOK,
+			array( $order_id, (string) $check['order_number'], (string) $check['trans_code'], (string) $check['amount'], $attempt )
+		);
+	}
+
+	/**
+	 * Ask Epsilon again about an order registered as "pending", and remove "pending" when the payment is confirmed.
+	 * usces_epsilon_sales_requery ( scheduled event )
+	 *
+	 * @param  int    $order_id     Order ID.
+	 * @param  string $order_number Order number.
+	 * @param  string $trans_code   Transaction code of the return.
+	 * @param  string $amount       Total amount of the order.
+	 * @param  int    $attempt      Number of the inquiry made again ( from 1 ).
+	 * @return void
+	 */
+	public function requery_sales( $order_id, $order_number, $trans_code, $amount, $attempt ) {
+		global $wpdb;
+
+		$order_id     = (int) $order_id;
+		$attempt      = (int) $attempt;
+		$order_status = $wpdb->get_var( $wpdb->prepare( "SELECT `order_status` FROM {$wpdb->prefix}usces_order WHERE `ID` = %d", $order_id ) );
+		if ( null === $order_status || false === strpos( (string) $order_status, 'pending' ) ) {
+			return; // Deleted, or "pending" already removed.
+		}
+		$check = array(
+			'order_number' => $order_number,
+			'trans_code'   => $trans_code,
+			'amount'       => $amount,
+		);
+		$items = $this->query_sales( $order_number );
+		if ( false === $items ) {
+			if ( array_key_exists( $attempt, self::SALES_REQUERY_DELAYS ) ) {
+				$this->schedule_sales_requery( $order_id, $check, $attempt + 1 );
+			} else {
+				$this->save_sales_check_error( $order_number, 'SALES CHECK: NO ANSWER FROM EPSILON, LEFT PENDING (order ' . $order_id . ')', array( 'trans_code' => $trans_code ) );
+			}
+			return;
+		}
+		// Only the card and PayPay orders are registered as "pending": their payment is checked in the same way.
+		$reason = $this->sales_check_failure( $items, $order_number, $trans_code, $amount, 'acting_epsilon_card' );
+		if ( '' !== $reason ) {
+			$this->save_sales_check_error( $order_number, $reason . ', LEFT PENDING (order ' . $order_id . ')', $items );
+			return;
+		}
+		USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $order_number );
+	}
+
+	/**
+	 * Keep the result of the inquiry in the settlement error log, without the contract code and the shopper's details.
+	 *
+	 * @param  string $order_number Order number.
+	 * @param  string $result       Result.
+	 * @param  array  $items        Items of the transaction.
+	 * @return void
+	 */
+	protected function save_sales_check_error( $order_number, $result, $items ) {
+		$data = array();
+		foreach ( array( 'order_number', 'trans_code', 'state', 'item_price', 'payment_code' ) as $key ) {
+			if ( isset( $items[ $key ] ) ) {
+				$data[ $key ] = $items[ $key ];
+			}
+		}
+		$log = array(
+			'acting' => 'epsilon',
+			'key'    => (string) $order_number,
+			'result' => $result,
+			'data'   => $data,
+		);
+		usces_save_order_acting_error( $log );
 	}
 
 	/**
@@ -1008,6 +1311,8 @@ class EPSILON_SETTLEMENT {
 		}
 		fclose( $fp );
 		if ( 1 === (int) $datas['result'] ) {
+			// Remember the order number registered with the settlement company for this shopper, to match the browser return.
+			USCES_ACTING_RETURN_GUARD::issue_key( 'epsilon', $rand );
 			wp_redirect( $datas['redirect'] );
 		} else {
 			// usces_log( 'Epsilon : Certification Error' . print_r( $datas, true ), 'acting_transaction.log' );

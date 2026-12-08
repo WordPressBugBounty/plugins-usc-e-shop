@@ -3801,6 +3801,17 @@ class usc_e_shop {
 				unset( $_POST['purchase'] );
 				$post_query    = '&' . http_build_query( $_POST );
 				$acting_status = $this->acting_processing( $acting_flg, $post_query, $acting_status );
+
+				/*
+				 * Every settlement module of the core ends the request by itself ( exit ) when it takes the purchase:
+				 * it redirects to the settlement company, or registers the order and redirects.
+				 * So when the control comes back here for one of those settlements, no module has taken the request.
+				 * Do not register the order in that case.
+				 */
+				if ( 'error' !== $acting_status && $this->is_unhandled_settlement_entry( $acting_flg, $payment_settlement ) ) {
+					$this->save_unhandled_settlement_entry_log( $acting_flg );
+					$acting_status = 'error';
+				}
 			}
 
 			if ( 'error' == $acting_status ) {
@@ -3841,14 +3852,21 @@ class usc_e_shop {
 			}
 		}
 
-		// Reject a settlement return that carries a live cart whose payment method is not an acting module,
+		// Reject a settlement return whose acting value differs between the URL and the POST,
+		// and one that carries a live cart whose payment method is not an acting module,
 		// or whose payment module differs from the module named in the return.
-		// A genuine server notification has no session cart ( it is restored later from saved data ), so it is left to proceed.
-		if ( isset( $_GET['acting'] ) && false !== $this->cart->num_row() ) {
-			$return_payments   = $this->getPayments( $entry['order']['payment_name'] );
-			$return_settlement = ( isset( $return_payments['settlement'] ) ) ? $return_payments['settlement'] : '';
-			$return_acting     = ( is_string( $_GET['acting'] ) ) ? wp_unslash( $_GET['acting'] ) : '';
-			if ( 'acting' !== substr( $return_settlement, 0, 6 ) || ! usces_is_acting_return_module_matched( $return_acting, $return_payments ) ) {
+		// A genuine server notification has no session cart ( it is restored later from saved data, see usces_recovery_session_data() ),
+		// so the payment module is checked there; the URL and the POST must name the same acting value with or without a cart.
+		if ( isset( $_GET['acting'] ) ) {
+			$return_acting = ( is_string( $_GET['acting'] ) ) ? wp_unslash( $_GET['acting'] ) : '';
+			// The payment modules read the acting value from $_REQUEST: it must be the value matched here.
+			$return_mismatch = ( isset( $_REQUEST['acting'] ) && ( ! is_string( $_REQUEST['acting'] ) || wp_unslash( $_REQUEST['acting'] ) !== $return_acting ) );
+			if ( ! $return_mismatch && false !== $this->cart->num_row() ) {
+				$return_payments   = $this->getPayments( $entry['order']['payment_name'] );
+				$return_settlement = ( isset( $return_payments['settlement'] ) ) ? $return_payments['settlement'] : '';
+				$return_mismatch   = ( 'acting' !== substr( $return_settlement, 0, 6 ) || ! usces_is_acting_return_module_matched( $return_acting, $return_payments ) );
+			}
+			if ( $return_mismatch ) {
 				$this->page = 'error';
 				add_filter( 'yoast-ga-push-after-pageview', 'usces_trackPageview_error' );
 				add_action( 'the_post', array( $this, 'action_cartFilter' ) );
@@ -6335,6 +6353,8 @@ class usc_e_shop {
 	public function deactivate() {
 		wp_clear_scheduled_hook( 'wc_cron' );
 		wp_clear_scheduled_hook( 'wc_cron_w' );
+		// The inquiries made again to Epsilon ( each event has its own arguments, so wp_clear_scheduled_hook() does not remove them ).
+		wp_unschedule_hook( 'usces_epsilon_sales_requery' );
 		usces_wcsite_deactivate();
 	}
 
@@ -7866,7 +7886,7 @@ class usc_e_shop {
 		return $res;
 	}
 
-	public function order_processing( $results = array() ) {
+	public function order_processing( $results = array(), $known_trans_id = null ) {
 		do_action( 'usces_pre_reg_orderdata' );
 		$acting = isset( $_REQUEST['acting'] ) ? $_REQUEST['acting'] : '';
 		global $usces;
@@ -7874,7 +7894,12 @@ class usc_e_shop {
 		$payments              = $this->getPayments( $usces_entries['order']['payment_name'] );
 		$nonacting_settlements = apply_filters( 'usces_filter_nonacting_settlements', $this->nonacting_settlements );
 
-		$res = usces_check_acting_return_duplicate( $results );
+		$trans_id = null;
+		$res      = usces_check_acting_return_duplicate( $results, $trans_id, $known_trans_id );
+		// Check again after the other request for the same transaction has finished.
+		if ( null == $res && wel_lock_acting_order( $trans_id ) ) {
+			$res = usces_get_order_id_by_trans_id( $trans_id );
+		}
 		if ( $res != null && ! in_array( $payments['settlement'], $nonacting_settlements ) ) {
 			usces_log( 'order processing duplicate : acting=' . $acting . ', order_id=' . $res, 'acting_transaction.log' );
 			return 'ordercompletion';
@@ -7889,6 +7914,9 @@ class usc_e_shop {
 		}
 		$order_id = usces_reg_orderdata( $results );
 		do_action( 'usces_post_reg_orderdata', $order_id, $results );
+		if ( $order_id && is_string( $known_trans_id ) && '' !== $known_trans_id ) {
+			$this->set_order_meta_value( 'trans_id', $known_trans_id, $order_id );
+		}
 
 		if ( $order_id ) {
 			// mail(function.php).
@@ -7898,6 +7926,128 @@ class usc_e_shop {
 		} else {
 			return 'error';
 		}
+	}
+
+	/**
+	 * Settlements of the core that always end the purchase request by themselves.
+	 *
+	 * When acting_processing() returns for one of these, no settlement module has taken the request
+	 * ( the form of the confirmation page goes to the settlement company directly, the module is not
+	 * loaded on that URL, the method is not in use, and so on ).
+	 * Settlements that are not listed here are not guarded, so that settlements of other plugins keep working.
+	 *
+	 * @since 2.12.10
+	 * @return array
+	 */
+	public function get_settlement_entry_guard_flags() {
+		$flags = array(
+			'acting_zeus_card',
+			'acting_zeus_bank',
+			'acting_zeus_conv',
+			'acting_zeus_bnpl',
+			'acting_paygent_card',
+			'acting_paygent_conv',
+			'acting_paygent_atm',
+			'acting_paygent_bank',
+			'acting_paygent_paidy',
+			'acting_sbps_card',
+			'acting_sbps_conv',
+			'acting_sbps_payeasy',
+			'acting_sbps_wallet',
+			'acting_sbps_mobile',
+			'acting_sbps_paypay',
+			'acting_dsk_card',
+			'acting_dsk_conv',
+			'acting_dsk_payeasy',
+			'acting_dsk_wallet',
+			'acting_dsk_mobile',
+			'acting_escott_card',
+			'acting_escott_conv',
+			'acting_welcart_card',
+			'acting_welcart_conv',
+			'acting_welcart_applepay',
+			'acting_welcart_unionpay',
+			'acting_paypal_cp',
+			'acting_paypal_card',
+			'acting_paypal_ec',
+			'acting_paypal_wpp',
+			'acting_paidy',
+			'acting_epsilon_card',
+			'acting_epsilon_conv',
+			'acting_epsilon_paypay',
+			'acting_remise_card',
+			'acting_remise_conv',
+			'acting_jpayment_card',
+			'acting_jpayment_conv',
+			'acting_jpayment_bank',
+			'acting_telecom_card',
+			'acting_telecom_edy',
+			'acting_mizuho_card',
+			'acting_mizuho_conv1',
+			'acting_mizuho_conv2',
+			'acting_anotherlane_card',
+			'acting_digitalcheck_card',
+			'acting_digitalcheck_conv',
+			'acting_veritrans_card',
+			'acting_veritrans_conv',
+			'paypal.php',
+			'epsilon.php',
+		);
+
+		/**
+		 * Filters the settlements for which an order is not registered when no settlement module has taken the purchase request.
+		 *
+		 * @since 2.12.10
+		 * @param array $flags Settlement names ( the value of "settlement" of the payment method, or the module name of the old module type ).
+		 */
+		$flags = apply_filters( 'usces_filter_settlement_entry_guard_flags', $flags );
+
+		return is_array( $flags ) ? $flags : array();
+	}
+
+	/**
+	 * Whether the purchase request came back from acting_processing() without being taken by a settlement module.
+	 *
+	 * @since 2.12.10
+	 * @param string $acting_flg Payment type passed to acting_processing().
+	 * @param string $payment_settlement The value of "settlement" of the payment method.
+	 * @return bool
+	 */
+	public function is_unhandled_settlement_entry( $acting_flg, $payment_settlement ) {
+		/*
+		 * Settlements that do not connect to a settlement company ( e.g. acting_welcart_atodene ) are registered by the core
+		 * in the regular flow. They are checked with wc_purchase_nonce.
+		 */
+		$nonacting_settlements = apply_filters( 'usces_filter_nonacting_settlements', $this->nonacting_settlements );
+		if ( in_array( $payment_settlement, (array) $nonacting_settlements, true ) ) {
+			return false;
+		}
+
+		return in_array( trim( (string) $acting_flg ), $this->get_settlement_entry_guard_flags(), true );
+	}
+
+	/**
+	 * Leave a settlement error log for a purchase request that no settlement module has taken.
+	 * Values sent by the purchaser are not written.
+	 *
+	 * @since 2.12.10
+	 * @param string $acting_flg Payment type passed to acting_processing().
+	 */
+	private function save_unhandled_settlement_entry_log( $acting_flg ) {
+		$acting = trim( (string) $acting_flg );
+		if ( 0 === strpos( $acting, 'acting_' ) ) {
+			$acting = substr( $acting, 7 );
+		}
+		$log = array(
+			'acting' => $acting,
+			'key'    => usces_acting_key(),
+			'result' => 'UNHANDLED PURCHASE REQUEST',
+			'data'   => array(
+				'reason' => 'No settlement module took the purchase request. The order was not registered.',
+				'admin'  => is_admin() ? 'yes' : 'no',
+			),
+		);
+		usces_save_order_acting_error( $log );
 	}
 
 	/**
@@ -8007,13 +8157,55 @@ class usc_e_shop {
 			$interface   = parse_url( $acting_opts['send_url_user_id'] );
 			$kakutei     = ( empty( $acting_opts['card_kakutei'] ) ) ? '0' : $acting_opts['card_kakutei'];
 
+			// The values sent to the settlement company:
+			// the logged-in member's own user ID, the order total and the item name of the cart.
+			$member     = $this->get_member();
+			$ip_user_id = ( isset( $acting_opts['card_user_id'] ) && 'on' === $acting_opts['card_user_id'] && $this->is_member_logged_in() && ! empty( $member['ID'] ) ) ? $this->get_member_meta_value( 'digitalcheck_ip_user_id', $member['ID'] ) : '';
+			$sid        = ( isset( $_POST['SID'] ) && is_string( $_POST['SID'] ) ) ? sanitize_text_field( wp_unslash( $_POST['SID'] ) ) : '';
+			// The SID must be the one issued on this shopper's confirmation page. It is checked again ( and consumed ) on the browser return.
+			if ( empty( $ip_user_id ) || ! USCES_ACTING_RETURN_GUARD::is_issued_key( 'digitalcheck_card', $sid ) ) {
+				$log = array(
+					'acting' => 'digitalcheck_card',
+					'key'    => $sid,
+					'result' => 'USER ID PAYMENT REJECTED',
+					'data'   => array(),
+				);
+				usces_save_order_acting_error( $log );
+				wp_redirect(
+					add_query_arg(
+						array(
+							'acting'        => 'digitalcheck_card',
+							'acting_return' => 0,
+						),
+						USCES_CART_URL
+					)
+				);
+				exit();
+			}
+			// The cart must be the order data saved under the SID on the confirmation page.
+			if ( true !== USCES_ACTING_RETURN_GUARD::is_entry_matched_acting_data( $sid ) ) {
+				USCES_ACTING_RETURN_GUARD::save_amount_log( $sid, 'AMOUNT MISMATCH (cart, SID)', 'digitalcheck_card' );
+				wp_redirect(
+					add_query_arg(
+						array(
+							'acting'        => 'digitalcheck_card',
+							'acting_return' => 0,
+						),
+						USCES_CART_URL
+					)
+				);
+				exit();
+			}
+			// The confirmation form is sent in Shift_JIS, and the settlement company receives the item name in Shift_JIS.
+			$item_name = mb_convert_encoding( DIGITALCHECK_SETTLEMENT::get_instance()->get_item_name( $this->cart->get_cart() ), 'SJIS-win', 'UTF-8' );
+
 			$params = array(
 				'IP'         => $acting_opts['card_ip'],
 				'PASS'       => $acting_opts['card_pass'],
-				'SID'        => $_POST['SID'],
-				'IP_USER_ID' => $_POST['IP_USER_ID'],
-				'N1'         => $_POST['N1'],
-				'K1'         => $_POST['K1'],
+				'SID'        => $sid,
+				'IP_USER_ID' => $ip_user_id,
+				'N1'         => $item_name,
+				'K1'         => usces_crform( $entry['order']['total_full_price'], false, false, 'return', false ),
 				'FUKA'       => $acting_flg,
 				'KAKUTEI'    => $kakutei,
 			);
@@ -8064,13 +8256,15 @@ class usc_e_shop {
 				fclose( $fp );
 				$lines = explode( "\n", $page );
 				if ( false !== strpos( $lines[0], 'OK' ) ) {
+					// The shop server received OK from the settlement company itself: the order registered on the return is paid.
+					USCES_ACTING_RETURN_GUARD::issue_key( 'digitalcheck_card_user_id', $sid );
 					// usces_log( 'digitalcheck card entry data (acting_processing) : ' . print_r( $entry, true ), 'acting_transaction.log');
 					wp_redirect(
 						add_query_arg(
 							array(
 								'acting'        => 'digitalcheck_card',
 								'acting_return' => 1,
-								'SID'           => $_POST['SID'],
+								'SID'           => $sid,
 								'FUKA'          => $acting_flg,
 							),
 							USCES_CART_URL
@@ -8101,7 +8295,34 @@ class usc_e_shop {
 			exit();
 
 		} elseif ( 'acting_digitalcheck_conv' == $acting_flg ) { /* ペイメントフォー コンビニ決済（旧メタップスペイメント、旧デジタルチェック、旧ペイデザイン） */
-			if ( isset( $_REQUEST['STORE'] ) && '99' != $_REQUEST['STORE'] ) {
+			$acting_opts = $this->options['acting_settings']['digitalcheck'];
+			$sid         = ( isset( $_POST['SID'] ) && is_string( $_POST['SID'] ) ) ? sanitize_text_field( wp_unslash( $_POST['SID'] ) ) : '';
+			$store       = ( isset( $_POST['STORE'] ) && is_string( $_POST['STORE'] ) ) ? sanitize_text_field( wp_unslash( $_POST['STORE'] ) ) : '';
+			$conv_store  = ( isset( $acting_opts['conv_store'] ) && is_array( $acting_opts['conv_store'] ) ) ? $acting_opts['conv_store'] : array();
+			// The SID must be the one issued on this shopper's confirmation page, and the store must be one the shop allows.
+			if ( ! USCES_ACTING_RETURN_GUARD::verify_issued_key( 'digitalcheck_conv', $sid ) || ( '99' !== $store && ! in_array( $store, array_map( 'strval', $conv_store ), true ) ) ) {
+				$log = array(
+					'acting' => 'digitalcheck_conv',
+					'key'    => $sid,
+					'result' => 'PURCHASE KEY MISMATCH',
+					'data'   => array( 'STORE' => $store ),
+				);
+				usces_save_order_acting_error( $log );
+				header( 'location: ' . USCES_CART_URL . $delim . 'acting=digitalcheck_conv&acting_return=0' );
+				exit;
+			}
+			// The values that decide the payment are made on the server.
+			// The other values, such as the name and the address, are sent as the browser posted them in Shift_JIS.
+			$conv_params          = $_POST;
+			$conv_params['IP']    = $acting_opts['conv_ip'];
+			$conv_params['SID']   = $sid;
+			$conv_params['K1']    = usces_crform( $entry['order']['total_full_price'], false, false, 'return', false );
+			$conv_params['FUKA']  = $acting_flg;
+			$conv_params['KIGEN'] = DIGITALCHECK_SETTLEMENT::get_instance()->get_conv_kigen();
+			unset( $conv_params['purchase'] );
+			$post_query = '&' . http_build_query( $conv_params );
+
+			if ( '99' !== $store ) {
 				$res = $this->order_processing();
 				if ( 'ordercompletion' == $res ) {
 					$table_meta_name = $wpdb->prefix . 'usces_order_meta';
@@ -8132,7 +8353,6 @@ class usc_e_shop {
 					exit;
 				}
 			} else {
-				$acting_opts = $this->options['acting_settings']['digitalcheck'];
 				header( 'location: ' . $acting_opts['send_url_conv'] . '?acting=digitalcheck_conv' . $post_query );
 				exit;
 			}

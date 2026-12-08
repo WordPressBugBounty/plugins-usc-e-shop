@@ -22,6 +22,21 @@ require_once USCES_PLUGIN_DIR . '/classes/paymentPaygent.module.class.php';
 class PAYGENT_SETTLEMENT {
 
 	/**
+	 * Lifetime in seconds of the one-time token that authorizes restoring the order data
+	 * after the 3-D Secure return.
+	 *
+	 * @var int
+	 */
+	const RESTORE_AUTH_TTL = 600;
+
+	/**
+	 * Transaction keys (trading_id) whose restore has been authorized in the current request.
+	 *
+	 * @var array
+	 */
+	protected static $restore_authorized = array();
+
+	/**
 	 * Instance of this class.
 	 *
 	 * @var object
@@ -2471,6 +2486,31 @@ jQuery( document ).ready( function( $ ) {
 	}
 
 	/**
+	 * Whether the amount in a Paygent notice ( covered by its hash ) is the order total.
+	 * The result of the comparison is logged.
+	 *
+	 * @param  array    $post_data Notice.
+	 * @param  int|null $expected  The order total.
+	 * @param  string   $acting    Acting name for the log.
+	 * @return bool
+	 */
+	private function is_notice_amount_ok( $post_data, $expected, $acting ) {
+		$notice_amount = ( isset( $post_data['payment_amount'] ) ) ? $post_data['payment_amount'] : null;
+		$matched       = USCES_ACTING_RETURN_GUARD::is_amount_matched( $notice_amount, $expected );
+		if ( true === $matched ) {
+			return true;
+		}
+		$log = array(
+			'acting' => $acting,
+			'key'    => ( isset( $post_data['trading_id'] ) ) ? $post_data['trading_id'] : '',
+			'result' => ( false === $matched ) ? 'AMOUNT MISMATCH (notice ' . $notice_amount . ', order ' . $expected . ')' : 'AMOUNT NOT CHECKED',
+			'data'   => $post_data,
+		);
+		usces_save_order_acting_error( $log );
+		return ( false !== $matched );
+	}
+
+	/**
 	 * 結果通知処理
 	 * usces_after_cart_instant
 	 */
@@ -2493,7 +2533,7 @@ jQuery( document ).ready( function( $ ) {
 								if ( ! empty( $post_data['trading_id'] ) ) {
 									$order_id = $this->get_order_id( $post_data['trading_id'] );
 									if ( ! $order_id ) {
-										if ( $this->is_activate_card( 'link' ) ) {
+										if ( $this->is_activate_card( 'link' ) && $this->is_notice_amount_ok( $post_data, USCES_ACTING_RETURN_GUARD::get_acting_data_total( $post_data['trading_id'] ), 'paygent_card' ) ) {
 											$order_data = usces_restore_order_acting_data( $post_data['trading_id'] );
 											if ( $order_data ) {
 												$res = $usces->order_processing( $post_data );
@@ -2559,7 +2599,7 @@ jQuery( document ).ready( function( $ ) {
 								if ( ! empty( $post_data['trading_id'] ) ) {
 									$order_id = $this->get_order_id( $post_data['trading_id'] );
 									if ( ! $order_id ) {
-										if ( $this->is_activate_conv( 'link' ) ) {
+										if ( $this->is_activate_conv( 'link' ) && $this->is_notice_amount_ok( $post_data, USCES_ACTING_RETURN_GUARD::get_acting_data_total( $post_data['trading_id'] ), 'paygent_conv' ) ) {
 											$order_data = usces_restore_order_acting_data( $post_data['trading_id'] );
 											if ( $order_data ) {
 												$res = $usces->order_processing( $post_data );
@@ -2591,7 +2631,7 @@ jQuery( document ).ready( function( $ ) {
 								if ( $order_id ) {
 									$this->save_acting_log( $post_data, 'paygent_conv', $payment_status, RESULT_STATUS_NORMAL, $order_id, $post_data['trading_id'] );
 									$order_status = $this->get_order_status( $order_id );
-									if ( 0 == $order_status ) {
+									if ( 0 == $order_status && $this->is_notice_amount_ok( $post_data, USCES_ACTING_RETURN_GUARD::get_order_total_price( $order_id ), 'paygent_conv' ) ) {
 										$res = usces_change_order_receipt( $order_id, 'receipted' );
 										if ( false === $res ) {
 											$log = array(
@@ -2655,7 +2695,7 @@ jQuery( document ).ready( function( $ ) {
 								if ( $order_id ) {
 									$this->save_acting_log( $post_data, 'paygent_atm', $payment_status, RESULT_STATUS_NORMAL, $order_id, $post_data['trading_id'] );
 									$order_status = $this->get_order_status( $order_id );
-									if ( 0 == $order_status ) {
+									if ( 0 == $order_status && $this->is_notice_amount_ok( $post_data, USCES_ACTING_RETURN_GUARD::get_order_total_price( $order_id ), 'paygent_atm' ) ) {
 										$res = usces_change_order_receipt( $order_id, 'receipted' );
 										if ( false === $res ) {
 											$log = array(
@@ -2690,7 +2730,7 @@ jQuery( document ).ready( function( $ ) {
 								if ( $order_id ) {
 									$this->save_acting_log( $post_data, 'paygent_bank', $payment_status, RESULT_STATUS_NORMAL, $order_id, $post_data['trading_id'] );
 									$order_status = $this->get_order_status( $order_id );
-									if ( 0 == $order_status ) {
+									if ( 0 == $order_status && $this->is_notice_amount_ok( $post_data, USCES_ACTING_RETURN_GUARD::get_order_total_price( $order_id ), 'paygent_bank' ) ) {
 										$res = usces_change_order_receipt( $order_id, 'receipted' );
 										if ( false === $res ) {
 											$log = array(
@@ -3580,12 +3620,12 @@ jQuery( document ).ready( function( $ ) {
 				}
 				$history .= '<tr>';
 				$history .= '<td class="num">' . $num . '</td>';
-				$history .= '<td class="datetime">' . $data['datetime'] . '</td>';
-				$history .= '<td class="transactionid">' . $payment_id . '</td>';
-				$history .= '<td class="tradingid">' . $trading_id . '</td>';
-				$history .= '<td class="status">' . $status_name . '</td>';
+				$history .= '<td class="datetime">' . esc_html( $data['datetime'] ) . '</td>';
+				$history .= '<td class="transactionid">' . esc_html( $payment_id ) . '</td>';
+				$history .= '<td class="tradingid">' . esc_html( $trading_id ) . '</td>';
+				$history .= '<td class="status">' . esc_html( $status_name ) . '</td>';
 				$history .= '<td class="amount">' . $amount . '</td>';
-				$history .= '<td class="result' . $class . '">' . $err_code . '</td>';
+				$history .= '<td class="result' . $class . '">' . esc_html( $err_code ) . '</td>';
 				$history .= '</tr>';
 				$num--;
 			}
@@ -4482,8 +4522,14 @@ jQuery( document ).ready( function( $ ) {
 	 */
 	public function pre_purchase() {
 		$acting_opts = $this->get_acting_settings();
-		if ( 'on' == $acting_opts['threedsecure_ryaku'] && isset( $_POST['from3ds'] ) && isset( $_POST['trading_id'] ) ) {
-			usces_restore_order_acting_data( wp_unslash( $_POST['trading_id'] ) );
+		// The 3-D Secure return cannot carry a nonce; the restore is authorized by the one-time token instead.
+		if ( 'on' == $acting_opts['threedsecure_ryaku'] && isset( $_POST['from3ds'] ) && isset( $_POST['trading_id'] ) && is_string( $_POST['trading_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$trading_id   = sanitize_text_field( wp_unslash( $_POST['trading_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$restore_auth = ( isset( $_POST['restore_auth'] ) && is_string( $_POST['restore_auth'] ) ) ? sanitize_text_field( wp_unslash( $_POST['restore_auth'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			/* Restore only for a 3-D Secure return validated in done_3ds_auth(). */
+			if ( $this->verify_restore_token( $trading_id, $restore_auth ) ) {
+				usces_restore_order_acting_data( $trading_id );
+			}
 		}
 	}
 
@@ -4734,10 +4780,40 @@ jQuery( document ).ready( function( $ ) {
 					$token            = $post_data['token'];
 					$stock_card_mode  = 0;
 					$customer_card_id = '';
+					if ( ! wel_check_credit_token( $this->paymod_id, (string) $token ) ) {
+						$log = array(
+							'acting' => $acting,
+							'key'    => $trading_id,
+							'result' => 'CARD INPUT LOCKED',
+							'data'   => array(),
+						);
+						usces_save_order_acting_error( $log );
+						wp_redirect(
+							add_query_arg(
+								array(
+									'acting'        => $acting,
+									'acting_return' => 0,
+									'retry'         => 1,
+								),
+								USCES_CART_URL
+							)
+						);
+						exit();
+					}
 
 					if ( 'on' == $acting_opts['threedsecure_ryaku'] ) {
 						/* 3Dセキュア認証の結果を受ける */
 						if ( isset( $post_data['from3ds'] ) ) {
+							// Only the result validated in done_3ds_auth() is used ( once ). Without it the payment is not sent.
+							$tds_result = $this->take_3ds_result( $trading_id );
+							if ( empty( $tds_result['3ds_auth_id'] ) ) {
+								$this->reject_3ds_payment( $trading_id, '3DS RESULT NOT VERIFIED', $post_data );
+							}
+							if ( '0' !== (string) $tds_result['result'] ) {
+								$this->reject_3ds_payment( $trading_id, '3DS RESULT ERROR', $tds_result );
+							}
+							$post_data['3ds_auth_id'] = $tds_result['3ds_auth_id'];
+							$post_data['attempt_kbn'] = $tds_result['attempt_kbn'];
 							if ( 'on' == $acting_opts['attempt'] && ! empty( $post_data['attempt_kbn'] ) ) {
 								$log = array(
 									'acting' => 'paygent_card(3ds_attempt)',
@@ -4846,7 +4922,8 @@ jQuery( document ).ready( function( $ ) {
 						$pm->req_put( 'payment_class', '61' );
 						$pm->req_put( 'split_count', $post_data['split_count'] );
 					}
-					if ( 'on' == $acting_opts['threedsecure_ryaku'] && isset( $post_data['3ds_auth_id'] ) ) {
+					if ( 'on' == $acting_opts['threedsecure_ryaku'] ) {
+						// 3-D Secure is contracted: send the validated authentication.
 						$pm->req_put( '3dsecure_use_type', '2' );
 						$pm->req_put( 'http_accept', $_SERVER['HTTP_ACCEPT'] );
 						$pm->req_put( 'http_user_agent', $_SERVER['HTTP_USER_AGENT'] );
@@ -5018,6 +5095,42 @@ jQuery( document ).ready( function( $ ) {
 					exit();
 				}
 				$response_data = $pm->get_response_data();
+				if ( PAYMENT_TYPE_PAIDY == $payment_type ) {
+					// Check the Paidy payment, its amount and reuse.
+					$paidy_payment_id = ( isset( $post_data['paidy_id'] ) ) ? (string) $post_data['paidy_id'] : '';
+					$paidy_reason     = '';
+					if ( '' !== $paidy_payment_id ) {
+						wel_lock_acting_order( 'paygent_paidy_' . $paidy_payment_id );
+					}
+					if ( ! isset( $response_data['retrieve_result'] ) || '0' !== (string) $response_data['retrieve_result'] ) {
+						$paidy_reason = 'PAIDY PAYMENT NOT FOUND';
+					} elseif ( ! isset( $response_data['payment_amount'] ) || (int) round( (float) $response_data['payment_amount'] ) !== (int) round( (float) $entry['order']['total_full_price'] ) ) {
+						$paidy_reason = 'PAIDY AMOUNT MISMATCH';
+					} elseif ( $this->get_order_id_by_paidy_payment_id( $paidy_payment_id ) ) {
+						$paidy_reason = 'PAIDY PAYMENT ALREADY USED';
+					}
+					if ( '' !== $paidy_reason ) {
+						$log = array(
+							'acting' => $acting,
+							'key'    => $trading_id,
+							'result' => $paidy_reason,
+							'data'   => $response_data,
+						);
+						usces_save_order_acting_error( $log );
+						wp_redirect(
+							add_query_arg(
+								array(
+									'acting'        => $acting,
+									'acting_return' => 0,
+									'result'        => 0,
+								),
+								USCES_CART_URL
+							)
+						);
+						exit();
+					}
+					$response_data['paidy_payment_id'] = $paidy_payment_id;
+				}
 				if ( ! isset( $response_data['payment_type'] ) ) {
 					$response_data['payment_type'] = $payment_type;
 				}
@@ -5146,6 +5259,10 @@ jQuery( document ).ready( function( $ ) {
 			$usces->set_order_meta_value( $acting_flg, usces_serialize( $results ), $order_id );
 			$usces->set_order_meta_value( 'trading_id', $trading_id, $order_id );
 			$usces->set_order_meta_value( 'wc_trans_id', $trading_id, $order_id );
+			if ( 'acting_paygent_paidy' === $acting_flg && ! empty( $results['paidy_payment_id'] ) ) {
+				// Kept to refuse the same Paidy payment for another order.
+				$usces->set_order_meta_value( 'paidy_payment_id', $results['paidy_payment_id'], $order_id );
+			}
 
 			switch ( $payment_type ) {
 				case PAYMENT_TYPE_ATM:
@@ -5298,8 +5415,9 @@ jQuery( document ).ready( function( $ ) {
 		$original_string .= trim( $acting_opts['threedsecure_hc'] );
 		$hased_string     = hash( 'sha256', $original_string );
 
-		/* Hash check */
-		if ( $hased_string !== $_GET['hc'] ) {
+		/* Hash check. Reject when the hash key is not set. */
+		$received_hc = ( isset( $_GET['hc'] ) && is_string( $_GET['hc'] ) ) ? sanitize_text_field( wp_unslash( $_GET['hc'] ) ) : '';
+		if ( '' === trim( (string) $acting_opts['threedsecure_hc'] ) || ! hash_equals( $hased_string, $received_hc ) ) {
 			$log = array(
 				'acting' => 'paygent_card(3ds_process)',
 				'key'    => $trading_id,
@@ -5320,10 +5438,22 @@ jQuery( document ).ready( function( $ ) {
 			exit();
 		}
 
+		/* Keep the validated 3-D Secure result on the server and use it for the purchase. */
+		$this->save_3ds_result(
+			$trading_id,
+			array(
+				'result'      => sanitize_text_field( wp_unslash( $_GET['result'] ) ),
+				'3ds_auth_id' => sanitize_text_field( wp_unslash( $_GET['3ds_auth_id'] ) ),
+				'attempt_kbn' => ( isset( $_GET['attempt_kbn'] ) ) ? sanitize_text_field( wp_unslash( $_GET['attempt_kbn'] ) ) : '',
+			)
+		);
+
 		/* Get session data */
 		$post_data = $this->get_post_data( $trading_id );
 		if ( $post_data ) {
 			$this->delete_post_data( $trading_id );
+			/* The 3-D Secure result has been validated. Only this return may restore the order data. */
+			$restore_token = $this->issue_restore_token( $trading_id );
 			?>
 			<!DOCTYPE html>
 			<html lang="ja">
@@ -5334,7 +5464,7 @@ jQuery( document ).ready( function( $ ) {
 			<form action="<?php echo esc_url( USCES_CART_URL ); ?>" method="post" id="redirectForm">
 			<?php
 			foreach ( (array) $post_data as $key => $value ) {
-				if ( is_array( $value ) ) {
+				if ( is_array( $value ) || 'restore_auth' === $key ) {
 					continue;
 				}
 				echo '<input type="hidden" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value ) . '" />' . "\n";
@@ -5354,6 +5484,9 @@ jQuery( document ).ready( function( $ ) {
 			?>
 			<input type="hidden" name="purchase" value="purchase" />
 			<input type="hidden" name="from3ds" value="1" />
+			<?php if ( '' !== $restore_token ) : ?>
+			<input type="hidden" name="restore_auth" value="<?php echo esc_attr( $restore_token ); ?>" />
+			<?php endif; ?>
 			<div class="wait_message" style="text-align: center; margin-top: 100px;"><?php esc_html_e( __( 'Hold on for a while, please.', 'usces' ) ); ?></div>
 			</form>
 			</body>
@@ -5896,6 +6029,9 @@ function paidyPay() {
 							}
 						}
 					}
+					if ( empty( $mes ) ) {
+						wel_keep_credit_token( $this->paymod_id, (string) filter_input( INPUT_POST, 'token' ) );
+					}
 				}
 				break;
 
@@ -6410,7 +6546,7 @@ function paidyPay() {
 
 		$update = ( isset( $_POST['update'] ) ) ? $_POST['update'] : '';
 		if ( 'register' == $update ) {
-			check_admin_referer( 'member_update_settlement', 'wc_nonce' );
+			check_admin_referer( 'member_update_settlement_' . $member['ID'], 'wc_nonce' );
 			$verify_action = wel_verify_update_settlement( $member['ID'] );
 			if ( ! $verify_action ) {
 				$usces->error_message .= '<p>' . __( 'Update has been locked. Please contact the store administrator.', 'usces' ) . '</p>';
@@ -6427,7 +6563,7 @@ function paidyPay() {
 				}
 			}
 		} elseif ( 'update' == $update ) {
-			check_admin_referer( 'member_update_settlement', 'wc_nonce' );
+			check_admin_referer( 'member_update_settlement_' . $member['ID'], 'wc_nonce' );
 			$verify_action = wel_verify_update_settlement( $member['ID'] );
 			if ( ! $verify_action ) {
 				$usces->error_message .= '<p>' . __( 'Update has been locked. Please contact the store administrator.', 'usces' ) . '</p>';
@@ -6445,7 +6581,7 @@ function paidyPay() {
 				}
 			}
 		} elseif ( 'delete' == $update ) {
-			check_admin_referer( 'member_update_settlement', 'wc_nonce' );
+			check_admin_referer( 'member_update_settlement_' . $member['ID'], 'wc_nonce' );
 			$customer = $this->customer_card_del( $member['ID'] );
 			if ( isset( $customer['result_status'] ) && RESULT_STATUS_ERROR == $customer['result_status'] ) {
 				$usces->error_message .= '<p>' . __( 'Credit card information is not appropriate.', 'usces' ) . '</p>';
@@ -6567,7 +6703,7 @@ jQuery.event.add( window, "load", function() {
 			<input type="button" name="back" value="<?php esc_attr_e( 'Back to the member page.', 'usces' ); ?>" onclick="location.href='<?php echo esc_url( USCES_MEMBER_URL ); ?>'" />
 			<input type="button" name="top" value="<?php esc_attr_e( 'Back to the top page.', 'usces' ); ?>" onclick="location.href='<?php echo esc_url( home_url() ); ?>'" />
 		</div>
-			<?php wp_nonce_field( 'member_update_settlement', 'wc_nonce' ); ?>
+			<?php wp_nonce_field( 'member_update_settlement_' . $member['ID'], 'wc_nonce' ); ?>
 	</form>
 	<div class="footer_explanation"></div>
 	</div><!-- end of memberinfo -->
@@ -7965,6 +8101,190 @@ jQuery.event.add( window, "load", function() {
 
 		$query = $wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s", 'acting_post_data', $trading_id );
 		$wpdb->query( $query );
+	}
+
+	/**
+	 * The order that used the Paidy payment.
+	 *
+	 * @param  string $paidy_payment_id Paidy payment ID.
+	 * @return int Order ID, or 0.
+	 */
+	private function get_order_id_by_paidy_payment_id( $paidy_payment_id ) {
+		global $wpdb;
+
+		if ( '' === $paidy_payment_id ) {
+			return 0;
+		}
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT `order_id` FROM {$wpdb->prefix}usces_order_meta WHERE `meta_key` = %s AND `meta_value` = %s LIMIT 1", 'paidy_payment_id', $paidy_payment_id ) );
+	}
+
+	/**
+	 * Keep the 3-D Secure result validated in done_3ds_auth().
+	 *
+	 * @param string $trading_id Trading ID.
+	 * @param array  $result     result, 3ds_auth_id and attempt_kbn.
+	 */
+	private function save_3ds_result( $trading_id, $result ) {
+		global $wpdb;
+
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s", 'paygent_3ds_result', $trading_id ) );
+		$wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->prefix}usces_log ( `datetime`, `log`, `log_type`, `log_key` ) VALUES ( %s, %s, %s, %s )",
+				current_time( 'mysql' ),
+				usces_serialize( $result ),
+				'paygent_3ds_result',
+				$trading_id
+			)
+		);
+	}
+
+	/**
+	 * Take ( get and delete ) the validated 3-D Secure result. It can be used only once.
+	 *
+	 * @param  string $trading_id Trading ID.
+	 * @return array  result, 3ds_auth_id and attempt_kbn ( empty when there is none ).
+	 */
+	private function take_3ds_result( $trading_id ) {
+		global $wpdb;
+
+		if ( ! is_string( $trading_id ) || '' === $trading_id ) {
+			return array();
+		}
+		$data = $wpdb->get_var( $wpdb->prepare( "SELECT `log` FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s ORDER BY ID DESC LIMIT 1", 'paygent_3ds_result', $trading_id ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s", 'paygent_3ds_result', $trading_id ) );
+		$result = ( $data ) ? usces_unserialize( $data ) : array();
+		if ( ! is_array( $result ) ) {
+			return array();
+		}
+		return array(
+			'result'      => ( isset( $result['result'] ) ) ? (string) $result['result'] : '',
+			'3ds_auth_id' => ( isset( $result['3ds_auth_id'] ) ) ? (string) $result['3ds_auth_id'] : '',
+			'attempt_kbn' => ( isset( $result['attempt_kbn'] ) ) ? (string) $result['attempt_kbn'] : '',
+		);
+	}
+
+	/**
+	 * Stop the card payment without sending it, and go back to the cart.
+	 *
+	 * @param string $trading_id Trading ID.
+	 * @param string $reason     Reason for the log.
+	 * @param mixed  $data       Data for the log.
+	 */
+	private function reject_3ds_payment( $trading_id, $reason, $data ) {
+		$log = array(
+			'acting' => 'paygent_card(3ds_process)',
+			'key'    => $trading_id,
+			'result' => $reason,
+			'data'   => $data,
+		);
+		usces_save_order_acting_error( $log );
+		wp_redirect(
+			add_query_arg(
+				array(
+					'acting'        => 'paygent_card',
+					'acting_return' => 0,
+					'retry'         => 1,
+				),
+				USCES_CART_URL
+			)
+		);
+		exit();
+	}
+
+	/**
+	 * Issue a one-time token that authorizes restoring the order data saved under the key.
+	 * Call this only after the 3-D Secure result has been validated.
+	 *
+	 * @param  string $key Transaction key (trading_id).
+	 * @return string Token, or an empty string when it could not be issued.
+	 */
+	protected function issue_restore_token( $key ) {
+		global $wpdb;
+
+		if ( ! is_string( $key ) || '' === $key ) {
+			return '';
+		}
+		try {
+			$token = bin2hex( random_bytes( 32 ) );
+		} catch ( Exception $e ) {
+			return '';
+		}
+		$ttl  = (int) apply_filters( 'usces_filter_paygent_restore_auth_ttl', self::RESTORE_AUTH_TTL );
+		$data = array(
+			'hash'   => hash( 'sha256', $token ),
+			'expire' => time() + $ttl,
+		);
+
+		$this->delete_restore_token( $key );
+		$res = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->prefix}usces_log ( `datetime`, `log`, `log_type`, `log_key` ) VALUES ( %s, %s, %s, %s )",
+				current_time( 'mysql' ),
+				usces_serialize( $data ),
+				'acting_restore_auth',
+				$key
+			)
+		);
+		return ( $res ) ? $token : '';
+	}
+
+	/**
+	 * Verify and consume the one-time token that authorizes restoring the order data saved under the key.
+	 *
+	 * @param  string $key   Transaction key (trading_id).
+	 * @param  string $token Token sent back with the 3-D Secure return form.
+	 * @return bool True when the restore is authorized.
+	 */
+	protected function verify_restore_token( $key, $token ) {
+		global $wpdb;
+
+		if ( ! is_string( $key ) || '' === $key ) {
+			return false;
+		}
+		/* Already authorized in this request. */
+		if ( ! empty( self::$restore_authorized[ $key ] ) ) {
+			return true;
+		}
+		if ( ! is_string( $token ) || '' === $token ) {
+			return false;
+		}
+
+		$data = usces_unserialize(
+			$wpdb->get_var(
+				$wpdb->prepare( "SELECT `log` FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s ORDER BY `ID` DESC LIMIT 1", 'acting_restore_auth', $key )
+			)
+		);
+		if ( ! is_array( $data ) || empty( $data['hash'] ) || empty( $data['expire'] ) ) {
+			return false;
+		}
+		if ( (int) $data['expire'] < time() ) {
+			$this->delete_restore_token( $key );
+			return false;
+		}
+		if ( ! hash_equals( (string) $data['hash'], hash( 'sha256', $token ) ) ) {
+			return false;
+		}
+		/* Consume the token. Only the request that actually deletes it is authorized. */
+		if ( ! $this->delete_restore_token( $key ) ) {
+			return false;
+		}
+		self::$restore_authorized[ $key ] = true;
+		return true;
+	}
+
+	/**
+	 * Delete the one-time token for the key.
+	 *
+	 * @param  string $key Transaction key (trading_id).
+	 * @return int|bool Number of deleted rows, or false on error.
+	 */
+	private function delete_restore_token( $key ) {
+		global $wpdb;
+
+		return $wpdb->query(
+			$wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s", 'acting_restore_auth', $key )
+		);
 	}
 
 	/**

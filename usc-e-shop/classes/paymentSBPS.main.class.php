@@ -29,6 +29,21 @@ class SBPS_MAIN {
 	const ACTING_NOTICE_IPADDRS_TEST = array( '61.215.213.47' );
 
 	/**
+	 * Lifetime in seconds of the one-time token that authorizes restoring the order data
+	 * on the browser return from the SBPS payment page. The shopper enters the card there, so allow an hour.
+	 *
+	 * @var int
+	 */
+	const RESTORE_AUTH_TTL = 3600;
+
+	/**
+	 * Transaction keys (order_id) whose restore has been authorized in the current request.
+	 *
+	 * @var array
+	 */
+	protected static $restore_authorized = array();
+
+	/**
 	 * 決済代行会社ID
 	 *
 	 * @var string
@@ -445,6 +460,100 @@ class SBPS_MAIN {
 	}
 
 	/**
+	 * Issue a one-time token that authorizes restoring the order data saved under the key.
+	 *
+	 * @param  string $key Transaction key (order_id).
+	 * @return string Token, or an empty string when it could not be issued.
+	 */
+	protected function issue_restore_token( $key ) {
+		global $wpdb;
+
+		if ( ! is_string( $key ) || '' === $key ) {
+			return '';
+		}
+		try {
+			$token = bin2hex( random_bytes( 32 ) );
+		} catch ( Exception $e ) {
+			return '';
+		}
+		$ttl  = (int) apply_filters( 'usces_filter_sbps_restore_auth_ttl', self::RESTORE_AUTH_TTL );
+		$data = array(
+			'hash'   => hash( 'sha256', $token ),
+			'expire' => time() + $ttl,
+		);
+
+		$this->delete_restore_token( $key );
+		$res = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->prefix}usces_log ( `datetime`, `log`, `log_type`, `log_key` ) VALUES ( %s, %s, %s, %s )",
+				current_time( 'mysql' ),
+				usces_serialize( $data ),
+				'acting_restore_auth',
+				$key
+			)
+		);
+		return ( $res ) ? $token : '';
+	}
+
+	/**
+	 * Verify and consume the one-time token that authorizes restoring the order data saved under the key.
+	 *
+	 * @param  string $key   Transaction key (order_id).
+	 * @param  string $token Token sent back with the return URL.
+	 * @return bool True when the restore is authorized.
+	 */
+	protected function verify_restore_token( $key, $token ) {
+		global $wpdb;
+
+		if ( ! is_string( $key ) || '' === $key ) {
+			return false;
+		}
+		/* Already authorized in this request. */
+		if ( ! empty( self::$restore_authorized[ $key ] ) ) {
+			return true;
+		}
+		if ( ! is_string( $token ) || '' === $token ) {
+			return false;
+		}
+
+		$data = usces_unserialize(
+			$wpdb->get_var(
+				$wpdb->prepare( "SELECT `log` FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s ORDER BY `ID` DESC LIMIT 1", 'acting_restore_auth', $key )
+			)
+		);
+		if ( ! is_array( $data ) || empty( $data['hash'] ) || empty( $data['expire'] ) ) {
+			return false;
+		}
+		if ( (int) $data['expire'] < time() ) {
+			$this->delete_restore_token( $key );
+			return false;
+		}
+		if ( ! hash_equals( (string) $data['hash'], hash( 'sha256', $token ) ) ) {
+			return false;
+		}
+		/* Consume the token. Only the request that actually deletes it is authorized. */
+		if ( ! $this->delete_restore_token( $key ) ) {
+			return false;
+		}
+		self::$restore_authorized[ $key ] = true;
+		return true;
+	}
+
+	/**
+	 * Delete the one-time token for the key.
+	 *
+	 * @param  string $key Transaction key (order_id).
+	 * @return int|bool Number of deleted rows, or false on error.
+	 */
+	private function delete_restore_token( $key ) {
+		global $wpdb;
+
+		return $wpdb->query(
+			$wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s", 'acting_restore_auth', $key )
+		);
+	}
+
+	/**
 	 * 決済オプション取得
 	 *
 	 * @return array
@@ -535,11 +644,33 @@ class SBPS_MAIN {
 			$post_data  = wp_unslash( $_POST );
 			$rand       = $post_data['order_id'];
 			$acting_flg = ( isset( $post_data['free1'] ) ) ? $post_data['free1'] : '';
-			if ( in_array( $acting_flg, $this->pay_method ) ) {
-				usces_restore_order_acting_data( $rand );
+			if ( in_array( $acting_flg, $this->pay_method ) && is_string( $rand ) ) {
+				if ( isset( $_GET['restore_auth'] ) ) {
+					/* Browser return from the SBPS payment page: restore only with the one-time token issued in confirm_inform(). */
+					$restore_auth = ( is_string( $_GET['restore_auth'] ) ) ? sanitize_text_field( wp_unslash( $_GET['restore_auth'] ) ) : '';
+					$authorized   = $this->verify_restore_token( $rand, $restore_auth );
+				} else {
+					/* Server-to-server result notification: restore only for the SBPS source addresses. */
+					$authorized = $this->is_notice_ip_allowed();
+				}
+				if ( $authorized ) {
+					usces_restore_order_acting_data( $rand );
+				}
 			}
 			// usces_log( $this->acting_name . ' construct : ' . $rand, 'acting_transaction.log' );
 		}
+	}
+
+	/**
+	 * Whether the request comes from an SBPS notification source address.
+	 *
+	 * @return bool
+	 */
+	protected function is_notice_ip_allowed() {
+		$acting_opts = $this->get_acting_settings();
+		$allowed_ips = ( isset( $acting_opts['ope'] ) && 'public' === $acting_opts['ope'] ) ? self::ACTING_NOTICE_IPADDRS_PUBLIC : self::ACTING_NOTICE_IPADDRS_TEST;
+		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		return usces_acting_notice_ip_allowed( $remote_addr, $allowed_ips );
 	}
 
 	/**
@@ -552,10 +683,8 @@ class SBPS_MAIN {
 	 * @return void
 	 */
 	private function acting_notice_ip_guard( $data ) {
-		$acting_opts = $this->get_acting_settings();
-		$allowed_ips = ( isset( $acting_opts['ope'] ) && 'public' === $acting_opts['ope'] ) ? self::ACTING_NOTICE_IPADDRS_PUBLIC : self::ACTING_NOTICE_IPADDRS_TEST;
 		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? wp_unslash( $_SERVER['REMOTE_ADDR'] ) : '';
-		if ( usces_acting_notice_ip_allowed( $remote_addr, $allowed_ips ) ) {
+		if ( $this->is_notice_ip_allowed() ) {
 			return;
 		}
 		$log = array(
@@ -910,7 +1039,7 @@ class SBPS_MAIN {
 		usces_save_order_acting_data( $rand );
 
 		$member    = $usces->get_member();
-		$cust_code = ( empty( $member['ID'] ) ) ? str_replace( '-', '', mb_convert_kana( $usces_entries['customer']['tel'], 'a', 'UTF-8' ) ) : $member['ID'];
+		$cust_code = $this->get_cust_code( $usces_entries );
 		// $item_id = $cart[0]['post_id'];
 		$item_id   = mb_convert_kana( $usces->getItemCode( $cart[0]['post_id'] ), 'a', 'UTF-8' );
 		$item_name = $usces->getItemName( $cart[0]['post_id'] );
@@ -1018,6 +1147,12 @@ class SBPS_MAIN {
 			$terminal_type     = '0';
 			$success_url       = USCES_CART_URL . $usces->delim . 'acting=' . $acting . '&acting_return=1';
 			$cancel_url        = USCES_CART_URL . $usces->delim . 'acting=' . $acting . '&confirm=1';
+			/* One-time token that authorizes restoring the order data if the session cookie is not sent on the browser return. */
+			$restore_token = $this->issue_restore_token( (string) $rand );
+			if ( '' !== $restore_token ) {
+				$success_url .= '&restore_auth=' . $restore_token;
+				$cancel_url  .= '&restore_auth=' . $restore_token;
+			}
 			$error_url         = USCES_CART_URL . $usces->delim . 'acting=' . $acting . '&acting_return=0';
 			$pagecon_url       = apply_filters( 'usces_filter_' . $this->paymod_id . '_pagecon_url', USCES_CART_URL );
 			$request_date      = wp_date( 'YmdHis' );
@@ -1134,6 +1269,23 @@ class SBPS_MAIN {
 	}
 
 	/**
+	 * Customer ID ( cust_code ).
+	 * The customer code ( cust_code ) that links the card stored at the settlement company:
+	 * the member ID of the logged-in member, or the phone number ( digits ) of a guest.
+	 *
+	 * @param  array $usces_entries Entry data.
+	 * @return string
+	 */
+	protected function get_cust_code( $usces_entries ) {
+		global $usces;
+
+		$member    = $usces->get_member();
+		$tel       = ( isset( $usces_entries['customer']['tel'] ) ) ? $usces_entries['customer']['tel'] : '';
+		$cust_code = ( empty( $member['ID'] ) ) ? str_replace( '-', '', mb_convert_kana( $tel, 'a', 'UTF-8' ) ) : $member['ID'];
+		return (string) apply_filters( 'usces_filter_sbps_cust_code', $cust_code, $member, $usces_entries, $this->paymod_id );
+	}
+
+	/**
 	 * 決済処理
 	 * usces_action_acting_processing
 	 *
@@ -1168,11 +1320,54 @@ class SBPS_MAIN {
 		$connection = $this->get_connection();
 
 		if ( $this->acting_flg_card === $acting_flg && isset( $acting_opts['card_activate'] ) && 'token' === $acting_opts['card_activate'] ) {
+			// The order is registered from the session on the return: request the payment only when the session is the same as
+			// the order data saved on the confirmation page ( the cart may have been changed since ).
+			$control_key = ( isset( $post_data['order_id'] ) && is_string( $post_data['order_id'] ) ) ? $post_data['order_id'] : '';
+			if ( true !== USCES_ACTING_RETURN_GUARD::is_entry_matched_acting_data( $control_key ) ) {
+				USCES_ACTING_RETURN_GUARD::save_amount_log( $control_key, 'AMOUNT MISMATCH (cart, order_id)', $this->acting_card );
+				wp_redirect( USCES_CART_URL );
+				exit();
+			}
 			// 決済金額は送信値を使わず、注文データから算出する.
 			$amount      = usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false );
 			$item_name   = trim( mb_convert_encoding( $post_data['item_name'], 'SJIS', 'UTF-8' ) );
 			$free1       = trim( $post_data['free1'] );
 			$order_rowno = '1';
+
+			// Decide the customer code that links the card stored at the settlement company.
+			$cust_code   = $this->get_cust_code( $usces_entries );
+			$posted_code = ( isset( $post_data['cust_code'] ) ) ? trim( $post_data['cust_code'] ) : '';
+			if ( $posted_code !== (string) $cust_code ) {
+				$log = array(
+					'acting' => $this->acting_card,
+					'key'    => ( isset( $post_data['order_id'] ) ) ? $post_data['order_id'] : '',
+					'result' => 'CUST_CODE MISMATCH',
+					'data'   => array(
+						'posted' => $posted_code,
+						'used'   => $cust_code,
+					),
+				);
+				usces_save_order_acting_error( $log );
+			}
+			// The stored card can be used only by the logged-in member it belongs to.
+			$member = $usces->get_member();
+			if ( isset( $post_data['cust_quick'] ) && 'quick' === $post_data['cust_quick'] && empty( $member['ID'] ) ) {
+				$log = array(
+					'acting' => $this->acting_card,
+					'key'    => ( isset( $post_data['order_id'] ) ) ? $post_data['order_id'] : '',
+					'result' => 'QUICK CHARGE WITHOUT LOGIN',
+					'data'   => array(),
+				);
+				usces_save_order_acting_error( $log );
+				$result_data = array(
+					'acting'        => $this->acting_card,
+					'acting_return' => 0,
+					'res_err_code'  => 'QUICK CHARGE WITHOUT LOGIN',
+				);
+				wp_redirect( add_query_arg( $result_data, USCES_CART_URL ) );
+				exit;
+			}
+
 			if ( isset( $post_data['cust_quick'] ) ) {
 				if ( 'quick' === $post_data['cust_quick'] ) {
 					$token           = '';
@@ -1188,10 +1383,45 @@ class SBPS_MAIN {
 				$token_key       = trim( $post_data['token_key'] );
 				$cust_manage_flg = ( isset( $post_data['cust_manage'] ) && 'save' === $post_data['cust_manage'] ) ? '1' : '0';
 			}
+			// A guest pays with the card entered on the payment page.
+			$guest_code = preg_replace( '/\D/', '', (string) $cust_code );
+			if ( empty( $member['ID'] ) && ( '' === $token
+				|| ( '' !== $guest_code && (string) (int) $guest_code === $guest_code && ! empty( $usces->get_member_info( (int) $guest_code ) ) ) ) ) {
+				$log = array(
+					'acting' => $this->acting_card,
+					'key'    => ( isset( $post_data['order_id'] ) ) ? $post_data['order_id'] : '',
+					'result' => 'GUEST CARD ERROR',
+					'data'   => array(),
+				);
+				usces_save_order_acting_error( $log );
+				$result_data = array(
+					'acting'        => $this->acting_card,
+					'acting_return' => 0,
+					'res_err_code'  => 'GUEST CARD ERROR',
+				);
+				wp_redirect( add_query_arg( $result_data, USCES_CART_URL ) );
+				exit;
+			}
+			if ( ! wel_check_credit_token( $this->paymod_id, $token ) ) {
+				$log = array(
+					'acting' => $this->acting_card,
+					'key'    => ( isset( $post_data['order_id'] ) ) ? $post_data['order_id'] : '',
+					'result' => 'CARD INPUT LOCKED',
+					'data'   => array(),
+				);
+				usces_save_order_acting_error( $log );
+				$result_data = array(
+					'acting'        => $this->acting_card,
+					'acting_return' => 0,
+					'res_err_code'  => 'CARD INPUT LOCKED',
+				);
+				wp_redirect( add_query_arg( $result_data, USCES_CART_URL ) );
+				exit;
+			}
 			$cardbrand_return_flg = '0';
 			$encrypted_flg        = '1';
 			$request_date         = wp_date( 'YmdHis' );
-			$sps_hashcode         = $acting_opts['merchant_id'] . $acting_opts['service_id'] . trim( $post_data['cust_code'] ) . trim( $post_data['order_id'] ) . trim( $post_data['item_id'] ) . $item_name . $amount . $free1 . $order_rowno . trim( $post_data['token'] ) . trim( $post_data['token_key'] ) . $cust_manage_flg . $cardbrand_return_flg . $encrypted_flg . $request_date . trim( $post_data['limit_second'] ) . $acting_opts['hash_key'];
+			$sps_hashcode         = $acting_opts['merchant_id'] . $acting_opts['service_id'] . $cust_code . trim( $post_data['order_id'] ) . trim( $post_data['item_id'] ) . $item_name . $amount . $free1 . $order_rowno . trim( $post_data['token'] ) . trim( $post_data['token_key'] ) . $cust_manage_flg . $cardbrand_return_flg . $encrypted_flg . $request_date . trim( $post_data['limit_second'] ) . $acting_opts['hash_key'];
 			$sps_hashcode         = sha1( $sps_hashcode );
 
 			/* 決済要求 */
@@ -1199,22 +1429,22 @@ class SBPS_MAIN {
 <sps-api-request id="ST01-00131-101">
 	<merchant_id>' . $acting_opts['merchant_id'] . '</merchant_id>
 	<service_id>' . $acting_opts['service_id'] . '</service_id>
-	<cust_code>' . trim( $post_data['cust_code'] ) . '</cust_code>
-	<order_id>' . trim( $post_data['order_id'] ) . '</order_id>
-	<item_id>' . trim( $post_data['item_id'] ) . '</item_id>
+	<cust_code>' . htmlspecialchars( $cust_code, ENT_XML1, 'UTF-8' ) . '</cust_code>
+	<order_id>' . htmlspecialchars( trim( $post_data['order_id'] ), ENT_XML1, 'UTF-8' ) . '</order_id>
+	<item_id>' . htmlspecialchars( trim( $post_data['item_id'] ), ENT_XML1, 'UTF-8' ) . '</item_id>
 	<item_name>' . base64_encode( $item_name ) . '</item_name>
 	<amount>' . $amount . '</amount>
 	<free1>' . base64_encode( $free1 ) . '</free1>
 	<order_rowno>' . $order_rowno . '</order_rowno>
 	<pay_option_manage>
-		<token>' . $token . '</token>
-		<token_key>' . $token_key . '</token_key>
+		<token>' . htmlspecialchars( $token, ENT_XML1, 'UTF-8' ) . '</token>
+		<token_key>' . htmlspecialchars( $token_key, ENT_XML1, 'UTF-8' ) . '</token_key>
 		<cust_manage_flg>' . $cust_manage_flg . '</cust_manage_flg>
 		<cardbrand_return_flg>' . $cardbrand_return_flg . '</cardbrand_return_flg>
 	</pay_option_manage>
 	<encrypted_flg>' . $encrypted_flg . '</encrypted_flg>
 	<request_date>' . $request_date . '</request_date>
-	<limit_second>' . trim( $post_data['limit_second'] ) . '</limit_second>
+	<limit_second>' . htmlspecialchars( trim( $post_data['limit_second'] ), ENT_XML1, 'UTF-8' ) . '</limit_second>
 	<sps_hashcode>' . $sps_hashcode . '</sps_hashcode>
 </sps-api-request>';
 			$xml_settlement      = $this->get_xml_response( $connection['api_url'], $request_settlement );
@@ -1235,7 +1465,7 @@ class SBPS_MAIN {
 	<tracking_id>' . $tracking_id . '</tracking_id>
 	<processing_datetime></processing_datetime>
 	<request_date>' . $request_date . '</request_date>
-	<limit_second>' . trim( $post_data['limit_second'] ) . '</limit_second>
+	<limit_second>' . htmlspecialchars( trim( $post_data['limit_second'] ), ENT_XML1, 'UTF-8' ) . '</limit_second>
 	<sps_hashcode>' . $sps_hashcode . '</sps_hashcode>
 </sps-api-request>';
 				$xml_credit      = $this->get_xml_response( $connection['api_url'], $request_credit );
@@ -1259,7 +1489,7 @@ class SBPS_MAIN {
 		<amount>' . $amount . '</amount>
 	</pay_option_manage>
 	<request_date>' . $request_date . '</request_date>
-	<limit_second>' . trim( $post_data['limit_second'] ) . '</limit_second>
+	<limit_second>' . htmlspecialchars( trim( $post_data['limit_second'] ), ENT_XML1, 'UTF-8' ) . '</limit_second>
 	<sps_hashcode>' . $sps_hashcode . '</sps_hashcode>
 </sps-api-request>';
 						$xml_sales      = $this->get_xml_response( $connection['api_url'], $request_sales );
@@ -1275,6 +1505,9 @@ class SBPS_MAIN {
 								'res_pay_method'         => 'sales',
 								'trans_id'               => $post_data['order_id'],
 							);
+							// Remember the captured transaction so that only this return registers the order.
+							USCES_ACTING_RETURN_GUARD::issue_key( $this->acting_card, $tracking_id );
+							USCES_ACTING_RETURN_GUARD::save_charge_record( $this->acting_card, $tracking_id, $control_key, $usces_entries['order']['total_full_price'] );
 							wp_redirect( add_query_arg( $result_data, USCES_CART_URL ) );
 							exit;
 
@@ -1309,6 +1542,9 @@ class SBPS_MAIN {
 							'res_pay_method'         => 'manual',
 							'trans_id'               => $post_data['order_id'],
 						);
+						// Remember the authorized transaction so that only this return registers the order.
+						USCES_ACTING_RETURN_GUARD::issue_key( $this->acting_card, $tracking_id );
+						USCES_ACTING_RETURN_GUARD::save_charge_record( $this->acting_card, $tracking_id, $control_key, $usces_entries['order']['total_full_price'] );
 						wp_redirect( add_query_arg( $result_data, USCES_CART_URL ) );
 						exit;
 					}
@@ -1472,16 +1708,22 @@ class SBPS_MAIN {
 			$results['reg_order'] = false;
 		} else {
 			$acting_opts = $this->get_acting_settings();
-			if ( isset( $acting_opts['card_activate'] ) && 'token' === $acting_opts['card_activate'] ) {
-				$card_ids_missing = ( $this->acting_card === $results['acting'] && ( empty( $_REQUEST['res_tracking_id'] ) || empty( $_REQUEST['res_sps_transaction_id'] ) ) );
-				if ( isset( $_REQUEST['res_result'] ) && 'OK' === $_REQUEST['res_result'] && ! $card_ids_missing ) {
+			if ( isset( $acting_opts['card_activate'] ) && 'token' === $acting_opts['card_activate'] && $this->acting_card === $results['acting'] ) {
+				/*
+				 * Token card payment: the order is registered on this return,
+				 * only for the transaction that this site captured for the shopper ( see issue_key() in the capture ).
+				 */
+				$tracking_id = ( isset( $_REQUEST['res_tracking_id'] ) && is_string( $_REQUEST['res_tracking_id'] ) ) ? wp_unslash( $_REQUEST['res_tracking_id'] ) : '';
+				if ( isset( $_REQUEST['res_result'] ) && 'OK' === $_REQUEST['res_result'] && ! empty( $_REQUEST['res_sps_transaction_id'] )
+					&& USCES_ACTING_RETURN_GUARD::verify_issued_key( $this->acting_card, $tracking_id ) ) {
 					$results[0]           = 1;
-					$results['reg_order'] = true;
+					$results['reg_order'] = $this->bind_cart_to_charge( $tracking_id );
 				} else {
 					$results[0]           = 0;
 					$results['reg_order'] = false;
 				}
 			} else {
+				/* Link type payment ( including the other payment methods when the card uses tokens ): the order is registered by the result notice. */
 				if ( isset( $_REQUEST['res_result'] ) && 'OK' === $_REQUEST['res_result'] ) {
 					$results[0] = 1;
 				} else {
@@ -1491,6 +1733,41 @@ class SBPS_MAIN {
 			}
 		}
 		return $results;
+	}
+
+	/**
+	 * Make the order registered on the return of a token card payment the one that was paid for.
+	 * When the cart has been changed after the payment ( e.g. in another tab ), the order data saved on the confirmation
+	 * page is restored into the session. Without the record of the payment, the order is not registered.
+	 *
+	 * @param  string $tracking_id Tracking ID of the payment.
+	 * @return bool Whether the order may be registered.
+	 */
+	protected function bind_cart_to_charge( $tracking_id ) {
+		$charge = USCES_ACTING_RETURN_GUARD::get_charge_record( $this->acting_card, $tracking_id );
+		if ( null === $charge ) {
+			// The record is kept for one day.
+			USCES_ACTING_RETURN_GUARD::save_amount_log( $tracking_id, 'CHARGE RECORD NOT FOUND: ORDER NOT REGISTERED', $this->acting_card );
+			return false;
+		}
+		$control_key = $charge['control_key'];
+		$matched     = USCES_ACTING_RETURN_GUARD::is_entry_matched_acting_data( $control_key );
+		if ( null === $matched ) {
+			// The order data has been deleted on the admin page: register the order from the current cart, as before.
+			USCES_ACTING_RETURN_GUARD::save_amount_log( $control_key, 'AMOUNT NOT CHECKED (NO ORDER DATA)', $this->acting_card );
+			return true;
+		}
+		if ( true === $matched && USCES_ACTING_RETURN_GUARD::is_session_paid_amount( $charge['amount'] ) ) {
+			return true;
+		}
+		usces_restore_order_acting_data( $control_key );
+		if ( true === USCES_ACTING_RETURN_GUARD::is_entry_matched_acting_data( $control_key )
+			&& USCES_ACTING_RETURN_GUARD::is_session_paid_amount( $charge['amount'] ) ) {
+			USCES_ACTING_RETURN_GUARD::save_amount_log( $control_key, 'CART CHANGED AFTER PAYMENT: RESTORED', $this->acting_card );
+			return true;
+		}
+		USCES_ACTING_RETURN_GUARD::save_amount_log( $control_key, 'CART CHANGED AFTER PAYMENT: ORDER NOT REGISTERED (paid ' . $charge['amount'] . ')', $this->acting_card );
+		return false;
 	}
 
 	/**
@@ -1687,6 +1964,8 @@ class SBPS_MAIN {
 					} else {
 						if ( ! wel_check_credit_security() ) {
 							$mes .= __( 'Update has been locked. Please contact the store administrator.', 'usces' ) . '<br />';
+						} else {
+							wel_keep_credit_token( $this->paymod_id, trim( (string) filter_input( INPUT_POST, 'token' ) ) );
 						}
 					}
 				}

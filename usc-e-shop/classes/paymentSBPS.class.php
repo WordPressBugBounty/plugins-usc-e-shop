@@ -1495,7 +1495,8 @@ jQuery( document ).ready( function( $ ) {
 	public function acting_notice() {
 		global $usces;
 
-		if ( isset( $_SERVER['REMOTE_ADDR'] ) && '61.215.213.47' === $_SERVER['REMOTE_ADDR'] ) {
+		// Accept the notice only from the SBPS address of the operation mode ( production or test ), like the other SBPS notices.
+		if ( $this->is_notice_ip_allowed() ) {
 			$post_data    = file_get_contents( 'php://input' );
 			$request_data = $this->xml2assoc( $post_data, $this->acting_paypay );
 			if ( isset( $request_data['@attributes']['id'] ) && isset( $request_data['merchant_id'] ) && isset( $request_data['service_id'] ) && isset( $request_data['sps_transaction_id'] ) && isset( $request_data['tracking_id'] ) && isset( $request_data['pay_option_manage'] ) ) {
@@ -2833,7 +2834,7 @@ jQuery( document ).ready( function( $ ) {
 			}
 			$result      = ( isset( $results['res_result'] ) ) ? $results['res_result'] : '';
 			$tracking_id = ( isset( $results['res_tracking_id'] ) ) ? $results['res_tracking_id'] : '';
-			if ( ! isset( $results['amount'] ) ) {
+			if ( ! isset( $results['amount'] ) || ( 'acting_sbps_card' === $acting_flg && isset( $acting_opts['card_activate'] ) && 'token' === $acting_opts['card_activate'] ) ) {
 				$results['amount'] = usces_crform( $entry['order']['total_full_price'], false, false, 'return', false );
 			}
 			$results = apply_filters( 'usces_filter_' . $acting . '_register_orderdata_log', $results, $args );
@@ -3107,7 +3108,7 @@ jQuery( document ).ready( function( $ ) {
 			foreach ( (array) $log_data as $data ) {
 				$log = usces_unserialize( $data['log'] );
 				if ( 'NG' === $data['result'] ) {
-					$err_code = ( isset( $log['res_err_code'] ) ) ? '<br>' . $log['res_err_code'] : '';
+					$err_code = ( isset( $log['res_err_code'] ) ) ? '<br>' . esc_html( $log['res_err_code'] ) : '';
 					$class    = ' error';
 				} else {
 					$err_code = '';
@@ -3124,11 +3125,11 @@ jQuery( document ).ready( function( $ ) {
 				$amount      = ( isset( $log['amount'] ) ) ? usces_crform( $log['amount'], false, true, 'return', true ) : '';
 				$html       .= '<tr>
 					<td class="num">' . $num . '</td>
-					<td class="datetime">' . $data['datetime'] . '</td>
-					<td class="transactionid">' . $transactionid . '</td>
-					<td class="status">' . $status_name . '</td>
+					<td class="datetime">' . esc_html( $data['datetime'] ) . '</td>
+					<td class="transactionid">' . esc_html( $transactionid ) . '</td>
+					<td class="status">' . esc_html( $status_name ) . '</td>
 					<td class="amount">' . $amount . '</td>
-					<td class="result' . $class . '">' . $data['result'] . $err_code . '</td>
+					<td class="result' . $class . '">' . esc_html( $data['result'] ) . $err_code . '</td>
 				</tr>';
 				$num--;
 			}
@@ -3513,7 +3514,7 @@ jQuery( document ).ready( function( $ ) {
 		if ( 'on' === $acting_opts['cust_manage'] || 'choice' === $acting_opts['cust_manage'] ) {
 			$update = ( isset( $_POST['update'] ) ) ? wp_unslash( $_POST['update'] ) : '';
 			if ( 'register' === $update ) {
-				check_admin_referer( 'member_update_settlement', 'wc_nonce' );
+				check_admin_referer( 'member_update_settlement_' . $member['ID'], 'wc_nonce' );
 				$verify_action = wel_verify_update_settlement( $member['ID'] );
 				if ( ! $verify_action ) {
 					$usces->error_message .= '<p>' . __( 'Update has been locked. Please contact the store administrator.', 'usces' ) . '</p>';
@@ -3557,7 +3558,7 @@ jQuery( document ).ready( function( $ ) {
 					}
 				}
 			} elseif ( 'update' === $update ) {
-				check_admin_referer( 'member_update_settlement', 'wc_nonce' );
+				check_admin_referer( 'member_update_settlement_' . $member['ID'], 'wc_nonce' );
 				$verify_action = wel_verify_update_settlement( $member['ID'] );
 				if ( ! $verify_action ) {
 					$usces->error_message .= '<p>' . __( 'Update has been locked. Please contact the store administrator.', 'usces' ) . '</p>';
@@ -3601,7 +3602,7 @@ jQuery( document ).ready( function( $ ) {
 					}
 				}
 			} elseif ( 'delete' === $update ) {
-				check_admin_referer( 'member_update_settlement', 'wc_nonce' );
+				check_admin_referer( 'member_update_settlement_' . $member['ID'], 'wc_nonce' );
 				$connection               = $this->get_connection();
 				$sps_cust_info_return_flg = '1';
 				$request_date             = wp_date( 'YmdHis' );
@@ -3738,7 +3739,7 @@ jQuery( document ).ready( function( $ ) {
 			<input type="button" name="back" value="<?php esc_attr_e( 'Back to the member page.', 'usces' ); ?>" onclick="location.href='<?php echo esc_url( USCES_MEMBER_URL ); ?>'" />
 			<input type="button" name="top" value="<?php esc_attr_e( 'Back to the top page.', 'usces' ); ?>" onclick="location.href='<?php echo esc_url( home_url() ); ?>'" />
 		</div>
-			<?php wp_nonce_field( 'member_update_settlement', 'wc_nonce' ); ?>
+			<?php wp_nonce_field( 'member_update_settlement_' . $member['ID'], 'wc_nonce' ); ?>
 	</form>
 	<div class="footer_explanation"></div>
 	</div><!-- end of memberinfo -->

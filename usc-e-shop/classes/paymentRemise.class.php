@@ -27,6 +27,13 @@ class REMISE_SETTLEMENT {
 	const ACTING_NOTICE_IPADDRS_TEST = array( '183.177.132.57/29', '3.114.65.232' );
 
 	/**
+	 * How long the card update started on the member page is accepted ( seconds ).
+	 *
+	 * @var int
+	 */
+	const CARD_UPDATE_REQUEST_LIFETIME = 3600;
+
+	/**
 	 * Instance of this class.
 	 *
 	 * @var object
@@ -214,6 +221,11 @@ class REMISE_SETTLEMENT {
 		if ( $this->is_activate_card() || $this->is_activate_conv() ) {
 			add_action( 'usces_action_reg_orderdata', array( $this, 'register_orderdata' ) );
 			add_filter( 'usces_filter_send_order_mail_payment', array( $this, 'order_mail_payment' ), 10, 6 );
+		}
+
+		if ( $this->is_activate_card() ) {
+			add_filter( 'usces_filter_reg_orderdata_status', array( $this, 'reg_orderdata_status' ), 10, 2 );
+			add_filter( 'usces_filter_check_acting_return_duplicate', array( $this, 'check_acting_return_duplicate' ), 10, 2 );
 		}
 
 		if ( $this->is_validity_acting( 'card' ) ) {
@@ -821,7 +833,66 @@ class REMISE_SETTLEMENT {
 			if ( isset( $_REQUEST['X-PAY_CSV'] ) ) {
 				$usces->set_order_meta_value( 'remise_x_pay_csv', wp_unslash( $_REQUEST['X-PAY_CSV'] ), $order_id );
 			}
+			if ( 'acting_remise_card' === $acting_flg ) {
+				// The verified card notice may have arrived before the browser return. If so, the payment is confirmed.
+				$torihiki_no = sanitize_text_field( wp_unslash( $_REQUEST['X-S_TORIHIKI_NO'] ) );
+				if ( USCES_ACTING_RETURN_GUARD::consume_paid_notice( 'remise_card', $torihiki_no ) ) {
+					USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $torihiki_no );
+				}
+			}
 		}
+	}
+
+	/**
+	 * Status of the card order when it is registered.
+	 * The card order is "pending" until the payment is confirmed by the verified card notice.
+	 * usces_filter_reg_orderdata_status
+	 *
+	 * @param  string $status Order status.
+	 * @param  array  $entry  Entry data.
+	 * @return string
+	 */
+	public function reg_orderdata_status( $status, $entry ) {
+		return USCES_ACTING_RETURN_GUARD::pending_status_unless_verified( $status, $entry, 'acting_remise_card' );
+	}
+
+	/**
+	 * Transaction number of the card notice for the duplicate check.
+	 * The card notice may come without the acting value in the URL: use X-TRANID, as the browser return does.
+	 * usces_filter_check_acting_return_duplicate
+	 *
+	 * @param  string $trans_id Transaction ID.
+	 * @param  array  $results  Result data.
+	 * @return string
+	 */
+	public function check_acting_return_duplicate( $trans_id, $results ) {
+		if ( '' !== (string) $trans_id ) {
+			return $trans_id;
+		}
+		if ( isset( $_POST['X-TRANID'], $_POST['X-S_TORIHIKI_NO'] ) && ! isset( $_POST['OPT'] ) && is_string( $_POST['X-TRANID'] ) && is_string( $_POST['X-S_TORIHIKI_NO'] ) ) {
+			if ( '0000000' !== substr( wp_unslash( $_POST['X-S_TORIHIKI_NO'] ), 0, 7 ) ) {
+				return sanitize_text_field( wp_unslash( $_POST['X-TRANID'] ) );
+			}
+		}
+		return $trans_id;
+	}
+
+	/**
+	 * Amount in the result notice.
+	 * The card notice is read with X-TOTAL ( the name used in the return of the multi payment ).
+	 * The notice of the multi payment has the amount in TOTAL ( confirmed with the demo site ).
+	 *
+	 * @param  array $data Notice data.
+	 * @param  array $keys Names of the amount, in the order to read.
+	 * @return string|null Amount, or null when the notice has no amount.
+	 */
+	public static function get_notice_amount( $data, $keys ) {
+		foreach ( (array) $keys as $key ) {
+			if ( isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) && '' !== trim( (string) $data[ $key ] ) ) {
+				return trim( (string) wp_unslash( $data[ $key ] ) );
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -964,6 +1035,9 @@ class REMISE_SETTLEMENT {
 		$partofcard            = $usces->get_member_meta_value( 'partofcard', $member_id );
 		$limitofcard           = $usces->get_member_meta_value( 'limitofcard', $member_id );
 		$error_message         = apply_filters( 'usces_filter_member_update_settlement_error_message', $usces->error_message );
+
+		// Remember that this member started the card update: the card notice is accepted only for such a member.
+		$usces->set_member_meta_value( 'remise_card_update_requested', (string) time(), $member_id );
 
 		ob_start();
 		get_header();
@@ -1302,30 +1376,111 @@ class REMISE_SETTLEMENT {
 	}
 
 	/**
+	 * Whether the member started the card update on the member page within CARD_UPDATE_REQUEST_LIFETIME.
+	 * The record is removed, so the same card update is accepted only once.
+	 *
+	 * @param  int $member_id Member ID.
+	 * @return bool
+	 */
+	public static function consume_card_update_request( $member_id ) {
+		global $usces;
+
+		$member_id = (int) $member_id;
+		if ( 0 >= $member_id ) {
+			return false;
+		}
+		$requested = $usces->get_member_meta_value( 'remise_card_update_requested', $member_id );
+		if ( empty( $requested ) ) {
+			return false;
+		}
+		$usces->del_member_meta( 'remise_card_update_requested', $member_id );
+		if ( ! is_numeric( $requested ) ) {
+			return false;
+		}
+		$elapsed = time() - (int) $requested;
+		return ( 0 <= $elapsed && self::CARD_UPDATE_REQUEST_LIFETIME >= $elapsed );
+	}
+
+	/**
+	 * Whether the member started the card update of WCEX DLSeller today or yesterday.
+	 * DLSeller saves the record with save_order_acting_data(), using S_TORIHIKI_NO as the key.
+	 * The record is removed, so the same card update is accepted only once.
+	 *
+	 * @param  string $torihiki_no S_TORIHIKI_NO of the card update.
+	 * @param  int    $member_id   Member ID ( AC_S_KAIIN_NO ).
+	 * @return bool
+	 */
+	public static function consume_dlseller_card_update_request( $torihiki_no, $member_id ) {
+		global $wpdb;
+
+		$torihiki_no = (string) $torihiki_no;
+		$member_id   = (int) $member_id;
+		if ( '' === $torihiki_no || 0 >= $member_id ) {
+			return false;
+		}
+		$table_name = $wpdb->prefix . 'usces_access';
+		$query      = $wpdb->prepare(
+			"SELECT acc_value FROM $table_name WHERE acc_type = %s AND acc_key = %s AND acc_date >= DATE_SUB( CURDATE(), INTERVAL 1 DAY ) ORDER BY ID DESC LIMIT 1",
+			'acting_data',
+			$torihiki_no
+		);
+		$acc_value  = $wpdb->get_var( $query ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		if ( null === $acc_value ) {
+			return false;
+		}
+		usces_delete_ordered_acting_data( $torihiki_no );
+		$saved = wel_safe_unserialize( $acc_value );
+		if ( ! is_array( $saved ) || ! isset( $saved['member_id'] ) ) {
+			return false;
+		}
+		return ( (int) $saved['member_id'] === $member_id );
+	}
+
+	/**
+	 * Whether the source address of this request is one of the notice servers of Remise.
+	 * Unlike acting_notice_ip_guard(), this does not stop the request.
+	 *
+	 * @since 2.12.10
+	 * @param  string $acting 'remise_conv' ( the notice of the multi payment ) or 'remise_card' ( the card notice ).
+	 * @return bool
+	 */
+	public function is_acting_notice_ip_allowed( $acting = 'remise_conv' ) {
+		$acting_opts = $this->get_acting_settings();
+		$ope_key     = ( 'remise_card' === $acting ) ? 'card_pc_ope' : 'conv_pc_ope';
+		$allowed_ips = ( isset( $acting_opts[ $ope_key ] ) && 'public' === $acting_opts[ $ope_key ] ) ? self::ACTING_NOTICE_IPADDRS_PUBLIC : self::ACTING_NOTICE_IPADDRS_TEST;
+		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		return usces_acting_notice_ip_allowed( $remote_addr, $allowed_ips );
+	}
+
+	/**
 	 * 収納情報通知の送信元IPを検証する
 	 *
 	 * 許可IP以外からのリクエストはエラーログを残して処理を終了する
 	 * 入金状態を変更するサーバー間通知でのみ呼び出すこと
 	 * ブラウザ戻りを伴う結果戻りでは呼び出さない
 	 *
-	 * @param  array $data Notification data.
+	 * @param  array  $data   Notification data.
+	 * @param  string $acting 'remise_conv' ( the notice of the multi payment ) or 'remise_card' ( the card notice ).
 	 * @return void
 	 */
-	public function acting_notice_ip_guard( $data ) {
-		$acting_opts = $this->get_acting_settings();
-		$allowed_ips = ( isset( $acting_opts['conv_pc_ope'] ) && 'public' === $acting_opts['conv_pc_ope'] ) ? self::ACTING_NOTICE_IPADDRS_PUBLIC : self::ACTING_NOTICE_IPADDRS_TEST;
-		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? wp_unslash( $_SERVER['REMOTE_ADDR'] ) : '';
-		if ( usces_acting_notice_ip_allowed( $remote_addr, $allowed_ips ) ) {
+	public function acting_notice_ip_guard( $data, $acting = 'remise_conv' ) {
+		if ( $this->is_acting_notice_ip_allowed( $acting ) ) {
 			return;
 		}
+		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		if ( isset( $data['S_TORIHIKI_NO'] ) ) {
+			$key = $data['S_TORIHIKI_NO'];
+		} else {
+			$key = ( isset( $data['X-S_TORIHIKI_NO'] ) ) ? $data['X-S_TORIHIKI_NO'] : '';
+		}
 		$log = array(
-			'acting' => 'remise_conv',
-			'key'    => ( isset( $data['S_TORIHIKI_NO'] ) ) ? $data['S_TORIHIKI_NO'] : '',
+			'acting' => $acting,
+			'key'    => $key,
 			'result' => 'IP ADDRESS NOT ALLOWED: ' . $remote_addr,
 			'data'   => $data,
 		);
 		usces_save_order_acting_error( $log );
-		usces_log( 'remise conv denied ip : ' . $remote_addr, 'acting_transaction.log' );
+		usces_log( str_replace( '_', ' ', $acting ) . ' denied ip : ' . $remote_addr, 'acting_transaction.log' );
 		die( 'error0' );
 	}
 

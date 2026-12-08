@@ -45,6 +45,29 @@ class ESCOTT_MAIN {
 	);
 
 	/**
+	 * Lifetime in seconds of the one-time token that authorizes restoring the order data
+	 * after the 3-D Secure return.
+	 *
+	 * @var int
+	 */
+	const RESTORE_AUTH_TTL = 600;
+
+	/**
+	 * Log type ( usces_log ) of the 3-D Secure result kept for the authorization.
+	 *
+	 * @var string
+	 */
+	const SECURE_RESULT_TYPE = 'acting_3ds_result';
+
+	/**
+	 * Transaction keys (rand) whose restore has been authorized in the current request.
+	 * Static so that it is shared by e-SCOTT and WelcartPay, both of which may handle the same request.
+	 *
+	 * @var array
+	 */
+	protected static $restore_authorized = array();
+
+	/**
 	 * 決済代行会社ID
 	 * ex) 'escott'
 	 *
@@ -1003,6 +1026,10 @@ class ESCOTT_MAIN {
 		if ( ! filter_input( INPUT_POST, 'EncryptValue', FILTER_DEFAULT, FILTER_NULL_ON_FAILURE ) ) {
 			return;
 		}
+		/* No key is set in the production environment. */
+		if ( ! $this->has_cipher_key( $acting_opts ) ) {
+			return;
+		}
 
 		$algo          = 'AES-128-CBC';
 		$key           = $acting_opts['key_aes'];
@@ -1119,6 +1146,10 @@ class ESCOTT_MAIN {
 			$post3d = $this->get_post_data( $results['MerchantFree1'] );
 			if ( $post3d ) {
 				$this->delete_post_data( $results['MerchantFree1'] );
+				/* The 3-D Secure result has been decrypted and validated. Only this return may restore the order data. */
+				$restore_token = $this->issue_restore_token( $results['MerchantFree1'] );
+				/* Keep the result for the authorization ( acting_processing() ). */
+				$this->save_3ds_result( $results['MerchantFree1'], $results, $post3d );
 				?>
 <!DOCTYPE html>
 <html lang="ja">
@@ -1130,6 +1161,9 @@ class ESCOTT_MAIN {
 				<?php
 				/* POSTを復帰 */
 				foreach ( (array) $post3d as $key => $value ) {
+					if ( 'restore_auth' === $key ) {
+						continue;
+					}
 					echo '<input type="hidden" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value ) . '" />' . "\n";
 				}
 
@@ -1164,6 +1198,9 @@ class ESCOTT_MAIN {
 				?>
 <input type="hidden" name="purchase" value="" />
 <input type="hidden" name="done3d" value="1" />
+				<?php if ( '' !== $restore_token ) : ?>
+<input type="hidden" name="restore_auth" value="<?php echo esc_attr( $restore_token ); ?>" />
+				<?php endif; ?>
 <div class="wait_message" style="text-align: center; margin-top: 100px;"><?php esc_html_e( 'Hold on for a while, please.', 'usces' ); ?></div>
 </form>
 </body>
@@ -1202,6 +1239,24 @@ class ESCOTT_MAIN {
 	 * @param  int   $member_id Member ID.
 	 */
 	public function certification_3dsecure( $params, $post_data, $member_id ) {
+		/* No key is set in the production environment. */
+		if ( ! $this->has_cipher_key( $this->get_acting_settings() ) ) {
+			$this->save_cipher_key_error( isset( $post_data['rand'] ) ? $post_data['rand'] : '' );
+			wp_redirect(
+				add_query_arg(
+					array(
+						'MerchantFree2' => $this->acting_flg_card,
+						'ResponseCd'    => 'NG',
+						'acting'        => $this->acting_card,
+						'acting_return' => 0,
+						'result'        => 0,
+					),
+					USCES_CART_URL
+				)
+			);
+			exit();
+		}
+
 		$this->save_post_data( $post_data['rand'], $post_data );
 		$params['OperateId']   = '3Secure';
 		$params['ProcNo']      = usces_rand( 7 ); /* 適当な数値7桁 */
@@ -1256,6 +1311,22 @@ class ESCOTT_MAIN {
 	 */
 	public function certification_3dsecure_member( $params, $post_data, $member_id, $usces_page ) {
 		global $usces;
+
+		/* No key is set in the production environment. */
+		if ( ! $this->has_cipher_key( $this->get_acting_settings() ) ) {
+			$this->save_cipher_key_error( 'member_' . (int) $member_id );
+			wp_redirect(
+				add_query_arg(
+					array(
+						'usces_page' => $usces_page,
+						're-enter'   => 1,
+						'ResponseCd' => 'NG',
+					),
+					USCES_MEMBER_URL
+				)
+			);
+			exit();
+		}
 
 		$this->save_post_data( $post_data['rand'], $post_data );
 		$member_settlement_url = add_query_arg(
@@ -1319,7 +1390,11 @@ class ESCOTT_MAIN {
 	public function pre_purchase() {
 		$acting_opts = $this->get_acting_settings();
 		if ( 'on' === $acting_opts['sec3d_activate'] && filter_input( INPUT_POST, 'done3d', FILTER_DEFAULT, FILTER_NULL_ON_FAILURE ) && filter_input( INPUT_POST, 'rand', FILTER_DEFAULT, FILTER_NULL_ON_FAILURE ) ) {
-			usces_restore_order_acting_data( filter_input( INPUT_POST, 'rand', FILTER_DEFAULT ) );
+			$rand = filter_input( INPUT_POST, 'rand', FILTER_DEFAULT );
+			/* Restore only for a 3-D Secure return validated in done_3dsecure(). */
+			if ( $this->verify_restore_token( $rand, (string) filter_input( INPUT_POST, 'restore_auth', FILTER_DEFAULT ) ) ) {
+				usces_restore_order_acting_data( $rand );
+			}
 		}
 	}
 
@@ -1344,7 +1419,11 @@ class ESCOTT_MAIN {
 
 		if ( ! $usces_entries || ! $cart ) {
 			if ( 'on' === $acting_opts['sec3d_activate'] && isset( $post_data['done3d'] ) ) {
-				usces_restore_order_acting_data( $post_data['rand'] );
+				/* Restore only for a 3-D Secure return validated in done_3dsecure(). */
+				$restore_auth = ( isset( $post_data['restore_auth'] ) && is_string( $post_data['restore_auth'] ) ) ? $post_data['restore_auth'] : '';
+				if ( isset( $post_data['rand'] ) && $this->verify_restore_token( $post_data['rand'], $restore_auth ) ) {
+					usces_restore_order_acting_data( $post_data['rand'] );
+				}
 				$usces_entries = $usces->cart->get_entry();
 				$cart          = $usces->cart->get_cart();
 				if ( ! $usces_entries || ! $cart ) {
@@ -1418,38 +1497,63 @@ class ESCOTT_MAIN {
 
 				$token        = ( isset( $post_data['token'] ) ) ? trim( $post_data['token'] ) : '';
 				$quick_member = ( isset( $post_data['quick_member'] ) ) ? $post_data['quick_member'] : '';
+				$secure       = null;
 
 				/* 3Dセキュア認証の結果を受ける */
 				if ( 'on' === $acting_opts['sec3d_activate'] && isset( $post_data['done3d'] ) ) {
-					$param_list['Token'] = $token;
-					if ( isset( $post_data['EncodeXId3D'] ) ) {
-						$param_list['EncodeXId3D'] = $post_data['EncodeXId3D'];
+					/* Use the result kept in done_3dsecure(). */
+					$secure = $this->take_3ds_result( $rand );
+					if ( null === $secure ) {
+						$log = array(
+							'acting' => $this->acting_card . '(3ds_process)',
+							'key'    => $rand,
+							'result' => '3DS RESULT NOT FOUND',
+							'data'   => array( 'rand' => $rand ),
+						);
+						usces_save_order_acting_error( $log );
+						wp_redirect(
+							add_query_arg(
+								array(
+									'MerchantFree2' => $acting_flg,
+									'ResponseCd'    => 'NG',
+									'acting'        => $this->acting_card,
+									'acting_return' => 0,
+									'result'        => 0,
+								),
+								USCES_CART_URL
+							)
+						);
+						exit();
 					}
-					if ( isset( $post_data['MessageVersionNo3D'] ) ) {
-						$param_list['MessageVersionNo3D'] = $post_data['MessageVersionNo3D'];
-					}
-					if ( isset( $post_data['TransactionStatus3D'] ) ) {
-						$param_list['TransactionStatus3D'] = $post_data['TransactionStatus3D'];
-					}
-					if ( isset( $post_data['CAVVAlgorithm3D'] ) ) {
-						$param_list['CAVVAlgorithm3D'] = $post_data['CAVVAlgorithm3D'];
-					}
-					if ( isset( $post_data['ECI3D'] ) ) {
-						$param_list['ECI3D'] = $post_data['ECI3D'];
-					}
-					if ( isset( $post_data['CAVV3D'] ) ) {
-						$param_list['CAVV3D'] = $post_data['CAVV3D'];
-					}
-					if ( isset( $post_data['SecureResultCode'] ) ) {
-						$param_list['SecureResultCode'] = $post_data['SecureResultCode'];
-					}
-					if ( isset( $post_data['DSTransactionId'] ) ) {
-						$param_list['DSTransactionId'] = $post_data['DSTransactionId'];
-					}
-					if ( isset( $post_data['ThreeDSServerTransactionId'] ) ) {
-						$param_list['ThreeDSServerTransactionId'] = $post_data['ThreeDSServerTransactionId'];
+					$param_list['Token'] = ( isset( $secure['Token'] ) ) ? $secure['Token'] : '';
+					foreach ( $this->secure_result_keys() as $secure_key ) {
+						if ( isset( $secure[ $secure_key ] ) ) {
+							$param_list[ $secure_key ] = $secure[ $secure_key ];
+						}
 					}
 				} else {
+					if ( ! wel_check_credit_token( $this->paymod_id, $token ) ) {
+						$log = array(
+							'acting' => $this->acting_card,
+							'key'    => $rand,
+							'result' => 'CARD INPUT LOCKED',
+							'data'   => array(),
+						);
+						usces_save_order_acting_error( $log );
+						wp_redirect(
+							add_query_arg(
+								array(
+									'MerchantFree2' => $acting_flg,
+									'ResponseCd'    => 'NG',
+									'acting'        => $this->acting_card,
+									'acting_return' => 0,
+									'result'        => 0,
+								),
+								USCES_CART_URL
+							)
+						);
+						exit();
+					}
 					/* Duplication control */
 					$this->duplication_control( $acting_flg, $rand );
 
@@ -1478,6 +1582,7 @@ class ESCOTT_MAIN {
 									$tokenresponsecd      .= $cd . '|';
 								}
 							}
+							unset( $param_list['MerchantPass'], $param_list['Token'] );
 							$tokenresponsecd = rtrim( $tokenresponsecd, '|' );
 							$logdata         = array_merge( $param_list, $response_token );
 							$log             = array(
@@ -1526,6 +1631,7 @@ class ESCOTT_MAIN {
 						foreach ( (array) $responsecd as $cd ) {
 							$response_member[ $cd ] = $this->response_message( $cd );
 						}
+						unset( $param_list['MerchantPass'], $param_list['Token'] );
 						$logdata = array_merge( $param_list, $response_member );
 						$log     = array(
 							'acting' => $this->acting_card . '(member_process)',
@@ -1582,8 +1688,8 @@ class ESCOTT_MAIN {
 				$response_data            = $this->connection( $params );
 				$response_data['acting']  = $this->acting_card;
 				$response_data['PayType'] = $param_list['PayType'];
-				if ( 'on' === $acting_opts['sec3d_activate'] && isset( $post_data['SecureResultCode'] ) ) {
-					$response_data['SecureResultCode'] = $post_data['SecureResultCode'];
+				if ( is_array( $secure ) && isset( $secure['SecureResultCode'] ) ) {
+					$response_data['SecureResultCode'] = $secure['SecureResultCode'];
 				}
 				if ( 'OK' === $response_data['ResponseCd'] ) {
 					$res = $usces->order_processing( $response_data );
@@ -1624,6 +1730,7 @@ class ESCOTT_MAIN {
 					foreach ( (array) $responsecd as $cd ) {
 						$response_data[ $cd ] = $this->response_message( $cd );
 					}
+					unset( $params['param_list']['MerchantPass'], $params['param_list']['Token'] );
 					$logdata = array_merge( $params, $response_data );
 					$log     = array(
 						'acting' => $this->acting_card,
@@ -1737,6 +1844,7 @@ class ESCOTT_MAIN {
 				foreach ( (array) $responsecd as $cd ) {
 					$response_data[ $cd ] = $this->response_message( $cd );
 				}
+				unset( $params['param_list']['MerchantPass'] );
 				$logdata = array_merge( $params, $response_data );
 				$log     = array(
 					'acting' => $this->acting_conv,
@@ -1791,6 +1899,19 @@ class ESCOTT_MAIN {
 	}
 
 	/**
+	 * MerchantFree2 values of the returns that register an order from the encrypted redirect ( external link type, UnionPay ).
+	 *
+	 * @return array
+	 */
+	protected function get_redirect_return_flags() {
+		$flags = array( $this->acting_flg_card );
+		if ( ! empty( $this->acting_flg_unionpay ) ) {
+			$flags[] = $this->acting_flg_unionpay;
+		}
+		return $flags;
+	}
+
+	/**
 	 * 重複オーダー禁止処理
 	 * usces_filter_check_acting_return_duplicate
 	 *
@@ -1805,6 +1926,10 @@ class ESCOTT_MAIN {
 		if ( ! $entry['order']['total_full_price'] ) {
 			return 'not_credit';
 		} elseif ( isset( $results['MerchantFree1'] ) && isset( $results['acting'] ) && ( $this->acting_card === $results['acting'] || $this->acting_conv === $results['acting'] ) ) {
+			$_REQUEST['absolute_trans_id'] = $results['MerchantFree1'];
+			return $results['MerchantFree1'];
+		} elseif ( ! empty( $results['MerchantFree1'] ) && isset( $results['MerchantFree2'] ) && in_array( $results['MerchantFree2'], $this->get_redirect_return_flags(), true ) ) {
+			/* Register one order per transaction key ( the external link type and UnionPay ). */
 			$_REQUEST['absolute_trans_id'] = $results['MerchantFree1'];
 			return $results['MerchantFree1'];
 		} else {
@@ -2123,6 +2248,8 @@ jQuery(document).ready( function($) {
 				} else {
 					if ( ! wel_check_credit_security() ) {
 						$mes .= __( 'Update has been locked. Please contact the store administrator.', 'usces' ) . '<br />';
+					} else {
+						wel_keep_credit_token( $this->paymod_id, trim( (string) filter_input( INPUT_POST, 'token' ) ) );
 					}
 				}
 			}
@@ -2906,10 +3033,38 @@ jQuery(document).ready( function($) {
 	protected function get_acting_settings() {
 		global $usces;
 
+		/* The built-in key is for the test environment only. */
 		$acting_settings            = ( isset( $usces->options['acting_settings'][ $this->paymod_id ] ) ) ? $usces->options['acting_settings'][ $this->paymod_id ] : array();
-		$acting_settings['key_aes'] = ( empty( $acting_settings['card_key_aes'] ) ) ? 'HgmhZ94rN799CD3F' : $acting_settings['card_key_aes'];
-		$acting_settings['key_iv']  = ( empty( $acting_settings['card_key_iv'] ) ) ? 'gNqc4zwhNLCSC5cv' : $acting_settings['card_key_iv'];
+		$is_public                  = ( isset( $acting_settings['ope'] ) && 'public' === $acting_settings['ope'] );
+		$acting_settings['key_aes'] = ( empty( $acting_settings['card_key_aes'] ) ) ? ( $is_public ? '' : 'HgmhZ94rN799CD3F' ) : $acting_settings['card_key_aes'];
+		$acting_settings['key_iv']  = ( empty( $acting_settings['card_key_iv'] ) ) ? ( $is_public ? '' : 'gNqc4zwhNLCSC5cv' ) : $acting_settings['card_key_iv'];
 		return $acting_settings;
+	}
+
+	/**
+	 * Whether the encryption key and the initialization vector are set.
+	 *
+	 * @param  array $acting_opts Settings ( get_acting_settings() ).
+	 * @return bool
+	 */
+	protected function has_cipher_key( $acting_opts ) {
+		return ( isset( $acting_opts['key_aes'], $acting_opts['key_iv'] ) && '' !== (string) $acting_opts['key_aes'] && '' !== (string) $acting_opts['key_iv'] );
+	}
+
+	/**
+	 * Save the error of the missing encryption key in the settlement error log.
+	 *
+	 * @param mixed $key Transaction key, or the member ID for the member page.
+	 */
+	protected function save_cipher_key_error( $key ) {
+		usces_save_order_acting_error(
+			array(
+				'acting' => $this->acting_card,
+				'key'    => is_scalar( $key ) ? (string) $key : '',
+				'result' => 'ENCRYPTION KEY NOT SET',
+			)
+		);
+		usces_log( '[' . $this->acting_name . '] encryption key not set : ' . ( is_scalar( $key ) ? $key : '' ), 'acting_transaction.log' );
 	}
 
 	/**
@@ -4544,6 +4699,104 @@ jQuery(document).ready( function($) {
 	}
 
 	/**
+	 * Items of the 3-D Secure result that are sent with the authorization.
+	 *
+	 * @return array
+	 */
+	protected function secure_result_keys() {
+		return array( 'EncodeXId3D', 'MessageVersionNo3D', 'TransactionStatus3D', 'CAVVAlgorithm3D', 'ECI3D', 'CAVV3D', 'SecureResultCode', 'DSTransactionId', 'ThreeDSServerTransactionId' );
+	}
+
+	/**
+	 * Keep the 3-D Secure result decrypted in done_3dsecure(), with the token of the purchase, for the authorization.
+	 *
+	 * @param string $key     Welcart transaction key ( MerchantFree1 ).
+	 * @param array  $results Decrypted 3-D Secure result.
+	 * @param array  $post3d  Post data saved before the 3-D Secure authentication.
+	 */
+	private function save_3ds_result( $key, $results, $post3d ) {
+		global $wpdb;
+
+		if ( ! is_string( $key ) || '' === $key ) {
+			return;
+		}
+		$data = array();
+		foreach ( $this->secure_result_keys() as $secure_key ) {
+			if ( isset( $results[ $secure_key ] ) && is_scalar( $results[ $secure_key ] ) ) {
+				$data[ $secure_key ] = (string) $results[ $secure_key ];
+			}
+		}
+		$data['Token']  = ( isset( $post3d['token'] ) && is_scalar( $post3d['token'] ) ) ? trim( (string) $post3d['token'] ) : '';
+		$data['expire'] = time() + (int) apply_filters( 'usces_filter_escott_restore_auth_ttl', self::RESTORE_AUTH_TTL );
+
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s", self::SECURE_RESULT_TYPE, $key ) );
+		$wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->prefix}usces_log ( `datetime`, `log`, `log_type`, `log_key` ) VALUES ( %s, %s, %s, %s )",
+				current_time( 'mysql' ),
+				usces_serialize( $data ),
+				self::SECURE_RESULT_TYPE,
+				$key
+			)
+		);
+	}
+
+	/**
+	 * Take ( read and delete ) the 3-D Secure result kept for the key.
+	 * The result is returned only to the request that deleted it, so it is used once.
+	 *
+	 * @param  string $key Welcart transaction key.
+	 * @return array|null The result, or null when there is none ( or it has expired ).
+	 */
+	private function take_3ds_result( $key ) {
+		global $wpdb;
+
+		if ( ! is_string( $key ) || '' === $key ) {
+			return null;
+		}
+		$row = $wpdb->get_row(
+			$wpdb->prepare( "SELECT `ID`, `log` FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s ORDER BY `ID` DESC LIMIT 1", self::SECURE_RESULT_TYPE, $key ),
+			ARRAY_A
+		);
+		if ( empty( $row ) ) {
+			return null;
+		}
+		$deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_log WHERE `ID` = %d", $row['ID'] ) );
+		if ( ! $deleted ) {
+			return null;
+		}
+		$data = usces_unserialize( $row['log'] );
+		if ( ! is_array( $data ) || empty( $data['expire'] ) || (int) $data['expire'] < time() ) {
+			return null;
+		}
+		unset( $data['expire'] );
+		return $data;
+	}
+
+	/**
+	 * Whether the card member ID of a return of the member registration ( 4MemAdd ) or change ( 4MemChg ) belongs to the member.
+	 *
+	 * @param  int    $member_id  Member ID of the logged-in member.
+	 * @param  string $operate_id OperateId of the return.
+	 * @param  mixed  $kaiin_id   KaiinId of the return.
+	 * @return bool
+	 */
+	public function is_own_kaiin_id( $member_id, $operate_id, $kaiin_id ) {
+		if ( empty( $member_id ) || ! is_string( $kaiin_id ) || '' === $kaiin_id ) {
+			return false;
+		}
+		if ( '4MemChg' === $operate_id ) {
+			$saved = $this->get_quick_kaiin_id( $member_id );
+			return ( ! empty( $saved ) && (string) $saved === $kaiin_id );
+		}
+		if ( '4MemAdd' === $operate_id ) {
+			/* The form of make_kaiin_id(). */
+			return ( 1 === preg_match( '/\Aw' . (int) $member_id . 'i[0-9]+\z/', $kaiin_id ) );
+		}
+		return false;
+	}
+
+	/**
 	 * ソケット通信接続
 	 *
 	 * @param  array $params Parameters.
@@ -4611,6 +4864,101 @@ jQuery(document).ready( function($) {
 
 		$query = $wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s", 'acting_post_data', $key );
 		$wpdb->query( $query );
+	}
+
+	/**
+	 * Issue a one-time token that authorizes restoring the order data saved under the key.
+	 * Call this only after the 3-D Secure result has been decrypted and validated.
+	 *
+	 * @param  string $key Transaction key (rand).
+	 * @return string Token, or an empty string when it could not be issued.
+	 */
+	protected function issue_restore_token( $key ) {
+		global $wpdb;
+
+		if ( ! is_string( $key ) || '' === $key ) {
+			return '';
+		}
+		try {
+			$token = bin2hex( random_bytes( 32 ) );
+		} catch ( Exception $e ) {
+			return '';
+		}
+		$ttl  = (int) apply_filters( 'usces_filter_escott_restore_auth_ttl', self::RESTORE_AUTH_TTL );
+		$data = array(
+			'hash'   => hash( 'sha256', $token ),
+			'expire' => time() + $ttl,
+		);
+
+		$this->delete_restore_token( $key );
+		$res = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->prefix}usces_log ( `datetime`, `log`, `log_type`, `log_key` ) VALUES ( %s, %s, %s, %s )",
+				current_time( 'mysql' ),
+				usces_serialize( $data ),
+				'acting_restore_auth',
+				$key
+			)
+		);
+		return ( $res ) ? $token : '';
+	}
+
+	/**
+	 * Verify and consume the one-time token that authorizes restoring the order data saved under the key.
+	 *
+	 * @param  string $key   Transaction key (rand).
+	 * @param  string $token Token sent back with the 3-D Secure return form.
+	 * @return bool True when the restore is authorized.
+	 */
+	protected function verify_restore_token( $key, $token ) {
+		global $wpdb;
+
+		if ( ! is_string( $key ) || '' === $key ) {
+			return false;
+		}
+		/* Already authorized in this request (e.g. pre_purchase() and then acting_processing()). */
+		if ( ! empty( self::$restore_authorized[ $key ] ) ) {
+			return true;
+		}
+		if ( ! is_string( $token ) || '' === $token ) {
+			return false;
+		}
+
+		$data = usces_unserialize(
+			$wpdb->get_var(
+				$wpdb->prepare( "SELECT `log` FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s ORDER BY `ID` DESC LIMIT 1", 'acting_restore_auth', $key )
+			)
+		);
+		if ( ! is_array( $data ) || empty( $data['hash'] ) || empty( $data['expire'] ) ) {
+			return false;
+		}
+		if ( (int) $data['expire'] < time() ) {
+			$this->delete_restore_token( $key );
+			return false;
+		}
+		if ( ! hash_equals( (string) $data['hash'], hash( 'sha256', $token ) ) ) {
+			return false;
+		}
+		/* Consume the token. Only the request that actually deletes it is authorized. */
+		if ( ! $this->delete_restore_token( $key ) ) {
+			return false;
+		}
+		self::$restore_authorized[ $key ] = true;
+		return true;
+	}
+
+	/**
+	 * Delete the one-time token for the key.
+	 *
+	 * @param  string $key Transaction key (rand).
+	 * @return int|bool Number of deleted rows, or false on error.
+	 */
+	private function delete_restore_token( $key ) {
+		global $wpdb;
+
+		return $wpdb->query(
+			$wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s", 'acting_restore_auth', $key )
+		);
 	}
 
 	/**

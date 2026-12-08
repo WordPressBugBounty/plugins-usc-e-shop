@@ -1408,7 +1408,6 @@ jQuery(document).ready( function( $ ) {
 				$this->error_mes .= __( '* Please enter the UnionPay tripartite initialization vector.', 'usces' ) . '<br />';
 			}
 		}
-
 		if ( '' === $this->error_mes ) {
 			$usces->action_status  = 'success';
 			$usces->action_message = __( 'Options are updated.', 'usces' );
@@ -1905,6 +1904,114 @@ jQuery(document).ready( function( $ ) {
 	}
 
 	/**
+	 * Confirm a successful return of the external link type with e-SCOTT before the order is registered.
+	 * The decrypted values are used only after the transaction is confirmed with 1Search,
+	 * which needs the merchant password.
+	 *
+	 * @param  array $response_data Decrypted return data.
+	 * @return true|string True when verified, otherwise the reason ( for the error log ).
+	 */
+	private function verify_link_return( $response_data ) {
+		global $usces;
+
+		$acting_opts = $this->get_acting_settings();
+		if ( ! isset( $acting_opts['card_activate'] ) || 'link' !== $acting_opts['card_activate'] ) {
+			return 'LINK TYPE NOT ACTIVE';
+		}
+		if ( empty( $response_data['ProcessId'] ) || empty( $response_data['ProcessPass'] ) ) {
+			return 'LINK RETURN VERIFY ERROR : NO PROCESS ID';
+		}
+
+		$key        = $response_data['MerchantFree1'];
+		$order_data = usces_get_acting_data( $key );
+		if ( empty( $order_data['usces_entry']['order'] ) ) {
+			return 'ORDER DATA RESTORE ERROR';
+		}
+		$total_full_price = $order_data['usces_entry']['order']['total_full_price'];
+
+		/* A ProcessId may register one order only. The same return sent again is left to the duplicate check of order_processing(). */
+		$used_order_id = $this->get_order_id_by_link_process_id( $response_data['ProcessId'] );
+		if ( $used_order_id && (string) $usces->get_order_meta_value( 'trans_id', $used_order_id ) !== (string) $key ) {
+			return 'LINK RETURN VERIFY ERROR : PROCESS ID ALREADY USED ( order_id=' . $used_order_id . ' )';
+		}
+
+		$param_list                    = array();
+		$param_list['MerchantId']      = $acting_opts['merchant_id'];
+		$param_list['MerchantPass']    = $acting_opts['merchant_pass'];
+		$param_list['TransactionDate'] = $this->get_transaction_date();
+		$param_list['OperateId']       = '1Search';
+		$param_list['MerchantFree1']   = $key;
+		$param_list['MerchantFree2']   = $this->acting_flg_card;
+		$param_list['MerchantFree3']   = $this->merchantfree3;
+		$param_list['TenantId']        = $acting_opts['tenant_id'];
+		$param_list['ProcessId']       = $response_data['ProcessId'];
+		$param_list['ProcessPass']     = $response_data['ProcessPass'];
+		$search_data                   = $this->connection(
+			array(
+				'send_url'   => $acting_opts['send_url'],
+				'param_list' => $param_list,
+			)
+		);
+
+		if ( ! isset( $search_data['ResponseCd'] ) || 'NG' === $search_data['ResponseCd'] ) {
+			/* No answer from e-SCOTT. The shopper may have paid: check the transaction on the e-SCOTT merchant page. */
+			$result = 'LINK RETURN VERIFY ERROR : NO RESPONSE FROM E-SCOTT ( ProcessId=' . $response_data['ProcessId'] . ' )';
+		} elseif ( 'OK' !== $search_data['ResponseCd'] ) {
+			$result = 'LINK RETURN VERIFY ERROR : TRANSACTION NOT FOUND ( ' . $search_data['ResponseCd'] . ' )';
+		} elseif ( ! isset( $search_data['Amount'] ) || (int) round( (float) $search_data['Amount'] ) !== (int) round( (float) $total_full_price ) ) {
+			$result = 'LINK RETURN VERIFY ERROR : AMOUNT MISMATCH ( e-SCOTT ' . ( isset( $search_data['Amount'] ) ? $search_data['Amount'] : '-' ) . ', order ' . $total_full_price . ' )';
+		} else {
+			$result = true;
+		}
+
+		/**
+		 * Result of the verification of a return of the external link type.
+		 *
+		 * @param true|string $result        True when verified, otherwise the reason.
+		 * @param array       $response_data Decrypted return data.
+		 * @param array       $search_data   Response of 1Search.
+		 * @param array       $order_data    Order data saved at the confirmation page.
+		 */
+		return apply_filters( 'usces_filter_welcartpay_link_return_verified', $result, $response_data, $search_data, $order_data );
+	}
+
+	/**
+	 * Order ID registered with the ProcessId of the external link type.
+	 *
+	 * @param  string $process_id ProcessId.
+	 * @return int
+	 */
+	private function get_order_id_by_link_process_id( $process_id ) {
+		global $wpdb;
+
+		$order_id = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT order_id FROM {$wpdb->prefix}usces_order_meta WHERE meta_key = %s AND meta_value = %s LIMIT 1",
+				'wc_process_id',
+				$process_id
+			)
+		);
+		return (int) $order_id;
+	}
+
+	/**
+	 * Keep the ProcessId of the external link type on the registered order, so that it cannot register another order.
+	 *
+	 * @param array $response_data Decrypted return data.
+	 */
+	private function save_link_process_id( $response_data ) {
+		global $usces;
+
+		if ( empty( $response_data['ProcessId'] ) ) {
+			return;
+		}
+		$order_id = usces_get_order_id_by_trans_id( $response_data['MerchantFree1'] );
+		if ( $order_id && ! $this->get_order_id_by_link_process_id( $response_data['ProcessId'] ) ) {
+			$usces->set_order_meta_value( 'wc_process_id', $response_data['ProcessId'], $order_id );
+		}
+	}
+
+	/**
 	 * 入金通知処理および、三者間決済画面からのリダイレクト
 	 * usces_after_cart_instant
 	 */
@@ -1914,10 +2021,12 @@ jQuery(document).ready( function( $ ) {
 		/* 入金通知 */
 		if ( isset( $_REQUEST['MerchantFree1'] ) && isset( $_REQUEST['MerchantId'] ) && isset( $_REQUEST['TransactionId'] ) && isset( $_REQUEST['RecvNum'] ) && isset( $_REQUEST['NyukinDate'] ) &&
 			( isset( $_REQUEST['MerchantFree2'] ) && 'acting_welcart_conv' === wp_unslash( $_REQUEST['MerchantFree2'] ) ) ) {
-			$this->acting_notice_ip_guard( wp_unslash( $_REQUEST ) );
+			// The payment notice also carries the merchant password: it is not saved or logged.
+			$notice_data = $this->remove_echoed_secrets( wp_unslash( $_REQUEST ) );
+			$this->acting_notice_ip_guard( $notice_data );
 			$acting_opts = $this->get_acting_settings();
 			if ( $acting_opts['merchant_id'] === wp_unslash( $_REQUEST['MerchantId'] ) ) {
-				$response_data = wp_unslash( $_REQUEST );
+				$response_data = $notice_data;
 				$order_id      = usces_get_order_id_by_trans_id( $response_data['MerchantFree1'] );
 				if ( ! empty( $order_id ) ) {
 
@@ -1947,13 +2056,28 @@ jQuery(document).ready( function( $ ) {
 				$encryptvalue = openssl_decrypt( $_REQUEST['EncryptValue'], 'aes-128-cbc', $acting_opts['unionpay_key_aes'], false, $acting_opts['unionpay_key_iv'] );
 				if ( $encryptvalue ) {
 					parse_str( $encryptvalue, $response_data );
+					$response_data = $this->remove_echoed_secrets( $response_data );
 					if ( isset( $response_data['OperateId'] ) && isset( $response_data['ResponseCd'] ) && isset( $response_data['MerchantFree1'] ) &&
 						( isset( $response_data['MerchantFree2'] ) && 'acting_welcart_unionpay' === $response_data['MerchantFree2'] ) ) {
 						if ( 'OK' === $response_data['ResponseCd'] ) {
 							$order_data = usces_restore_order_acting_data( $response_data['MerchantFree1'] );
 							if ( ! empty( $order_data ) ) {
+								/* Register the order only when the order data is the one paid for ( the amount sent first with this key ). */
+								if ( ! $this->is_unionpay_order_paid( $response_data ) ) {
+									wp_redirect(
+										add_query_arg(
+											array(
+												'acting' => $this->acting_unionpay,
+												'acting_return' => 0,
+												'result' => 0,
+											),
+											USCES_CART_URL
+										)
+									);
+									exit();
+								}
 								$response_data['acting'] = $this->acting_unionpay;
-								$res                     = $usces->order_processing( $response_data );
+								$res                     = $usces->order_processing( $response_data, (string) $response_data['MerchantFree1'] );
 								if ( 'ordercompletion' === $res ) {
 									$_nonce = ( isset( $order_data['_nonce'] ) ) ? $order_data['_nonce'] : wp_create_nonce( $this->acting_flg_unionpay );
 									wp_redirect(
@@ -2045,9 +2169,11 @@ jQuery(document).ready( function( $ ) {
 
 				/* 外部リンク（三者間画面）決済 */
 			} else {
-				$encryptvalue = openssl_decrypt( $_REQUEST['EncryptValue'], 'aes-128-cbc', $acting_opts['key_aes'], false, $acting_opts['key_iv'] );
+				/* No key is set in the production environment. */
+				$encryptvalue = ( $this->has_cipher_key( $acting_opts ) ) ? openssl_decrypt( $_REQUEST['EncryptValue'], 'aes-128-cbc', $acting_opts['key_aes'], false, $acting_opts['key_iv'] ) : false;
 				if ( $encryptvalue ) {
 					parse_str( $encryptvalue, $response_data );
+					$response_data = $this->remove_echoed_secrets( $response_data );
 					if ( isset( $response_data['OperateId'] ) && isset( $response_data['ResponseCd'] ) && ( isset( $response_data['MerchantId'] ) && $acting_opts['merchant_id'] === $response_data['MerchantId'] ) ) {
 						$cancel = array( 'P51', 'P52', 'P55', 'P56', 'P62', 'P63', 'P64', 'P65', 'P69', 'P70' );
 						if ( isset( $response_data['MerchantFree1'] ) && ( isset( $response_data['MerchantFree2'] ) && 'acting_welcart_card' === $response_data['MerchantFree2'] ) ) {
@@ -2055,6 +2181,22 @@ jQuery(document).ready( function( $ ) {
 								/* 会員登録・会員変更 */
 								if ( '4MemAdd' === $response_data['OperateId'] || '4MemChg' === $response_data['OperateId'] ) {
 									$member = $usces->get_member();
+									/* Use the card member ID only when it is the logged-in member's. */
+									$kaiin_id = ( isset( $response_data['KaiinId'] ) ) ? $response_data['KaiinId'] : '';
+									if ( ! $this->is_own_kaiin_id( $member['ID'], $response_data['OperateId'], $kaiin_id ) ) {
+										$this->save_member_mismatch_log( $response_data );
+										wp_redirect(
+											add_query_arg(
+												array(
+													'acting'        => $this->acting_card,
+													'acting_return' => 0,
+													'result'        => 0,
+												),
+												USCES_CART_URL
+											)
+										);
+										exit();
+									}
 									$usces->set_member_meta_value( 'wcpay_member_id', $response_data['KaiinId'], $member['ID'] );
 									$usces->set_member_meta_value( 'wcpay_member_passwd', $response_data['KaiinPass'], $member['ID'] );
 
@@ -2106,10 +2248,34 @@ jQuery(document).ready( function( $ ) {
 
 									/* 決済 */
 								} else {
+									/* Confirm the payment with e-SCOTT before the order data is restored. */
+									$verified = $this->verify_link_return( $response_data );
+									if ( true !== $verified ) {
+										$log = array(
+											'acting' => $this->acting_card,
+											'key'    => $response_data['MerchantFree1'],
+											'result' => $verified,
+											'data'   => $response_data,
+										);
+										usces_save_order_acting_error( $log );
+										usces_log( '[WelcartPay] link return not verified : ' . $verified . ' key=' . $response_data['MerchantFree1'], 'acting_transaction.log' );
+										wp_redirect(
+											add_query_arg(
+												array(
+													'acting'        => $this->acting_card,
+													'acting_return' => 0,
+													'result'        => 0,
+												),
+												USCES_CART_URL
+											)
+										);
+										exit();
+									}
 									$order_data = usces_restore_order_acting_data( $response_data['MerchantFree1'] );
 									if ( ! empty( $order_data ) ) {
-										$res = $usces->order_processing( $response_data );
+										$res = $usces->order_processing( $response_data, (string) $response_data['MerchantFree1'] );
 										if ( 'ordercompletion' === $res ) {
+											$this->save_link_process_id( $response_data );
 											$_nonce = ( isset( $order_data['_nonce'] ) ) ? $order_data['_nonce'] : wp_create_nonce( $this->acting_flg_card );
 											wp_redirect(
 												add_query_arg(
@@ -2199,9 +2365,14 @@ jQuery(document).ready( function( $ ) {
 							if ( '4MemAdd' === $response_data['OperateId'] || '4MemChg' === $response_data['OperateId'] ) {
 								if ( 'OK' === $response_data['ResponseCd'] ) {
 									$member = $usces->get_member();
-									$usces->set_member_meta_value( 'wcpay_member_id', $response_data['KaiinId'], $member['ID'] );
-									$usces->set_member_meta_value( 'wcpay_member_passwd', $response_data['KaiinPass'], $member['ID'] );
-
+									/* Use the card member ID only when it is the logged-in member's. */
+									$kaiin_id = ( isset( $response_data['KaiinId'] ) ) ? $response_data['KaiinId'] : '';
+									if ( $this->is_own_kaiin_id( $member['ID'], $response_data['OperateId'], $kaiin_id ) ) {
+										$usces->set_member_meta_value( 'wcpay_member_id', $response_data['KaiinId'], $member['ID'] );
+										$usces->set_member_meta_value( 'wcpay_member_passwd', $response_data['KaiinPass'], $member['ID'] );
+									} else {
+										$this->save_member_mismatch_log( $response_data );
+									}
 								} elseif ( in_array( $response_data['ResponseCd'], $cancel ) ) { // phpcs:ignore
 
 								} else {
@@ -3791,6 +3962,22 @@ jQuery(document).ready( function( $ ) {
 			$rand             = $post_data['rand'];
 			$member           = $usces->get_member();
 
+			/* No key is set in the production environment. */
+			if ( ! $this->has_cipher_key( $acting_opts ) ) {
+				$this->save_cipher_key_error( $rand );
+				wp_redirect(
+					add_query_arg(
+						array(
+							'acting'        => $this->acting_card,
+							'acting_return' => 0,
+							'result'        => 0,
+						),
+						USCES_CART_URL
+					)
+				);
+				exit();
+			}
+
 			usces_save_order_acting_data( $rand );
 
 			$param_list = array();
@@ -3898,8 +4085,25 @@ jQuery(document).ready( function( $ ) {
 			parse_str( $post_query, $post_data );
 			$transaction_date = $this->get_transaction_date();
 			$rand             = $post_data['rand'];
+			$amount           = $usces_entries['order']['total_full_price'];
+
+			/*
+			 * The amount of the payment page is the one sent first with this transaction key.
+			 * Another amount with the same key is not sent: the order data would be overwritten while the first page can still be paid.
+			 * When the record has been deleted, the order data saved under the key has the amount sent first.
+			 */
+			$charge = USCES_ACTING_RETURN_GUARD::get_charge_record( $this->acting_unionpay, $rand );
+			$sent   = ( null !== $charge ) ? $charge['amount'] : USCES_ACTING_RETURN_GUARD::get_acting_data_total( $rand );
+			if ( null !== $sent && ! USCES_ACTING_RETURN_GUARD::is_same_amount( $sent, $amount ) ) {
+				USCES_ACTING_RETURN_GUARD::save_amount_log( $rand, 'AMOUNT MISMATCH (resend, sent ' . $sent . ', now ' . $amount . ')', $this->acting_unionpay );
+				wp_redirect( USCES_CART_URL );
+				exit();
+			}
 
 			usces_save_order_acting_data( $rand );
+			if ( null === $charge ) {
+				USCES_ACTING_RETURN_GUARD::save_charge_record( $this->acting_unionpay, $rand, $rand, $amount );
+			}
 
 			$data_list                    = array();
 			$data_list['MerchantPass']    = $acting_opts['merchant_pass'];
@@ -3908,7 +4112,7 @@ jQuery(document).ready( function( $ ) {
 			$data_list['MerchantFree2']   = $acting_flg;
 			$data_list['MerchantFree3']   = $this->merchantfree3;
 			$data_list['TenantId']        = $acting_opts['tenant_id'];
-			$data_list['Amount']          = $usces_entries['order']['total_full_price'];
+			$data_list['Amount']          = $amount;
 			$data_list['CurrencyId']      = '392'; /* JPY */
 			if ( ! empty( $acting_opts['unionpay_pagelanguage'] ) ) {
 				$data_list['PageLanguage'] = $acting_opts['unionpay_pagelanguage'];
@@ -4380,6 +4584,12 @@ jQuery(document).ready( function( $ ) {
 
 		/* 外部リンク（三者間画面） */
 		if ( 'link' === $acting_opts['card_activate'] ) {
+			/* No key is set in the production environment. */
+			if ( ! $this->has_cipher_key( $acting_opts ) ) {
+				$this->save_cipher_key_error( 'member_' . (int) $member['ID'] );
+				wp_redirect( USCES_MEMBER_URL );
+				exit();
+			}
 			$transaction_date = $this->get_transaction_date();
 			$home_url         = str_replace( 'http://', 'https://', home_url( '/' ) );
 			$redirecturl      = $home_url . '?page_id=' . USCES_MEMBER_NUMBER;
@@ -4425,7 +4635,7 @@ jQuery(document).ready( function( $ ) {
 
 			if ( 'on' === $acting_opts['quickpay'] ) {
 				if ( isset( $_POST['update'] ) ) {
-					check_admin_referer( 'member_update_settlement', 'wc_nonce' );
+					check_admin_referer( 'member_update_settlement_' . $member['ID'], 'wc_nonce' );
 					$verify_action = wel_verify_update_settlement( $member['ID'] );
 					if ( ! $verify_action ) {
 						$usces->error_message .= '<p>' . __( 'Update has been locked. Please contact the store administrator.', 'usces' ) . '</p>';
@@ -4436,15 +4646,15 @@ jQuery(document).ready( function( $ ) {
 							$done_message = __( 'Successfully updated.', 'usces' );
 						} else {
 							$usces->error_message .= '<p>' . __( 'Credit card information is not appropriate.', 'usces' ) . '</p>';
-							$cardno                = filter_input( INPUT_POST, 'cardno', FILTER_DEFAULT );
-							$seccd                 = filter_input( INPUT_POST, 'seccd', FILTER_DEFAULT );
+							$cardno                = preg_replace( '/[^0-9]/', '', (string) filter_input( INPUT_POST, 'cardno', FILTER_DEFAULT ) );
+							$seccd                 = preg_replace( '/[^0-9]/', '', (string) filter_input( INPUT_POST, 'seccd', FILTER_DEFAULT ) );
 							$expyy                 = filter_input( INPUT_POST, 'expyy', FILTER_DEFAULT );
 							$expmm                 = filter_input( INPUT_POST, 'expmm', FILTER_DEFAULT );
 							$cardname              = filter_input( INPUT_POST, 'cardname', FILTER_DEFAULT );
 						}
 					}
 				} elseif ( isset( $_POST['register'] ) ) {
-					check_admin_referer( 'member_update_settlement', 'wc_nonce' );
+					check_admin_referer( 'member_update_settlement_' . $member['ID'], 'wc_nonce' );
 					$verify_action = wel_verify_update_settlement( $member['ID'] );
 					if ( ! $verify_action ) {
 						$usces->error_message .= '<p>' . __( 'Update has been locked. Please contact the store administrator.', 'usces' ) . '</p>';
@@ -4455,8 +4665,8 @@ jQuery(document).ready( function( $ ) {
 							$register     = false;
 						} else {
 							$usces->error_message .= '<p>' . __( 'Credit card information is not appropriate.', 'usces' ) . '</p>';
-							$cardno                = filter_input( INPUT_POST, 'cardno', FILTER_DEFAULT );
-							$seccd                 = filter_input( INPUT_POST, 'seccd', FILTER_DEFAULT );
+							$cardno                = preg_replace( '/[^0-9]/', '', (string) filter_input( INPUT_POST, 'cardno', FILTER_DEFAULT ) );
+							$seccd                 = preg_replace( '/[^0-9]/', '', (string) filter_input( INPUT_POST, 'seccd', FILTER_DEFAULT ) );
 							$expyy                 = filter_input( INPUT_POST, 'expyy', FILTER_DEFAULT );
 							$expmm                 = filter_input( INPUT_POST, 'expmm', FILTER_DEFAULT );
 							$cardname              = filter_input( INPUT_POST, 'cardname', FILTER_DEFAULT );
@@ -4487,14 +4697,14 @@ jQuery(document).ready( function( $ ) {
 					$html            .= '
 						<tr>
 							<th scope="row">' . __( 'card number', 'usces' ) . '</th>
-							<td colspan="2"><input name="cardno" id="cardno" type="tel" value="' . $cardno . '" />' . $cardno_attention . '</td>
+							<td colspan="2"><input name="cardno" id="cardno" type="tel" value="' . esc_attr( $cardno ) . '" />' . $cardno_attention . '</td>
 						</tr>';
 					if ( 'on' === $acting_opts['seccd'] ) {
 						$seccd_attention = apply_filters( 'usces_filter_seccd_attention', __( '(Single-byte numbers only)', 'usces' ) );
 						$html           .= '
 						<tr>
 							<th scope="row">' . __( 'security code', 'usces' ) . '</th>
-							<td colspan="2"><input name="seccd" id="seccd" type="tel" value="' . $seccd . '" />' . $seccd_attention . '</td>
+							<td colspan="2"><input name="seccd" id="seccd" type="tel" value="' . esc_attr( $seccd ) . '" />' . $seccd_attention . '</td>
 						</tr>';
 					}
 					$html .= '
@@ -4636,7 +4846,7 @@ jQuery.event.add( window, "load", function() {
 			<input type="button" name="back" value="<?php esc_attr_e( 'Back to the member page.', 'usces' ); ?>" onclick="location.href='<?php echo esc_url( USCES_MEMBER_URL ); ?>'" />
 			<input type="button" name="top" value="<?php esc_attr_e( 'Back to the top page.', 'usces' ); ?>" onclick="location.href='<?php echo esc_url( home_url() ); ?>'" />
 		</div>
-				<?php wp_nonce_field( 'member_update_settlement', 'wc_nonce' ); ?>
+				<?php wp_nonce_field( 'member_update_settlement_' . $member['ID'], 'wc_nonce' ); ?>
 	</form>
 	<div class="footer_explanation"></div>
 	</div><!-- end of memberinfo -->
@@ -6193,6 +6403,71 @@ jQuery.event.add( window, "load", function() {
 	}
 
 	/**
+	 * Remove the secret values that e-SCOTT sends back in the return of the three-party screen ( EncryptValue )
+	 * and in the payment notice of the online payment ( conv ).
+	 * The merchant password returned by e-SCOTT is not used ( the settings are used ), so it is removed
+	 * before the values are saved to the order data, the payment history, the member data or the log file.
+	 *
+	 * @param  mixed $response_data Decrypted return data.
+	 * @return mixed
+	 */
+	private function remove_echoed_secrets( $response_data ) {
+		if ( is_array( $response_data ) ) {
+			unset( $response_data['MerchantPass'] );
+		}
+		return $response_data;
+	}
+
+	/**
+	 * Whether the order data restored in the session is the one paid for with UnionPay.
+	 * The amount paid is the one recorded when the payment page was requested ( acting_processing() ),
+	 * and the amount in the return when e-SCOTT returns one.
+	 *
+	 * @param  array $response_data Decrypted return data.
+	 * @return bool False when the order must not be registered.
+	 */
+	private function is_unionpay_order_paid( $response_data ) {
+		$key     = $response_data['MerchantFree1'];
+		$amounts = array();
+		$charge  = USCES_ACTING_RETURN_GUARD::get_charge_record( $this->acting_unionpay, $key );
+		if ( null === $charge ) {
+			/* The record is kept for one day. */
+			USCES_ACTING_RETURN_GUARD::save_amount_log( $key, 'CHARGE RECORD NOT FOUND: ORDER NOT REGISTERED', $this->acting_unionpay );
+			return false;
+		}
+		$amounts[] = $charge['amount'];
+		if ( isset( $response_data['Amount'] ) && is_scalar( $response_data['Amount'] ) && '' !== (string) $response_data['Amount'] ) {
+			$amounts[] = $response_data['Amount'];
+		}
+		foreach ( $amounts as $amount ) {
+			if ( ! USCES_ACTING_RETURN_GUARD::is_session_paid_amount( $amount ) ) {
+				USCES_ACTING_RETURN_GUARD::save_amount_log( $key, 'CART CHANGED AFTER PAYMENT: ORDER NOT REGISTERED (paid ' . $amount . ')', $this->acting_unionpay );
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Save the error log when the card member ID of the member registration or change is not the logged-in member's.
+	 * The card member password is not saved.
+	 *
+	 * @param array $response_data Decrypted return data ( without the merchant password ).
+	 */
+	private function save_member_mismatch_log( $response_data ) {
+		unset( $response_data['KaiinPass'] );
+		$operate_id = ( isset( $response_data['OperateId'] ) && is_scalar( $response_data['OperateId'] ) ) ? (string) $response_data['OperateId'] : '';
+		usces_save_order_acting_error(
+			array(
+				'acting' => $this->acting_card,
+				'key'    => ( isset( $response_data['MerchantFree1'] ) && is_scalar( $response_data['MerchantFree1'] ) ) ? (string) $response_data['MerchantFree1'] : '',
+				'result' => 'MEMBER MISMATCH (' . $operate_id . ')',
+				'data'   => $response_data,
+			)
+		);
+	}
+
+	/**
 	 * 決済履歴ログ出力
 	 *
 	 * @param  array  $log Log data.
@@ -6614,6 +6889,12 @@ jQuery.event.add( window, "load", function() {
 	 */
 	public function atodene_upload() {
 		if ( isset( $_POST['page'] ) && 'atodene_results_csv' === wp_unslash( $_POST['page'] ) && isset( $_POST['action'] ) && 'atodene_upload' === wp_unslash( $_POST['action'] ) ) {
+			// Check the capability and the nonce.
+			if ( ! current_user_can( 'wel_manage_order' ) ) {
+				wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+			}
+			check_admin_referer( 'atodene_upload', 'wc_nonce' );
+
 			$path     = WP_CONTENT_DIR . '/uploads/';
 			$workfile = $_FILES['atodene_upcsv']['tmp_name'];
 			if ( ! is_uploaded_file( $workfile ) ) {
@@ -6702,6 +6983,7 @@ jQuery.event.add( window, "load", function() {
 				break;
 			case 'upload_atodene_results':
 				if ( isset( $_GET['atodene_upfile'] ) && ! WCUtils::is_blank( wp_unslash( $_GET['atodene_upfile'] ) ) ) {
+					check_admin_referer( 'order_list', 'wc_nonce' );
 					$res                   = $this->upload_atodene_results();
 					$_GET['usces_status']  = ( isset( $res['status'] ) ) ? $res['status'] : '';
 					$_GET['usces_message'] = ( isset( $res['message'] ) ) ? $res['message'] : '';
@@ -6738,6 +7020,7 @@ jQuery.event.add( window, "load", function() {
 				<p><input name="atodene_uploadcsv" type="submit" class="button" value="<?php esc_attr_e( 'Start of capture', 'usces' ); ?>" /></p>
 				<input name="page" type="hidden" value="atodene_results_csv" />
 				<input name="action" type="hidden" value="atodene_upload" />
+				<?php wp_nonce_field( 'atodene_upload', 'wc_nonce' ); ?>
 			</form>
 		</div>
 		<?php
@@ -7141,7 +7424,8 @@ jQuery.event.add( window, "load", function() {
 		$path = WP_CONTENT_DIR . '/uploads/';
 
 		if ( isset( $_GET['atodene_upfile'] ) && ! WCUtils::is_blank( filter_input( INPUT_GET, 'atodene_upfile', FILTER_DEFAULT ) ) && isset( $_GET['order_action'] ) && 'upload_atodene_results' === filter_input( INPUT_GET, 'order_action', FILTER_DEFAULT ) ) {
-			$file_name       = urldecode( filter_input( INPUT_GET, 'atodene_upfile' ) );
+			// Only a file name in the uploads folder is allowed ( no path ).
+			$file_name       = basename( urldecode( filter_input( INPUT_GET, 'atodene_upfile' ) ) );
 			$decode_filename = base64_decode( $file_name );
 			if ( ! file_exists( $path . $file_name ) ) {
 				$res['status']  = 'error';

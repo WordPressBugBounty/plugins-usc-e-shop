@@ -1364,6 +1364,45 @@ function wel_check_credit_security() {
 }
 
 /**
+ * Keep the card token checked on the payment page. Only a hash is kept.
+ *
+ * @param string $acting Settlement module ID.
+ * @param string $token  Card token.
+ */
+function wel_keep_credit_token( $acting, $token ) {
+	if ( ! is_string( $token ) || '' === $token ) {
+		return;
+	}
+	if ( ! isset( $_SESSION['usces_credit_token'] ) || ! is_array( $_SESSION['usces_credit_token'] ) ) {
+		$_SESSION['usces_credit_token'] = array();
+	}
+	$_SESSION['usces_credit_token'][ $acting ] = hash( 'sha256', $token );
+}
+
+/**
+ * Check credit security for the card token sent to the settlement company.
+ * The token kept on the payment page is not counted again.
+ *
+ * @param string $acting Settlement module ID.
+ * @param string $token  Card token.
+ * @return bool
+ */
+function wel_check_credit_token( $acting, $token ) {
+	if ( ! is_string( $token ) || '' === $token ) {
+		return true;
+	}
+	$kept = ( isset( $_SESSION['usces_credit_token'][ $acting ] ) && is_string( $_SESSION['usces_credit_token'][ $acting ] ) ) ? $_SESSION['usces_credit_token'][ $acting ] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Values written by wel_keep_credit_token() only.
+	if ( '' !== $kept && hash_equals( $kept, hash( 'sha256', $token ) ) ) {
+		return true;
+	}
+	if ( ! wel_check_credit_security() ) {
+		return false;
+	}
+	wel_keep_credit_token( $acting, $token );
+	return true;
+}
+
+/**
  * Credit card input log clearup.
  */
 function wel_clearup_log_credit_input() {

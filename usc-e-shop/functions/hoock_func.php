@@ -115,13 +115,20 @@ function usces_restore_acting_session_from_store() {
 	$rand = '';
 	// The member is restored only for a notification that registers the order.
 	$restore_member = false;
+	// The saved order data is restored here only for a request from the settlement company.
+	// The browser return uses its own session, or the restore token of the return URL ( usces_recovery_session_data() ).
+	$source = '';
 	if ( isset( $_POST['X-TRANID'] ) && ! isset( $_POST['OPT'] ) && isset( $_POST['X-S_TORIHIKI_NO'] ) ) {
+		$source = 'remise_card';
 		/* remise: 決済成功時（X-ERRLEVEL == 0）のみ復元 */
 		if ( isset( $_POST['X-ERRLEVEL'] ) && 0 == $_POST['X-ERRLEVEL'] ) {
 			$rand = wp_unslash( $_POST['X-S_TORIHIKI_NO'] );
+			// The card notice of a purchase may register the order ( not the card update, whose number starts with "0000000" ).
+			$restore_member = ( is_string( $rand ) && '0000000' !== substr( $rand, 0, 7 ) );
 		}
 	} elseif ( isset( $_POST['SID'] ) && isset( $_POST['FUKA'] ) && isset( $_POST['CVS'] ) ) {
 		/* digitalcheck_card / digitalcheck_conv */
+		$source         = 'digitalcheck';
 		$rand           = wp_unslash( $_POST['SID'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$fuka           = substr( wp_unslash( $_POST['FUKA'] ), 0, 24 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$restore_member = ( ( 'acting_digitalcheck_card' === $fuka && isset( $_POST['SEQ'] ) ) || ( 'acting_digitalcheck_conv' === $fuka && isset( $_POST['SHNO'] ) && ! isset( $_POST['SEQ'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -129,11 +136,17 @@ function usces_restore_acting_session_from_store() {
 		/* AnotherLane: 通知は $_REQUEST（GET/POST 両様）。旧 usces_action_acting_construct の
 		 * $_GET['uscesid']=$datas['sesid'] ブリッジの置き換え。KickType サーバー通知で order_processing()
 		 * がカートを読む前にここで DBストアから復元する。 */
+		$source         = 'anotherlane';
 		$rand           = wp_unslash( $_REQUEST['rand'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$restore_member = ( isset( $_REQUEST['KickType'] ) && isset( $_REQUEST['TransactionId'] ) && isset( $_REQUEST['Result'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	}
 
-	if ( '' === $rand ) {
+	if ( ! is_string( $rand ) || '' === $rand ) {
+		return;
+	}
+
+	if ( ! usces_is_acting_restore_source_allowed( $source ) ) {
+		usces_log( 'acting session not restored ( not a notice of the settlement company ) : ' . $source, 'acting_transaction.log' );
 		return;
 	}
 
@@ -185,10 +198,93 @@ function usces_restore_acting_session_from_store() {
 }
 
 /**
+ * Whether the request may restore the saved order data for a settlement notification.
+ * Remise and PaymentFor: the source address is one of the notice servers of the settlement company.
+ * AnotherLane: the KickType notice of the site, from its notice servers when their addresses are set
+ * ( not known yet: ANOTHERLANE_SETTLEMENT::is_acting_notice_ip_allowed() ).
+ *
+ * @since 2.12.10
+ * @param string $source 'remise_card', 'digitalcheck' or 'anotherlane'.
+ * @return bool
+ */
+function usces_is_acting_restore_source_allowed( $source ) {
+	$allowed = false;
+	if ( 'remise_card' === $source && class_exists( 'REMISE_SETTLEMENT' ) ) {
+		$allowed = REMISE_SETTLEMENT::get_instance()->is_acting_notice_ip_allowed( 'remise_card' );
+	} elseif ( 'digitalcheck' === $source && class_exists( 'DIGITALCHECK_SETTLEMENT' ) ) {
+		$allowed = DIGITALCHECK_SETTLEMENT::get_instance()->is_acting_notice_ip_allowed();
+	} elseif ( 'anotherlane' === $source && class_exists( 'ANOTHERLANE_SETTLEMENT' ) ) {
+		$allowed = ANOTHERLANE_SETTLEMENT::get_instance()->is_restorable_notice();
+	}
+	/**
+	 * Filters whether the request may restore the saved order data for a settlement notification.
+	 *
+	 * @since 2.12.10
+	 * @param bool   $allowed Whether it may restore.
+	 * @param string $source  'remise_card', 'digitalcheck' or 'anotherlane'.
+	 */
+	return (bool) apply_filters( 'usces_filter_acting_restore_source_allowed', $allowed, $source );
+}
+
+/**
  * Remove the member restored for a settlement notification from the session.
  */
 function usces_clear_restored_member_session() {
 	unset( $_SESSION['usces_member'] );
+}
+
+/**
+ * Order ID of the Remise card order with the transaction number ( S_TORIHIKI_NO ).
+ *
+ * @param  string $torihiki_no Transaction number.
+ * @return int
+ */
+function usces_get_remise_card_order_id( $torihiki_no ) {
+	global $wpdb;
+
+	if ( '' === (string) $torihiki_no ) {
+		return 0;
+	}
+	return (int) $wpdb->get_var( $wpdb->prepare( "SELECT `order_id` FROM {$wpdb->prefix}usces_order_meta WHERE `meta_key` = %s AND `meta_value` = %s", 'settlement_id', $torihiki_no ) );
+}
+
+/**
+ * Keep a mark that the verified Remise card notice arrived before the order was registered,
+ * then look for the order again ( the browser return may have registered it in the meantime ).
+ *
+ * @param  string $torihiki_no Transaction number.
+ * @param  array  $data        Notice data.
+ * @return void
+ */
+function usces_remise_card_keep_paid_notice( $torihiki_no, $data ) {
+	USCES_ACTING_RETURN_GUARD::save_paid_notice( 'remise_card', $torihiki_no, $data );
+	$order_id = usces_get_remise_card_order_id( $torihiki_no );
+	if ( $order_id && USCES_ACTING_RETURN_GUARD::consume_paid_notice( 'remise_card', $torihiki_no ) ) {
+		USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $torihiki_no );
+	}
+}
+
+/**
+ * Member ID of the order that a Remise card notice belongs to, from the order data saved at the confirmation page.
+ * The notice comes from the settlement company's server, so no member is logged in while it is processed.
+ * The order data is kept after the order is registered, so it is found whether the notice or the browser return comes first.
+ *
+ * @param  string $rand Transaction number ( X-S_TORIHIKI_NO ).
+ * @return int Member ID, or 0 for a guest order or when the order data is not found.
+ */
+function usces_get_remise_notice_member_id( $rand ) {
+	if ( ! is_string( $rand ) || '' === $rand ) {
+		return 0;
+	}
+	$datas = usces_get_order_acting_data( $rand );
+	if ( empty( $datas ) || empty( $datas['order_data'] ) ) {
+		return 0;
+	}
+	$order_data = wel_safe_maybe_unserialize( $datas['order_data'] );
+	if ( ! is_array( $order_data ) || empty( $order_data['member_id'] ) ) {
+		return 0;
+	}
+	return (int) $order_data['member_id'];
 }
 
 /**
@@ -230,6 +326,35 @@ function usces_acting_notice_ip_allowed( $remote_addr, $allowed ) {
 }
 
 /**
+ * Whether the total ( ta ) in a payment notice of ROBOT PAYMENT can be accepted for the order.
+ * A different total is logged and not accepted.
+ *
+ * @param  int    $order_id Order ID.
+ * @param  string $acting   Acting name.
+ * @param  string $cod      Transaction number.
+ * @param  array  $data     Notice data.
+ * @return bool
+ */
+function usces_jpayment_notice_amount_accepted( $order_id, $acting, $cod, $data ) {
+	if ( ! isset( $data['ta'] ) || ! is_scalar( $data['ta'] ) || '' === trim( (string) $data['ta'] ) ) {
+		return true;
+	}
+	$expected       = USCES_ACTING_RETURN_GUARD::get_order_total_price( $order_id );
+	$amount_matched = USCES_ACTING_RETURN_GUARD::is_amount_matched( trim( (string) $data['ta'] ), $expected );
+	if ( true === $amount_matched ) {
+		return true;
+	}
+	$log = array(
+		'acting' => $acting,
+		'key'    => $cod,
+		'result' => ( false === $amount_matched ) ? 'AMOUNT MISMATCH (notice ' . $data['ta'] . ', order ' . $expected . ')' : 'AMOUNT NOT CHECKED',
+		'data'   => $data,
+	);
+	usces_save_order_acting_error( $log );
+	return ( false !== $amount_matched );
+}
+
+/**
  * Settlement Result Notification Processing.
  * usces_after_cart_instant
  */
@@ -238,10 +363,16 @@ function usces_action_acting_transaction() {
 
 	/* remise_card */
 	if ( isset( $_POST['X-TRANID'] ) && ! isset( $_POST['OPT'] ) ) {
+		// The browser return is not a notice: leave it to the return processing ( and never reject the shopper's browser below ).
+		if ( isset( $_GET['acting_return'] ) && isset( $_GET['acting'] ) && 'remise_card' === $_GET['acting'] ) {
+			return;
+		}
 		$data = array();
 		foreach ( $_POST as $key => $value ) {
 			$data[ $key ] = mb_convert_encoding( $value, 'UTF-8', 'SJIS' );
 		}
+		// The card notice changes the payment status and the member's card data: accept it only from the settlement company.
+		REMISE_SETTLEMENT::get_instance()->acting_notice_ip_guard( $data, 'remise_card' );
 		/* 決済エラーの場合は、エラーログを残してdie */
 		if ( 0 != $data['X-ERRLEVEL'] ) {
 			$log = array(
@@ -261,14 +392,46 @@ function usces_action_acting_transaction() {
 		/* カード情報更新 */
 		if ( '0000000' === substr( $rand, 0, 7 ) ) { /* card up */
 			usces_log( 'remise card_update : ' . print_r( $data, true ), 'acting_transaction.log' );
-			if ( isset( $_POST['X-AC_S_KAIIN_NO'] ) ) {
+			$update_ac_no    = ( isset( $_POST['X-AC_S_KAIIN_NO'] ) ) ? sanitize_text_field( wp_unslash( $_POST['X-AC_S_KAIIN_NO'] ) ) : null;
+			$update_rejected = '';
+			if ( null !== $update_ac_no ) {
+				// Card update of WCEX DLSeller: S_TORIHIKI_NO is "0000000" + the random number saved by save_order_acting_data(),
+				// and AC_S_KAIIN_NO is the member ID. Accept it only when the saved record belongs to the same member, and only once.
+				if ( '' === $update_ac_no || ! ctype_digit( $update_ac_no ) || 0 === (int) $update_ac_no ) {
+					$update_rejected = 'CARD UPDATE INVALID MEMBER';
+				} elseif ( ! REMISE_SETTLEMENT::consume_dlseller_card_update_request( $rand, (int) $update_ac_no ) ) {
+					$update_rejected = 'CARD UPDATE NOT REQUESTED';
+				}
+			} else {
+				// Card update on the member page: S_TORIHIKI_NO is "0000000" + member ID.
+				// Accept it only for the member who started the card update, and only once.
+				$update_member_id = substr( $rand, 7 );
+				if ( '' === $update_member_id || ! ctype_digit( $update_member_id ) || 0 === (int) $update_member_id ) {
+					$update_rejected = 'CARD UPDATE INVALID MEMBER';
+				} elseif ( ! REMISE_SETTLEMENT::consume_card_update_request( (int) $update_member_id ) ) {
+					$update_rejected = 'CARD UPDATE NOT REQUESTED';
+				}
+			}
+			if ( '' !== $update_rejected ) {
+				$log = array(
+					'acting' => 'remise_card',
+					'key'    => $rand,
+					'result' => $update_rejected,
+					'data'   => $data,
+				);
+				usces_save_order_acting_error( $log );
+				// Answer as received, so that Remise does not send the notice again.
+				$status = ( isset( $_POST['CARIER_TYPE'] ) ) ? '900' : '800';
+				die( '<SDBKDATA>STATUS=' . $status . '</SDBKDATA>' );
+			}
+			if ( null !== $update_ac_no ) {
 				if ( isset( $_POST['X-EXPIRE'] ) ) {
 					$expire      = wp_unslash( $_POST['X-EXPIRE'] );
 					$limitofcard = substr( $expire, 0, 2 ) . '/' . substr( $expire, 2, 2 );
-					$usces->set_member_meta_value( 'limitofcard', $limitofcard, wp_unslash( $_POST['X-AC_S_KAIIN_NO'] ) );
+					$usces->set_member_meta_value( 'limitofcard', $limitofcard, (int) $update_ac_no );
 				}
 				if ( isset( $_POST['X-PARTOFCARD'] ) ) {
-					$usces->set_member_meta_value( 'partofcard', wp_unslash( $_POST['X-PARTOFCARD'] ), wp_unslash( $_POST['X-AC_S_KAIIN_NO'] ) );
+					$usces->set_member_meta_value( 'partofcard', wp_unslash( $_POST['X-PARTOFCARD'] ), (int) $update_ac_no );
 				}
 			} elseif ( isset( $_POST['X-PAYQUICKID'] ) ) {
 				$member_id = substr( $rand, 7 );
@@ -289,6 +452,59 @@ function usces_action_acting_transaction() {
 			die( '<SDBKDATA>STATUS=' . $status . '</SDBKDATA>' );
 		}
 
+		$status      = ( isset( $_POST['CARIER_TYPE'] ) ) ? '900' : '800';
+		$torihiki_no = sanitize_text_field( $rand );
+
+		// When the notice has the amount, it must be the total saved on the confirmation page.
+		$notice_amount = REMISE_SETTLEMENT::get_notice_amount( $data, array( 'X-TOTAL' ) );
+		if ( null !== $notice_amount ) {
+			$expected       = USCES_ACTING_RETURN_GUARD::get_acting_data_total( $torihiki_no );
+			$amount_matched = USCES_ACTING_RETURN_GUARD::is_amount_matched( $notice_amount, $expected );
+			if ( true !== $amount_matched ) {
+				$log = array(
+					'acting' => 'remise_card',
+					'key'    => $torihiki_no,
+					'result' => ( false === $amount_matched ) ? 'AMOUNT MISMATCH (notice ' . $notice_amount . ', order ' . $expected . ')' : 'AMOUNT NOT CHECKED',
+					'data'   => $data,
+				);
+				usces_save_order_acting_error( $log );
+			}
+			if ( false === $amount_matched ) {
+				die( '<SDBKDATA>STATUS=' . $status . '</SDBKDATA>' );
+			}
+		}
+
+		// The payment is confirmed by this notice ( verified source and amount ).
+		USCES_ACTING_RETURN_GUARD::set_verified_notice();
+		usces_log( 'remise card transaction : ' . wp_unslash( $_POST['X-TRANID'] ), 'acting_transaction.log' );
+
+		// No member is logged in while this notice ( from the settlement company's server ) is processed,
+		// so save the card data to the member of the order saved at the confirmation page.
+		// Without that member ( a guest order ), the logged-in member is used as before.
+		$notice_member_id = usces_get_remise_notice_member_id( $rand );
+		$notice_member_id = ( 0 < $notice_member_id ) ? $notice_member_id : '';
+		if ( isset( $_POST['X-PAYQUICKID'] ) ) {
+			$usces->set_member_meta_value( 'remise_pcid', wp_unslash( $_POST['X-PAYQUICKID'] ), $notice_member_id );
+		}
+		if ( isset( $_POST['X-AC_MEMBERID'] ) ) {
+			$usces->set_member_meta_value( 'remise_memid', wp_unslash( $_POST['X-AC_MEMBERID'] ), $notice_member_id );
+		}
+		if ( isset( $_POST['X-EXPIRE'] ) ) {
+			$expire      = wp_unslash( $_POST['X-EXPIRE'] );
+			$limitofcard = substr( $expire, 0, 2 ) . '/' . substr( $expire, 2, 2 );
+			$usces->set_member_meta_value( 'limitofcard', $limitofcard, $notice_member_id );
+		}
+		if ( isset( $_POST['X-PARTOFCARD'] ) ) {
+			$usces->set_member_meta_value( 'partofcard', wp_unslash( $_POST['X-PARTOFCARD'] ), $notice_member_id );
+		}
+
+		// The browser return has already registered the order: remove "pending".
+		$order_id = usces_get_remise_card_order_id( $torihiki_no );
+		if ( $order_id ) {
+			USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $torihiki_no );
+			die( '<SDBKDATA>STATUS=' . $status . '</SDBKDATA>' );
+		}
+
 		$cart = $usces->cart->get_cart();
 		/* カートが無い（セッションが無い）場合、エラーログを残し、ルミーズにはerrorを返却 */
 		if ( empty( $cart ) ) {
@@ -300,26 +516,31 @@ function usces_action_acting_transaction() {
 				'data'   => wp_unslash( $_POST ),
 			);
 			usces_save_order_acting_error( $log );
+			// Keep a mark so that the order registered by the browser return is confirmed.
+			usces_remise_card_keep_paid_notice( $torihiki_no, $data );
 			die( 'SESSION TIME OUT' );
 
 			/* セッションが存在する場合は、STATUSを返却 */
 		} else {
-			if ( isset( $_POST['X-PAYQUICKID'] ) ) {
-				$usces->set_member_meta_value( 'remise_pcid', wp_unslash( $_POST['X-PAYQUICKID'] ) );
+			// The browser has not returned yet: register the order here ( with no payment status ).
+			$usces->order_processing();
+			$order_id = usces_get_remise_card_order_id( $torihiki_no );
+			if ( $order_id ) {
+				// The browser return finds the order by X-TRANID ( the notice URL may not carry the acting value ).
+				if ( ! $usces->get_order_meta_value( 'trans_id', $order_id ) && isset( $_POST['X-TRANID'] ) ) {
+					$usces->set_order_meta_value( 'trans_id', sanitize_text_field( wp_unslash( $_POST['X-TRANID'] ) ), $order_id );
+				}
+				USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $torihiki_no );
+			} else {
+				$log = array(
+					'acting' => 'remise_card',
+					'key'    => $torihiki_no,
+					'result' => 'ORDER DATA REGISTERED ERROR',
+					'data'   => $data,
+				);
+				usces_save_order_acting_error( $log );
+				usces_remise_card_keep_paid_notice( $torihiki_no, $data );
 			}
-			if ( isset( $_POST['X-AC_MEMBERID'] ) ) {
-				$usces->set_member_meta_value( 'remise_memid', wp_unslash( $_POST['X-AC_MEMBERID'] ) );
-			}
-			if ( isset( $_POST['X-EXPIRE'] ) ) {
-				$expire      = wp_unslash( $_POST['X-EXPIRE'] );
-				$limitofcard = substr( $expire, 0, 2 ) . '/' . substr( $expire, 2, 2 );
-				$usces->set_member_meta_value( 'limitofcard', $limitofcard );
-			}
-			if ( isset( $_POST['X-PARTOFCARD'] ) ) {
-				$usces->set_member_meta_value( 'partofcard', wp_unslash( $_POST['X-PARTOFCARD'] ) );
-			}
-			usces_log( 'remise card transaction : ' . wp_unslash( $_POST['X-TRANID'] ), 'acting_transaction.log' );
-			$status = ( isset( $_POST['CARIER_TYPE'] ) ) ? '900' : '800';
 			die( '<SDBKDATA>STATUS=' . $status . '</SDBKDATA>' );
 		}
 
@@ -346,6 +567,25 @@ function usces_action_acting_transaction() {
 			usces_save_order_acting_error( $log );
 			usces_log( 'remise conv error1 : ' . print_r( $data, true ), 'acting_transaction.log' );
 			die( 'error1' );
+		}
+
+		// When the notice has the amount, it must be the order total.
+		$notice_amount = REMISE_SETTLEMENT::get_notice_amount( $data, array( 'TOTAL' ) );
+		if ( null !== $notice_amount ) {
+			$expected       = USCES_ACTING_RETURN_GUARD::get_order_total_price( $order_id );
+			$amount_matched = USCES_ACTING_RETURN_GUARD::is_amount_matched( $notice_amount, $expected );
+			if ( true !== $amount_matched ) {
+				$log = array(
+					'acting' => 'remise_conv',
+					'key'    => sanitize_text_field( wp_unslash( $_POST['S_TORIHIKI_NO'] ) ),
+					'result' => ( false === $amount_matched ) ? 'AMOUNT MISMATCH (notice ' . $notice_amount . ', order ' . $expected . ')' : 'AMOUNT NOT CHECKED',
+					'data'   => wp_unslash( $_POST ),
+				);
+				usces_save_order_acting_error( $log );
+			}
+			if ( false === $amount_matched ) {
+				die( '<SDBKDATA>STATUS=800</SDBKDATA>' );
+			}
 		}
 
 		$res = usces_change_order_receipt( $order_id, 'receipted' );
@@ -383,6 +623,39 @@ function usces_action_acting_transaction() {
 
 		/* jpayment_card */
 	} elseif ( isset( $_REQUEST['acting'] ) && 'jpayment_card' == $_REQUEST['acting'] ) {
+		// The card notice ( kickback ) comes in the same form as the browser return; only the settlement company's servers are handled here.
+		// The request is not stopped: the return processing that follows answers with the page, as the settlement company requires.
+		$cod = ( isset( $_GET['cod'] ) && is_string( $_GET['cod'] ) ) ? sanitize_text_field( wp_unslash( $_GET['cod'] ) ) : '';
+		if ( '' !== $cod && isset( $_GET['rst'] ) && 1 === (int) $_GET['rst'] && JPAYMENT_SETTLEMENT::get_instance()->is_notice_from_settlement() ) {
+			$amount_matched = JPAYMENT_SETTLEMENT::get_instance()->is_kickback_amount_matched( $cod );
+			if ( true !== $amount_matched ) {
+				$log = array(
+					'acting' => 'jpayment_card',
+					'key'    => $cod,
+					'result' => ( false === $amount_matched ) ? 'AMOUNT MISMATCH (notice ' . ( isset( $_GET['ta'] ) ? sanitize_text_field( wp_unslash( $_GET['ta'] ) ) : '' ) . ')' : 'AMOUNT NOT CHECKED',
+					'data'   => wp_unslash( $_GET ),
+				);
+				usces_save_order_acting_error( $log );
+			}
+			if ( false !== $amount_matched ) {
+				// The payment is confirmed by this kickback ( verified source and amount ).
+				// The order registered in this request ( the return processing that follows ) has no payment status.
+				USCES_ACTING_RETURN_GUARD::set_verified_notice();
+				$order_id = $wpdb->get_var( $wpdb->prepare( "SELECT `order_id` FROM {$wpdb->prefix}usces_order_meta WHERE `meta_key` = %s AND `meta_value` = %s", 'settlement_id', $cod ) );
+				if ( $order_id ) {
+					// The browser has already returned: remove "pending".
+					USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $cod );
+				} else {
+					// No order yet: the mark is used when the order is registered ( in this request, or by the browser return ).
+					USCES_ACTING_RETURN_GUARD::save_paid_notice( 'jpayment_card', $cod, wp_unslash( $_GET ) );
+					// The browser return may have registered the order in the meantime.
+					$order_id = $wpdb->get_var( $wpdb->prepare( "SELECT `order_id` FROM {$wpdb->prefix}usces_order_meta WHERE `meta_key` = %s AND `meta_value` = %s", 'settlement_id', $cod ) );
+					if ( $order_id && USCES_ACTING_RETURN_GUARD::consume_paid_notice( 'jpayment_card', $cod ) ) {
+						USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $cod );
+					}
+				}
+			}
+		}
 
 		/* jpayment_conv */
 	} elseif ( isset( $_REQUEST['acting'] ) && 'jpayment_conv' == $_REQUEST['acting'] && isset( $_GET['ap'] ) ) {
@@ -414,6 +687,11 @@ function usces_action_acting_transaction() {
 					usces_save_order_acting_error( $log );
 					usces_log( 'ROBOT PAYMENT conv error1 : ' . print_r( $data, true ), 'acting_transaction.log' );
 					die( 'error1' );
+				}
+
+				// When the notice has the total ( ta ), it must be the order total.
+				if ( ! usces_jpayment_notice_amount_accepted( $order_id, $acting, $cod, $data ) ) {
+					die( 'ROBOT PAYMENT' );
 				}
 
 				$res = usces_change_order_receipt( $order_id, 'receipted' );
@@ -540,6 +818,11 @@ function usces_action_acting_transaction() {
 						die( 'error1' );
 					}
 
+					// When the notice has the total ( ta ), it must be the order total.
+					if ( ! usces_jpayment_notice_amount_accepted( $order_id, $acting, $cod, $data ) ) {
+						die( 'ROBOT PAYMENT' );
+					}
+
 					$res = usces_change_order_receipt( $order_id, 'receipted' );
 					if ( false === $res ) {
 						$log = array(
@@ -585,6 +868,8 @@ function usces_action_acting_transaction() {
 			require_once( $usces->options['settlement_path'] . 'paypal.php' );
 			$ipn_res = paypal_ipn_check( $usces_paypal_url );
 			if ( true === $ipn_res[0] ) {
+				// The notice has been verified with PayPal, so it may restore the saved order data to register the order.
+				USCES_ACTING_RETURN_GUARD::set_verified_notice();
 				$res = $usces->order_processing( $ipn_res );
 				if ( 'ordercompletion' == $res ) {
 					$usces->cart->crear_cart();
@@ -658,7 +943,33 @@ function usces_action_acting_transaction() {
 		foreach ( $_REQUEST as $key => $value ) {
 			$data[ $key ] = $value;
 		}
+		// Only a notice from Telecom Credit's servers confirms the payment ( the client IP is shown on the confirmation page ).
+		$telecom_source_allowed = TELECOM_SETTLEMENT::get_instance()->is_acting_notice_ip_allowed();
 		if ( 'yes' === wp_unslash( $_REQUEST['rel'] ) && isset( $_REQUEST['option'] ) ) {
+			// A notice whose amount differs from the total saved on the confirmation page is logged in the settlement error log.
+			$notice_option  = ( is_string( $_REQUEST['option'] ) ) ? sanitize_text_field( wp_unslash( $_REQUEST['option'] ) ) : '';
+			$notice_money   = ( isset( $_REQUEST['money'] ) && is_string( $_REQUEST['money'] ) ) ? ltrim( sanitize_text_field( wp_unslash( $_REQUEST['money'] ) ), '$' ) : null;
+			$expected       = USCES_ACTING_RETURN_GUARD::get_acting_data_total( $notice_option );
+			$amount_matched = USCES_ACTING_RETURN_GUARD::is_amount_matched( $notice_money, $expected );
+			if ( false === $amount_matched ) {
+				$log = array(
+					'acting' => 'telecom_card',
+					'key'    => $notice_option,
+					'result' => 'AMOUNT MISMATCH (notice ' . $notice_money . ', order ' . $expected . ')',
+					'data'   => wp_unslash( $_REQUEST ),
+				);
+				usces_save_order_acting_error( $log );
+			} elseif ( true === $amount_matched && $telecom_source_allowed ) {
+				// The verified notice: remove "pending" from the order, or keep a mark for the browser return.
+				TELECOM_SETTLEMENT::get_instance()->accept_verified_notice(
+					$notice_option,
+					array(
+						'option' => $notice_option,
+						'money'  => $notice_money,
+						'sendid' => ( is_string( $_REQUEST['sendid'] ) ) ? sanitize_text_field( wp_unslash( $_REQUEST['sendid'] ) ) : '',
+					)
+				);
+			}
 		} else {
 			$log = array(
 				'acting' => 'telecom_card',
@@ -668,7 +979,7 @@ function usces_action_acting_transaction() {
 			);
 			usces_save_order_acting_error( $log );
 		}
-		usces_log( 'telecom card : ' . print_r( $data, true ), 'acting_transaction.log' );
+		usces_log( 'telecom card ( source ' . ( $telecom_source_allowed ? 'allowed' : 'not allowed' ) . ' ) : ' . print_r( $data, true ), 'acting_transaction.log' );
 		die( 'SuccessOK' );
 
 		/* digitalcheck card */
@@ -685,6 +996,29 @@ function usces_action_acting_transaction() {
 
 		if ( isset( $data['SEQ'] ) ) {
 			DIGITALCHECK_SETTLEMENT::get_instance()->acting_notice_ip_guard( $data, 'digitalcheck_card' );
+			// The source address is verified ( the request stops above otherwise ), so the notice may restore the saved order data to register the order.
+			USCES_ACTING_RETURN_GUARD::set_verified_notice();
+
+			// When the notice has the amount, it must be the total saved on the confirmation page.
+			$notice_amount = DIGITALCHECK_SETTLEMENT::get_notice_amount( $data );
+			if ( null !== $notice_amount ) {
+				$expected       = USCES_ACTING_RETURN_GUARD::get_acting_data_total( $sid );
+				$amount_matched = USCES_ACTING_RETURN_GUARD::is_amount_matched( $notice_amount, $expected );
+				if ( true !== $amount_matched ) {
+					$log = array(
+						'acting' => 'digitalcheck_card',
+						'key'    => $sid,
+						'result' => ( false === $amount_matched ) ? 'AMOUNT MISMATCH (notice ' . $notice_amount . ', order ' . $expected . ')' : 'AMOUNT NOT CHECKED',
+						'data'   => wp_unslash( $_REQUEST ),
+					);
+					usces_save_order_acting_error( $log );
+				}
+				if ( false === $amount_matched ) {
+					header( 'Content-Type: text/plain; charset=Shift_JIS' );
+					die( "0\r\n" );
+				}
+			}
+
 			$table_meta_name = $wpdb->prefix . 'usces_order_meta';
 			$query           = $wpdb->prepare( "SELECT `order_id` FROM $table_meta_name WHERE `meta_key` = %s AND `meta_value` = %s", 'SID', $sid );
 			$order_id        = $wpdb->get_var( $query );
@@ -692,7 +1026,22 @@ function usces_action_acting_transaction() {
 				$acting_opts = $usces->options['acting_settings']['digitalcheck'];
 				$ip_user_id  = substr( $data['FUKA'], 24 );
 				if ( 'on' == $acting_opts['card_user_id'] && ! empty( $ip_user_id ) ) {
-					$usces->set_member_meta_value( 'digitalcheck_ip_user_id', $ip_user_id, $ip_user_id );
+					// Register the user ID only for the member who placed the order:
+					// the member saved with the order data under the SID on the confirmation page ( the order is registered with the same data ).
+					$saved_order     = usces_get_acting_data( $sid );
+					$order_member    = ( ! empty( $saved_order['usces_member'] ) && is_array( $saved_order['usces_member'] ) ) ? $saved_order['usces_member'] : $usces->get_member();
+					$order_member_id = ( is_array( $order_member ) && ! empty( $order_member['ID'] ) ) ? (int) $order_member['ID'] : 0;
+					if ( ctype_digit( (string) $ip_user_id ) && 0 < $order_member_id && (int) $ip_user_id === $order_member_id ) {
+						$usces->set_member_meta_value( 'digitalcheck_ip_user_id', $order_member_id, $order_member_id );
+					} else {
+						$log = array(
+							'acting' => 'digitalcheck_card',
+							'key'    => $sid,
+							'result' => 'USER ID MISMATCH (fuka ' . $ip_user_id . ', order member ' . $order_member_id . ')',
+							'data'   => wp_unslash( $_REQUEST ),
+						);
+						usces_save_order_acting_error( $log );
+					}
 				}
 
 				$res = $usces->order_processing();
@@ -709,6 +1058,22 @@ function usces_action_acting_transaction() {
 					);
 					usces_save_order_acting_error( $log );
 					// usces_log( 'digitalcheck card : order processing error', 'acting_transaction.log' );
+					$order_id = 0;
+				}
+			} else {
+				$usces->set_order_meta_value( 'acting_digitalcheck_card', serialize( $data ), $order_id );
+			}
+
+			if ( $order_id ) {
+				// The payment is confirmed by this notice: remove "pending" ( the order registered in this notice has none ).
+				USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $sid );
+			} else {
+				// No order yet: keep a mark so that the order registered later by the browser return is confirmed.
+				USCES_ACTING_RETURN_GUARD::save_paid_notice( 'digitalcheck_card', $sid, $data );
+				// The browser return may have registered the order in the meantime.
+				$order_id = $wpdb->get_var( $wpdb->prepare( "SELECT `order_id` FROM {$wpdb->prefix}usces_order_meta WHERE `meta_key` = %s AND `meta_value` = %s", 'SID', $sid ) );
+				if ( $order_id && USCES_ACTING_RETURN_GUARD::consume_paid_notice( 'digitalcheck_card', $sid ) ) {
+					USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $sid );
 				}
 			}
 
@@ -763,6 +1128,26 @@ function usces_action_acting_transaction() {
 			}
 
 			if ( isset( $data['CVS'] ) ) { /* 入金 */
+				// When the notice has the amount, it must be the order total.
+				$notice_amount = DIGITALCHECK_SETTLEMENT::get_notice_amount( $data );
+				if ( null !== $notice_amount ) {
+					$expected       = USCES_ACTING_RETURN_GUARD::get_order_total_price( $order_id );
+					$amount_matched = USCES_ACTING_RETURN_GUARD::is_amount_matched( $notice_amount, $expected );
+					if ( true !== $amount_matched ) {
+						$log = array(
+							'acting' => 'digitalcheck_conv',
+							'key'    => $sid,
+							'result' => ( false === $amount_matched ) ? 'AMOUNT MISMATCH (notice ' . $notice_amount . ', order ' . $expected . ')' : 'AMOUNT NOT CHECKED',
+							'data'   => wp_unslash( $_REQUEST ),
+						);
+						usces_save_order_acting_error( $log );
+					}
+					if ( false === $amount_matched ) {
+						header( 'Content-Type: text/plain; charset=Shift_JIS' );
+						die( "0\r\n" );
+					}
+				}
+
 				$res = usces_change_order_receipt( $order_id, 'receipted' );
 				if ( false === $res ) {
 					$log = array(
@@ -808,6 +1193,8 @@ function usces_action_acting_transaction() {
 		} else {
 			if ( isset( $data['CVS'] ) && isset( $data['SHNO'] ) ) { /* 決済 */
 				DIGITALCHECK_SETTLEMENT::get_instance()->acting_notice_ip_guard( $data );
+				// The source address is verified ( the request stops above otherwise ), so the notice may restore the saved order data to register the order.
+				USCES_ACTING_RETURN_GUARD::set_verified_notice();
 				$table_meta_name = $wpdb->prefix . 'usces_order_meta';
 				$query           = $wpdb->prepare( "SELECT `order_id` FROM $table_meta_name WHERE `meta_key` = %s AND `meta_value` = %s", 'SID', $sid );
 				$order_id        = $wpdb->get_var( $query );
@@ -866,6 +1253,10 @@ function usces_action_acting_transaction() {
 			usces_log( 'mizuho card : ' . print_r( wp_unslash( $_GET ), true ), 'acting_transaction.log' );
 			header( 'location: ' . USCES_CART_URL . $delim . 'acting=mizuho_card&acting_return=0&rsltdcd=' . $rsltdcd );
 		} else {
+			// The check value of the return ( rchksum ): only here, before the return is sent on to the cart page without it.
+			if ( '000' === substr( (string) $rsltcd, 0, 3 ) && class_exists( 'MIZUHO_SETTLEMENT' ) ) {
+				MIZUHO_SETTLEMENT::get_instance()->check_card_return( (string) $stran, wp_unslash( $_GET ) );
+			}
 			header( 'location: ' . USCES_CART_URL . $delim . 'acting=mizuho_card&acting_return=1&stran=' . $stran . '&mbtran=' . $mbtran . '&rsltcd=' . $rsltcd );
 		}
 		die();
@@ -974,15 +1365,47 @@ function usces_action_acting_transaction() {
 				exit;
 			}
 		} elseif ( isset( $_REQUEST['KickType'] ) && $acting_opts['siteid'] == wp_unslash( $_GET['SiteId'] ) && 'OK' == wp_unslash( $_GET['Result'] ) ) {
+			// A notice not from AnotherLane's servers registers nothing ( checked only when their addresses are set ).
+			if ( ! ANOTHERLANE_SETTLEMENT::get_instance()->is_acting_notice_ip_allowed() ) {
+				$log = array(
+					'acting' => 'anotherlane_card',
+					'key'    => $data['TransactionId'],
+					'result' => 'NOT REGISTERED ( NOT FROM THE NOTICE SERVERS )',
+					'data'   => array(
+						'rand'          => ( isset( $data['rand'] ) && is_string( $data['rand'] ) ) ? sanitize_text_field( wp_unslash( $data['rand'] ) ) : '',
+						'TransactionId' => $data['TransactionId'],
+						'remote_addr'   => ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '',
+					),
+				);
+				usces_save_order_acting_error( $log );
+				exit;
+			}
 			$table_meta_name = $wpdb->prefix . 'usces_order_meta';
 			$query           = $wpdb->prepare( "SELECT order_id FROM $table_meta_name WHERE meta_key = %s AND meta_value = %s", 'TransactionId', $data['TransactionId'] );
 			$order_id        = $wpdb->get_var( $query );
 			if ( ! $order_id ) {
+				// Only one order for one confirmation: a notice with another TransactionId for the same rand registers nothing.
+				$kick_rand = ( isset( $data['rand'] ) && is_string( $data['rand'] ) ) ? sanitize_text_field( wp_unslash( $data['rand'] ) ) : '';
+				$kick_mark = ANOTHERLANE_SETTLEMENT::claim_kick_notice( $kick_rand );
+				if ( ! $kick_mark ) {
+					$log = array(
+						'acting' => 'anotherlane_card',
+						'key'    => $data['TransactionId'],
+						'result' => 'NOT REGISTERED ( THE CONFIRMATION IS UNKNOWN OR ALREADY ORDERED )',
+						'data'   => array(
+							'rand'          => $kick_rand,
+							'TransactionId' => $data['TransactionId'],
+						),
+					);
+					usces_save_order_acting_error( $log );
+					exit;
+				}
 				$res = $usces->order_processing();
 				if ( 'ordercompletion' == $res ) {
 					$usces->set_order_meta_value( 'wc_trans_id', $data['TransactionId'], $order_id );
 					usces_log( 'AnotherLane [OK] transaction : ' . $data['TransactionId'], 'acting_transaction.log' );
 				} else {
+					ANOTHERLANE_SETTLEMENT::release_kick_notice( $kick_mark );
 					$log = array(
 						'acting' => 'anotherlane_card',
 						'key'    => $data['TransactionId'],

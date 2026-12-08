@@ -96,6 +96,11 @@ class JPAYMENT_SETTLEMENT {
 
 		if ( $this->is_activate_card() || $this->is_activate_conv() || $this->is_activate_bank() ) {
 			add_action( 'usces_action_reg_orderdata', array( $this, 'register_orderdata' ) );
+			add_filter( 'usces_filter_acting_restore_authorized', array( $this, 'restore_authorized' ), 10, 2 );
+		}
+
+		if ( $this->is_activate_card() ) {
+			add_filter( 'usces_filter_reg_orderdata_status', array( $this, 'reg_orderdata_status' ), 10, 2 );
 		}
 
 		if ( $this->is_activate_conv() || $this->is_activate_bank() ) {
@@ -561,7 +566,72 @@ class JPAYMENT_SETTLEMENT {
 				}
 			}
 			$usces->set_order_meta_value( 'acting_' . wp_unslash( $_REQUEST['acting'] ), serialize( $data ), $order_id );
+			if ( 'acting_jpayment_card' === $acting_flg && isset( $_GET['cod'] ) ) {
+				// The verified card notice ( kickback ) may have arrived before this registration. If so, the payment is confirmed.
+				if ( USCES_ACTING_RETURN_GUARD::consume_paid_notice( 'jpayment_card', sanitize_text_field( wp_unslash( $_GET['cod'] ) ) ) ) {
+					USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, sanitize_text_field( wp_unslash( $_GET['cod'] ) ) );
+				}
+			}
 		}
+	}
+
+	/**
+	 * Status of the card order when it is registered.
+	 * The card order is "pending" until the payment is confirmed by the verified card notice.
+	 * usces_filter_reg_orderdata_status
+	 *
+	 * @param  string $status Order status.
+	 * @param  array  $entry  Entry data.
+	 * @return string
+	 */
+	public function reg_orderdata_status( $status, $entry ) {
+		return USCES_ACTING_RETURN_GUARD::pending_status_unless_verified( $status, $entry, 'acting_jpayment_card' );
+	}
+
+	/**
+	 * Whether the request comes from the settlement company.
+	 * The kickback comes to the cart page in the same form as the browser return, so it is told apart by the source address.
+	 * Unlike acting_notice_ip_guard(), this does not stop the request.
+	 *
+	 * @return bool
+	 */
+	public function is_notice_from_settlement() {
+		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		return usces_acting_notice_ip_allowed( $remote_addr, self::ACTING_NOTICE_IPADDRS );
+	}
+
+	/**
+	 * Whether the saved order data may be restored.
+	 * The kickback is sent by the settlement company's servers without the shopper's session,
+	 * so the saved order data is restored for it when its source address is verified.
+	 * usces_filter_acting_restore_authorized
+	 *
+	 * @param  bool   $authorized Whether the request is already authorized ( restore token ).
+	 * @param  string $acting     Acting value of the request.
+	 * @return bool
+	 */
+	public function restore_authorized( $authorized, $acting ) {
+		if ( $authorized ) {
+			return true;
+		}
+		if ( in_array( $acting, array( 'jpayment_card', 'jpayment_conv', 'jpayment_bank' ), true ) && $this->is_notice_from_settlement() ) {
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Whether the amount of the card kickback matches the order.
+	 *
+	 * @param  string $cod Transaction number.
+	 * @return bool|null True when it matches, false when it differs, null when it cannot be compared.
+	 */
+	public function is_kickback_amount_matched( $cod ) {
+		$ta = ( isset( $_GET['ta'] ) && is_scalar( $_GET['ta'] ) ) ? trim( sanitize_text_field( wp_unslash( $_GET['ta'] ) ) ) : '';
+		if ( '' === $ta ) {
+			return null;
+		}
+		return USCES_ACTING_RETURN_GUARD::is_amount_matched( $ta, USCES_ACTING_RETURN_GUARD::get_acting_data_total( $cod ) );
 	}
 
 	/**

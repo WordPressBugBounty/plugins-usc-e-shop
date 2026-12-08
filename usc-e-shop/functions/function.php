@@ -5,22 +5,78 @@
  * @package Welcart
  */
 
-function usces_recovery_session_data() {
+/**
+ * Restore the order data saved on the confirmation page into the session, for a settlement return or notice without the shopper's session.
+ *
+ * The saved data holds the shopper's member, cart and entry, so it is written into the session only after all of these are confirmed:
+ * - the acting value of the request is one value ( the URL and the POST do not name different ones ),
+ * - the payment method of the saved order is the one named in the request ( when the request names one ),
+ * - the request is allowed to restore it: it carries the one-time restore token issued for the key,
+ *   or it is a settlement notice verified by the payment module ( USCES_ACTING_RETURN_GUARD::set_verified_notice()
+ *   or the filter 'usces_filter_acting_restore_authorized' ).
+ * Nothing is written when one of them fails.
+ *
+ * @param string|null $acting Acting value of the request. Null reads it from the URL ( $_GET['acting'] ).
+ * @return bool True when the session was restored.
+ */
+function usces_recovery_session_data( $acting = null ) {
 	global $usces;
 
-	$absolute_trans_id = isset( $_REQUEST['absolute_trans_id'] ) ? $_REQUEST['absolute_trans_id'] : 0;
-
-	if ( ! $absolute_trans_id ) {
-		return;
+	$absolute_trans_id = ( isset( $_REQUEST['absolute_trans_id'] ) && is_scalar( $_REQUEST['absolute_trans_id'] ) ) ? sanitize_text_field( wp_unslash( (string) $_REQUEST['absolute_trans_id'] ) ) : '';
+	if ( '' === $absolute_trans_id || '0' === $absolute_trans_id ) {
+		return false;
 	}
 
 	$order_data = usces_get_acting_data( $absolute_trans_id );
-
-	if ( ! empty( $order_data['usces_entry'] ) ) {
-		$_SESSION['usces_member'] = $order_data['usces_member'];
-		$_SESSION['usces_cart']   = $order_data['usces_cart'];
-		$_SESSION['usces_entry']  = $order_data['usces_entry'];
+	if ( empty( $order_data['usces_entry'] ) ) {
+		return false;
 	}
+
+	if ( null === $acting ) {
+		$acting = ( isset( $_GET['acting'] ) && is_string( $_GET['acting'] ) ) ? wp_unslash( $_GET['acting'] ) : '';
+	}
+	$acting = (string) $acting;
+
+	$result = '';
+	if ( isset( $_REQUEST['acting'] ) && ( ! is_string( $_REQUEST['acting'] ) || wp_unslash( $_REQUEST['acting'] ) !== $acting ) ) {
+		// The result was decided by the acting value in the URL; the POST must not name another payment method.
+		$result = 'ACTING VALUE MISMATCH';
+	} elseif ( '' !== $acting && ! usces_is_acting_return_module_matched( $acting, $usces->getPayments( isset( $order_data['usces_entry']['order']['payment_name'] ) ? $order_data['usces_entry']['order']['payment_name'] : '' ) ) ) {
+		// Do not restore an order saved for a payment method other than the one named in the request.
+		$result = 'PAYMENT MODULE MISMATCH';
+	} else {
+		// A request that names no payment method is a notice of a payment module; it needs the authorization below all the same.
+		$authorized = ( USCES_ACTING_RETURN_GUARD::is_restore_authorized( $absolute_trans_id ) || USCES_ACTING_RETURN_GUARD::is_verified_notice() );
+		/**
+		 * Whether the request may restore the saved order data without the restore token.
+		 * A payment module returns true for a notice whose source it has verified.
+		 *
+		 * @param bool   $authorized True when the request carries a valid restore token, or it is marked as a verified notice.
+		 * @param string $acting     Acting value of the request.
+		 * @param string $key        Transaction key.
+		 * @param array  $order_data Saved order data.
+		 */
+		$authorized = (bool) apply_filters( 'usces_filter_acting_restore_authorized', $authorized, $acting, $absolute_trans_id, $order_data );
+		if ( ! $authorized ) {
+			$result = 'RESTORE NOT AUTHORIZED';
+		}
+	}
+
+	if ( '' !== $result ) {
+		$log = array(
+			'acting' => 'reg_orderdata',
+			'key'    => $absolute_trans_id,
+			'result' => $result,
+			'data'   => wp_unslash( $_REQUEST ),
+		);
+		usces_save_order_acting_error( $log );
+		return false;
+	}
+
+	$_SESSION['usces_member'] = ( isset( $order_data['usces_member'] ) ) ? $order_data['usces_member'] : array();
+	$_SESSION['usces_cart']   = ( isset( $order_data['usces_cart'] ) ) ? $order_data['usces_cart'] : array();
+	$_SESSION['usces_entry']  = $order_data['usces_entry'];
+	return true;
 }
 
 /**
@@ -33,7 +89,16 @@ function usces_recovery_session_data() {
 function usces_is_acting_return_module_matched( $return_acting, $payments ) {
 	$return_acting = preg_replace( '/^acting_/', '', (string) $return_acting );
 	$settlement    = ( isset( $payments['settlement'] ) ) ? $payments['settlement'] : '';
-	$module        = '';
+
+	// When the acting values accepted for the payment method are known, only an exact match is accepted.
+	$accepted_values = usces_get_acting_return_accepted_values( $settlement, $payments );
+	if ( is_array( $accepted_values ) ) {
+		$matched = in_array( $return_acting, $accepted_values, true );
+		return (bool) apply_filters( 'usces_filter_acting_return_module_matched', $matched, $return_acting, $settlement );
+	}
+
+	// Payment methods unknown to the core ( extensions ) keep the module prefix match.
+	$module = '';
 	if ( 'acting' === $settlement ) {
 		$module = ( isset( $payments['module'] ) ) ? basename( trim( $payments['module'] ), '.php' ) : '';
 	} elseif ( 'acting_' === substr( $settlement, 0, 7 ) ) {
@@ -51,6 +116,86 @@ function usces_is_acting_return_module_matched( $return_acting, $payments ) {
 	return (bool) apply_filters( 'usces_filter_acting_return_module_matched', $matched, $return_acting, $settlement );
 }
 
+/**
+ * Acting values that a settlement return may carry for the payment method.
+ * Each value is listed explicitly per payment method: only a listed value is accepted.
+ *
+ * @param string $settlement Settlement of the payment method ( e.g. 'acting_zeus_card' ).
+ * @param array  $payments   Payment method of the order.
+ * @return array|null Accepted acting values, or null when the payment method is unknown to the core.
+ */
+function usces_get_acting_return_accepted_values( $settlement, $payments = array() ) {
+	$accepted = array(
+		'acting_zeus_card'          => array( 'zeus_card' ),
+		'acting_zeus_bank'          => array( 'zeus_bank' ),
+		'acting_zeus_conv'          => array( 'zeus_conv' ),
+		'acting_zeus_bnpl'          => array( 'zeus_bnpl' ),
+		'acting_sbps_card'          => array( 'sbps_card' ),
+		'acting_sbps_conv'          => array( 'sbps_conv' ),
+		'acting_sbps_payeasy'       => array( 'sbps_payeasy' ),
+		'acting_sbps_wallet'        => array( 'sbps_wallet' ),
+		'acting_sbps_mobile'        => array( 'sbps_mobile' ),
+		'acting_sbps_paypay'        => array( 'sbps_paypay' ),
+		'acting_dsk_card'           => array( 'dsk_card' ),
+		'acting_dsk_conv'           => array( 'dsk_conv' ),
+		'acting_dsk_payeasy'        => array( 'dsk_payeasy' ),
+		'acting_paygent_card'       => array( 'paygent_card' ),
+		'acting_paygent_conv'       => array( 'paygent_conv' ),
+		'acting_paygent_atm'        => array( 'paygent_atm' ),
+		'acting_paygent_bank'       => array( 'paygent_bank' ),
+		'acting_paygent_paidy'      => array( 'paygent_paidy' ),
+		'acting_escott_card'        => array( 'escott_card' ),
+		'acting_escott_conv'        => array( 'escott_conv' ),
+		'acting_welcart_card'       => array( 'welcart_card' ),
+		'acting_welcart_conv'       => array( 'welcart_conv' ),
+		'acting_welcart_applepay'   => array( 'welcart_applepay' ),
+		'acting_welcart_unionpay'   => array( 'welcart_unionpay' ),
+		'acting_paypal_cp'          => array( 'paypal_cp' ),
+		'acting_paypal_card'        => array( 'paypal_card' ),
+		'acting_paypal_ec'          => array( 'paypal_ec' ),
+		'acting_paypal_wpp'         => array( 'paypal_wpp' ),
+		'acting_paidy'              => array( 'paidy' ),
+		'acting_epsilon_card'       => array( 'epsilon' ),
+		'acting_epsilon_conv'       => array( 'epsilon' ),
+		'acting_epsilon_paypay'     => array( 'epsilon' ),
+		'acting_remise_card'        => array( 'remise_card' ),
+		'acting_remise_conv'        => array( 'remise_conv' ),
+		'acting_jpayment_card'      => array( 'jpayment_card' ),
+		'acting_jpayment_conv'      => array( 'jpayment_conv' ),
+		'acting_jpayment_bank'      => array( 'jpayment_bank' ),
+		'acting_telecom_card'       => array( 'telecom_card' ),
+		'acting_telecom_edy'        => array( 'telecom_edy' ),
+		'acting_digitalcheck_card'  => array( 'digitalcheck_card' ),
+		'acting_digitalcheck_conv'  => array( 'digitalcheck_conv' ),
+		'acting_mizuho_card'        => array( 'mizuho_card' ),
+		'acting_mizuho_conv1'       => array( 'mizuho_conv' ),
+		'acting_mizuho_conv2'       => array( 'mizuho_conv' ),
+		'acting_anotherlane_card'   => array( 'anotherlane_card' ),
+		'acting_veritrans_card'     => array( 'veritrans_card' ),
+		'acting_veritrans_conv'     => array( 'veritrans_conv' ),
+	);
+
+	$values = null;
+	if ( 'acting' === $settlement ) {
+		// Legacy payment method that names its module file: only the module name itself.
+		$module = ( isset( $payments['module'] ) ) ? basename( trim( (string) $payments['module'] ), '.php' ) : '';
+		$values = ( '' !== $module ) ? array( $module ) : null;
+	} elseif ( is_string( $settlement ) && isset( $accepted[ $settlement ] ) ) {
+		$values = $accepted[ $settlement ];
+	}
+
+	/**
+	 * Filter the acting values accepted for the payment method.
+	 * Return an array to accept only an exact match, or null to keep the module prefix match.
+	 *
+	 * @param array|null $values     Accepted acting values.
+	 * @param string     $settlement Settlement of the payment method.
+	 * @param array      $payments   Payment method of the order.
+	 */
+	$values = apply_filters( 'usces_filter_acting_return_accepted_values', $values, $settlement, $payments );
+	return ( is_array( $values ) ) ? array_values( array_filter( $values, 'is_string' ) ) : null;
+}
+
 function usces_reg_orderdata( $results = array() ) {
 	global $wpdb, $usces;
 
@@ -61,11 +206,19 @@ function usces_reg_orderdata( $results = array() ) {
 	if ( empty( $cart ) ) {
 
 		// Trying to get back the entry data.
-		usces_recovery_session_data();
-		$cart  = $usces->cart->get_cart();
-		$entry = $usces->cart->get_entry();
+		// The payment method and the authorization are checked before anything is written into the session ( usces_recovery_session_data() ).
+		// A notice without the acting value in the URL ( e.g. a webhook ) names its payment module in the result data.
+		$return_acting = '';
+		if ( isset( $_GET['acting'] ) && is_string( $_GET['acting'] ) ) {
+			$return_acting = wp_unslash( $_GET['acting'] );
+		} elseif ( isset( $results['acting'] ) && is_string( $results['acting'] ) ) {
+			$return_acting = $results['acting'];
+		}
+		$recovered = usces_recovery_session_data( $return_acting );
+		$cart      = $usces->cart->get_cart();
+		$entry     = $usces->cart->get_entry();
 
-		if ( empty( $cart ) ) {
+		if ( ! $recovered || empty( $cart ) ) {
 			$linkkey = usces_get_link_key( $results );
 			$log     = array(
 				'acting' => 'reg_orderdata',
@@ -76,17 +229,6 @@ function usces_reg_orderdata( $results = array() ) {
 			usces_save_order_acting_error( $log );
 			return 0;
 		} else {
-			// Do not register an order restored from saved data for a payment module other than the one named in the return.
-			if ( isset( $_REQUEST['acting'] ) && ( ! is_string( $_REQUEST['acting'] ) || ! usces_is_acting_return_module_matched( wp_unslash( $_REQUEST['acting'] ), $usces->getPayments( $entry['order']['payment_name'] ) ) ) ) {
-				$log = array(
-					'acting' => 'reg_orderdata',
-					'key'    => $_REQUEST['absolute_trans_id'],
-					'result' => 'PAYMENT MODULE MISMATCH',
-					'data'   => $_REQUEST,
-				);
-				usces_save_order_acting_error( $log );
-				return 0;
-			}
 			$log = array(
 				'acting' => 'reg_orderdata',
 				'key'    => $_REQUEST['absolute_trans_id'],
@@ -1312,7 +1454,8 @@ function usces_update_orderdata() {
 				$point += $usedpoint;
 			}
 		} else {
-			if ( ! usces_is_complete_settlement( $_POST['offer']['payment_name'] ) ) {
+			// Judge with the status before this change: "pending" -> "receipted" adds the points.
+			if ( ! usces_is_complete_settlement( $_POST['offer']['payment_name'], $old_status ) ) {
 				if ( ! preg_match( '/pending|noreceipt/', $old_status ) && preg_match( '/pending|noreceipt/', $status ) ) { // 入金→未入金.
 					$point += $getpoint; // ポイント取消.
 				} elseif ( preg_match( '/pending|noreceipt/', $old_status ) && !preg_match( '/pending|noreceipt/', $status ) ) { // 未入金→入金.
@@ -1858,8 +2001,72 @@ function usces_all_delete_member_data( &$obj ) {
 	do_action( 'usces_action_collective_member_delete', array( &$obj ) );
 }
 
-function usces_check_acting_return() {
+/**
+ * Whether the Epsilon return is for the order number the shop server registered with Epsilon for this shopper,
+ * or for a transaction whose order is already registered ( a reload ). Logs RETURN KEY MISMATCH when it is neither.
+ *
+ * @param string $order_number Order number of the return.
+ * @param string $trans_code   Transaction code of the return.
+ * @return bool
+ */
+function usces_epsilon_return_key_matched( $order_number, $trans_code ) {
+	if ( USCES_ACTING_RETURN_GUARD::is_issued_key( 'epsilon', $order_number ) || usces_get_order_id_by_trans_id( $trans_code ) ) {
+		return true;
+	}
+	$log = array(
+		'acting' => 'epsilon',
+		'key'    => $order_number,
+		'result' => 'RETURN KEY MISMATCH',
+		'data'   => wp_unslash( $_GET ),
+	);
+	usces_save_order_acting_error( $log );
+	return false;
+}
+
+/**
+ * Whether the order of the Epsilon return may be registered: Epsilon is asked whether it has been paid.
+ * A reload after the order was registered is not asked about ( the duplicate check shows the completion page ).
+ *
+ * @param string $order_number Order number of the return.
+ * @param string $trans_code   Transaction code of the return.
+ * @param array  $entry        Entry data.
+ * @return bool
+ */
+function usces_epsilon_return_paid( $order_number, $trans_code, $entry ) {
+	if ( usces_get_order_id_by_trans_id( $trans_code ) || ! class_exists( 'EPSILON_SETTLEMENT' ) ) {
+		return true;
+	}
+	return EPSILON_SETTLEMENT::get_instance()->confirm_return_payment( $order_number, $trans_code, $entry );
+}
+
+/**
+ * Make the order registered on the Epsilon return the one that was paid for.
+ * Epsilon was asked for the total of the order data saved at the purchase under the order number. When the cart has been
+ * changed after the purchase ( e.g. in another tab ), that order data is restored into the session, because the payment
+ * has already been made. Call this only after usces_epsilon_return_key_matched().
+ *
+ * @param string $order_number Order number of the return.
+ * @param string $trans_code   Transaction code of the return.
+ * @return array Entry data to check the payment with ( the restored one when the order data was restored ).
+ */
+function usces_epsilon_bind_cart_to_order( $order_number, $trans_code ) {
 	global $usces;
+
+	if ( ! usces_get_order_id_by_trans_id( $trans_code ) ) { // A reload after the order was registered changes nothing.
+		$matched = USCES_ACTING_RETURN_GUARD::is_entry_matched_acting_data( $order_number );
+		if ( null === $matched ) {
+			// The order data has been deleted on the admin page: check the payment with the current cart, as before.
+			USCES_ACTING_RETURN_GUARD::save_amount_log( $order_number, 'AMOUNT NOT CHECKED (NO ORDER DATA)', 'epsilon' );
+		} elseif ( false === $matched ) {
+			usces_restore_order_acting_data( $order_number );
+			USCES_ACTING_RETURN_GUARD::save_amount_log( $order_number, 'CART CHANGED AFTER PAYMENT: RESTORED', 'epsilon' );
+		}
+	}
+	return $usces->cart->get_entry();
+}
+
+function usces_check_acting_return() {
+	global $usces, $wpdb;
 
 	$entry = $usces->cart->get_entry();
 
@@ -1872,6 +2079,21 @@ function usces_check_acting_return() {
 			} elseif ( isset( $_GET['result'] ) ) {
 				$results[0]           = ( ! empty( $_GET['trans_code'] ) && ! empty( $_GET['order_number'] ) ) ? (int) $_GET['result'] : 0;
 				$results['reg_order'] = true;
+				if ( $results[0] ) {
+					$order_number = ( is_string( $_GET['order_number'] ) ) ? sanitize_text_field( wp_unslash( $_GET['order_number'] ) ) : '';
+					$trans_code   = ( is_string( $_GET['trans_code'] ) ) ? sanitize_text_field( wp_unslash( $_GET['trans_code'] ) ) : '';
+					// Register the order only for the order number the shop server registered with the settlement company for this shopper.
+					// A reload after the order was registered is left to the duplicate check ( it shows the completion page and registers nothing ).
+					if ( ! usces_epsilon_return_key_matched( $order_number, $trans_code ) ) {
+						$results[0] = 0;
+					} elseif ( ! usces_epsilon_return_paid( $order_number, $trans_code, usces_epsilon_bind_cart_to_order( $order_number, $trans_code ) ) ) {
+						// Epsilon says the order has not been paid ( or has no such transaction, or a different amount ).
+						$results[0] = 0;
+					} else {
+						// The key is used up after the payment has been confirmed.
+						USCES_ACTING_RETURN_GUARD::verify_issued_key( 'epsilon', $order_number );
+					}
+				}
 			} else {
 				$str = explode( '?', $_GET['acting_return'] );
 				if ( ! isset( $str[1] ) ) {
@@ -1881,6 +2103,18 @@ function usces_check_acting_return() {
 					$results[0] = isset( $para['result'] ) ? (int) $para['result'] : 0;
 					foreach ( $para as $key => $value ) {
 						$results[ $key ] = $value;
+					}
+					// The old form of the return ( "acting_return=1?result=...&order_number=..." ) is checked in the same way.
+					if ( $results[0] ) {
+						$order_number = ( isset( $para['order_number'] ) && is_string( $para['order_number'] ) ) ? sanitize_text_field( $para['order_number'] ) : '';
+						$trans_code   = ( isset( $para['trans_code'] ) && is_string( $para['trans_code'] ) ) ? sanitize_text_field( $para['trans_code'] ) : '';
+						if ( '' === $order_number || '' === $trans_code || ! usces_epsilon_return_key_matched( $order_number, $trans_code ) ) {
+							$results[0] = 0;
+						} elseif ( ! usces_epsilon_return_paid( $order_number, $trans_code, usces_epsilon_bind_cart_to_order( $order_number, $trans_code ) ) ) {
+							$results[0] = 0;
+						} else {
+							USCES_ACTING_RETURN_GUARD::verify_issued_key( 'epsilon', $order_number );
+						}
 					}
 				}
 			}
@@ -1905,7 +2139,23 @@ function usces_check_acting_return() {
 			if ( $_REQUEST['acting_return'] && ( isset( $_REQUEST['X-ERRCODE'] ) && '   ' === $_REQUEST['X-ERRCODE'] ) && ( isset( $_REQUEST['dlseller_update'] ) || ( ! empty( $_REQUEST['X-TRANID'] ) && ! empty( $_REQUEST['X-S_TORIHIKI_NO'] ) ) ) ) {
 				usces_log( 'remise card entry data : ' . print_r( wel_entry_for_log( $entry ), true ), 'acting_transaction.log' );
 				$results[0] = 1;
-			}else{
+				$torihiki_no = ( isset( $_REQUEST['X-S_TORIHIKI_NO'] ) && is_string( $_REQUEST['X-S_TORIHIKI_NO'] ) ) ? sanitize_text_field( wp_unslash( $_REQUEST['X-S_TORIHIKI_NO'] ) ) : '';
+				$tranid      = ( isset( $_REQUEST['X-TRANID'] ) && is_string( $_REQUEST['X-TRANID'] ) ) ? sanitize_text_field( wp_unslash( $_REQUEST['X-TRANID'] ) ) : '';
+				// Register the order only for the transaction number issued to this shopper on the confirmation page.
+				// $not_checked: the card update of DLSeller, a reload after the order was registered and the return of wcex_mobile.
+				$not_checked = ( isset( $_REQUEST['dlseller_update'] ) || isset( $_GET['dd'] ) || usces_get_order_id_by_trans_id( $tranid ) );
+				// Without the session ( e.g. it has expired ), the one-time restore token in the return URL shows that it is the same shopper.
+				if ( ! $not_checked && ! USCES_ACTING_RETURN_GUARD::verify_issued_key( $acting, $torihiki_no ) && ! USCES_ACTING_RETURN_GUARD::is_restore_authorized( $torihiki_no ) ) {
+					$log = array(
+						'acting' => $acting,
+						'key'    => $torihiki_no,
+						'result' => 'RETURN KEY MISMATCH',
+						'data'   => wp_unslash( $_REQUEST ),
+					);
+					usces_save_order_acting_error( $log );
+					$results[0] = 0;
+				}
+			} else {
 				$results[0] = 0;
 			}
 			if ( isset( $_REQUEST['dlseller_update'] ) ) {
@@ -1918,7 +2168,22 @@ function usces_check_acting_return() {
 		case 'remise_conv':
 			$results = $_GET;
 			if ( $_REQUEST['acting_return'] && ! empty( $_REQUEST['X-JOB_ID'] ) && ! empty( $_REQUEST['X-S_TORIHIKI_NO'] ) && '0:0000' === $_REQUEST['X-R_CODE'] ) {
-				$results[0] = 1;
+				$results[0]  = 1;
+				$torihiki_no = ( is_string( $_REQUEST['X-S_TORIHIKI_NO'] ) ) ? sanitize_text_field( wp_unslash( $_REQUEST['X-S_TORIHIKI_NO'] ) ) : '';
+				$job_id      = ( is_string( $_REQUEST['X-JOB_ID'] ) ) ? sanitize_text_field( wp_unslash( $_REQUEST['X-JOB_ID'] ) ) : '';
+				// Register the order only for the transaction number issued to this shopper on the confirmation page.
+				// Without the session, the one-time restore token in the return URL shows that it is the same shopper.
+				// A reload after the order was registered is left to the duplicate check ( it shows the completion page and registers nothing ).
+				if ( ! USCES_ACTING_RETURN_GUARD::verify_issued_key( $acting, $torihiki_no ) && ! USCES_ACTING_RETURN_GUARD::is_restore_authorized( $torihiki_no ) && ! usces_get_order_id_by_trans_id( $job_id ) ) {
+					$log = array(
+						'acting' => $acting,
+						'key'    => $torihiki_no,
+						'result' => 'RETURN KEY MISMATCH',
+						'data'   => wp_unslash( $_REQUEST ),
+					);
+					usces_save_order_acting_error( $log );
+					$results[0] = 0;
+				}
 			} else {
 				$results[0] = 0;
 			}
@@ -1941,6 +2206,31 @@ function usces_check_acting_return() {
 			}
 			$results[0]           = ( 1 === $rst && ! empty( $_GET['gid'] ) && ! empty( $_GET['cod'] ) ) ? 1 : 0;
 			$results['reg_order'] = true;
+			if ( $results[0] ) {
+				$cod = ( is_string( $_GET['cod'] ) ) ? sanitize_text_field( wp_unslash( $_GET['cod'] ) ) : '';
+				$gid = ( is_string( $_GET['gid'] ) ) ? sanitize_text_field( wp_unslash( $_GET['gid'] ) ) : '';
+				// The card notice ( kickback ) from the settlement company's servers may register the order ( when it arrives first ),
+				// unless its amount differs from the order total.
+				$from_settlement = JPAYMENT_SETTLEMENT::get_instance()->is_notice_from_settlement();
+				$kickback_ok     = ( $from_settlement && false !== JPAYMENT_SETTLEMENT::get_instance()->is_kickback_amount_matched( $cod ) );
+				// The order of this transaction number has already been registered ( the notice has settled it ).
+				if ( $kickback_ok && $wpdb->get_var( $wpdb->prepare( "SELECT `order_id` FROM {$wpdb->prefix}usces_order_meta WHERE `meta_key` = %s AND `meta_value` = %s", 'settlement_id', $cod ) ) ) {
+					$results['reg_order'] = false;
+				}
+				// The browser return registers the order only for the transaction number issued to this shopper on the confirmation page.
+				// A reload after the order was registered is left to the duplicate check ( it shows the completion page and registers nothing ).
+				if ( ! $kickback_ok && ! USCES_ACTING_RETURN_GUARD::verify_issued_key( $acting, $cod ) && ! usces_get_order_id_by_trans_id( $gid ) ) {
+					$log = array(
+						'acting' => $acting,
+						'key'    => $cod,
+						'result' => ( $from_settlement ) ? 'NOTICE AMOUNT MISMATCH' : 'RETURN KEY MISMATCH',
+						'data'   => wp_unslash( $_GET ),
+					);
+					usces_save_order_acting_error( $log );
+					$results[0]           = 0;
+					$results['reg_order'] = false;
+				}
+			}
 			break;
 
 		case 'jpayment_conv':
@@ -1959,6 +2249,23 @@ function usces_check_acting_return() {
 			}
 			$results[0]           = ( 1 === $rst && 'CPL_PRE' === $_GET['ap'] && ! empty( $_GET['gid'] ) && ! empty( $_GET['cod'] ) ) ? 1 : 0;
 			$results['reg_order'] = true;
+			if ( $results[0] ) {
+				$cod = ( is_string( $_GET['cod'] ) ) ? sanitize_text_field( wp_unslash( $_GET['cod'] ) ) : '';
+				$gid = ( is_string( $_GET['gid'] ) ) ? sanitize_text_field( wp_unslash( $_GET['gid'] ) ) : '';
+				// The browser return registers the order only for the transaction number issued to this shopper on the confirmation page.
+				// A request from the settlement company's servers and a reload after the order was registered are handled as before.
+				if ( ! JPAYMENT_SETTLEMENT::get_instance()->is_notice_from_settlement() && ! USCES_ACTING_RETURN_GUARD::verify_issued_key( $acting, $cod ) && ! usces_get_order_id_by_trans_id( $gid ) ) {
+					$log = array(
+						'acting' => $acting,
+						'key'    => $cod,
+						'result' => 'RETURN KEY MISMATCH',
+						'data'   => wp_unslash( $_GET ),
+					);
+					usces_save_order_acting_error( $log );
+					$results[0]           = 0;
+					$results['reg_order'] = false;
+				}
+			}
 			break;
 
 		case 'jpayment_bank':
@@ -1977,6 +2284,23 @@ function usces_check_acting_return() {
 			}
 			$results[0]           = ( 1 === $rst && ! empty( $_GET['gid'] ) && ! empty( $_GET['cod'] ) ) ? 1 : 0;
 			$results['reg_order'] = true;
+			if ( $results[0] ) {
+				$cod = ( is_string( $_GET['cod'] ) ) ? sanitize_text_field( wp_unslash( $_GET['cod'] ) ) : '';
+				$gid = ( is_string( $_GET['gid'] ) ) ? sanitize_text_field( wp_unslash( $_GET['gid'] ) ) : '';
+				// The browser return registers the order only for the transaction number issued to this shopper on the confirmation page.
+				// A request from the settlement company's servers and a reload after the order was registered are handled as before.
+				if ( ! JPAYMENT_SETTLEMENT::get_instance()->is_notice_from_settlement() && ! USCES_ACTING_RETURN_GUARD::verify_issued_key( $acting, $cod ) && ! usces_get_order_id_by_trans_id( $gid ) ) {
+					$log = array(
+						'acting' => $acting,
+						'key'    => $cod,
+						'result' => 'RETURN KEY MISMATCH',
+						'data'   => wp_unslash( $_GET ),
+					);
+					usces_save_order_acting_error( $log );
+					$results[0]           = 0;
+					$results['reg_order'] = false;
+				}
+			}
 			break;
 
 		case 'paypal_ec':
@@ -2023,6 +2347,23 @@ function usces_check_acting_return() {
 			if ( $_REQUEST['result'] && ! empty( $_REQUEST['option'] ) ) {
 				usces_log( $acting . ' entry data : ' . print_r( wel_entry_for_log( $entry ), true ), 'acting_transaction.log' );
 				$results[0] = 1;
+				global $wpdb;
+				$option = ( is_string( $_REQUEST['option'] ) ) ? sanitize_text_field( wp_unslash( $_REQUEST['option'] ) ) : '';
+				// Register the order only for the transaction number issued to this shopper on the confirmation page.
+				// Not compared: a reload after the order was registered ( wc_trans_id is the option ).
+				// "dd" in the URL is not used here ( wcex_mobile does not add it to this return ).
+				$registered = $wpdb->get_var( $wpdb->prepare( "SELECT `order_id` FROM {$wpdb->prefix}usces_order_meta WHERE `meta_key` = %s AND `meta_value` = %s", 'wc_trans_id', $option ) );
+				// Without the session ( e.g. it has expired ), the one-time restore token in the return URL shows that it is the same shopper.
+				if ( ! $registered && ! USCES_ACTING_RETURN_GUARD::verify_issued_key( $acting, $option ) && ! USCES_ACTING_RETURN_GUARD::is_restore_authorized( $option ) ) {
+					$log = array(
+						'acting' => $acting,
+						'key'    => $option,
+						'result' => 'RETURN KEY MISMATCH',
+						'data'   => wp_unslash( $_REQUEST ),
+					);
+					usces_save_order_acting_error( $log );
+					$results[0] = 0;
+				}
 			} else {
 				usces_log( $acting . ' error : ' . print_r( $_REQUEST, true ), 'acting_transaction.log' );
 				$results[0] = 0;
@@ -2032,12 +2373,24 @@ function usces_check_acting_return() {
 
 		case 'digitalcheck_card':
 			$results = $_REQUEST;
-			if ( ! empty( $_REQUEST['SID'] ) ) {
-				$results[0] = 1;
+			$sid     = ( isset( $_REQUEST['SID'] ) && is_string( $_REQUEST['SID'] ) ) ? sanitize_text_field( wp_unslash( $_REQUEST['SID'] ) ) : '';
+			// Register the order only for the SID issued to this shopper on the confirmation page.
+			// A reload after the order was registered is left to the duplicate check ( it shows the completion page and registers nothing ).
+			// Without the session ( e.g. it has expired ), the one-time restore token in the return URL shows that it is the same shopper.
+			if ( '' !== $sid && ( USCES_ACTING_RETURN_GUARD::verify_issued_key( $acting, $sid ) || usces_get_order_id_by_trans_id( $sid ) || USCES_ACTING_RETURN_GUARD::is_restore_authorized( $sid ) ) ) {
+				$results[0]           = 1;
+				$results['reg_order'] = true;
 			} else {
-				$results[0] = 0;
+				$log = array(
+					'acting' => $acting,
+					'key'    => $sid,
+					'result' => 'RETURN KEY MISMATCH',
+					'data'   => wp_unslash( $_REQUEST ),
+				);
+				usces_save_order_acting_error( $log );
+				$results[0]           = 0;
+				$results['reg_order'] = false;
 			}
-			$results['reg_order'] = true;
 			break;
 		case 'digitalcheck_conv':
 			$results    = $_REQUEST;
@@ -2049,7 +2402,10 @@ function usces_check_acting_return() {
 		case 'mizuho_conv':
 			$results = $_GET;
 			if ( isset( $_GET['rsltcd'] ) ) {
-				if ( '000' === substr( $_GET['rsltcd'], 0, 3 ) ) {
+				$stran = ( isset( $_GET['stran'] ) && is_string( $_GET['stran'] ) ) ? wp_unslash( $_GET['stran'] ) : '';
+				// Register the order only for the transaction key issued to this shopper on the confirmation page.
+				// A reload after the order was registered is left to the duplicate check ( it shows the completion page and registers nothing ).
+				if ( '000' === substr( $_GET['rsltcd'], 0, 3 ) && ( USCES_ACTING_RETURN_GUARD::verify_issued_key( $acting, $stran ) || usces_get_order_id_by_trans_id( $stran ) ) ) {
 					$results[0]           = 1;
 					$results['reg_order'] = true;
 				} else {
@@ -2088,15 +2444,35 @@ function usces_check_acting_return() {
 				// usces_log( $acting . ' error : ' . print_r( $_REQUEST, true ), 'acting_transaction.log' ); Not necessarily an error.
 				$results[0] = 0;
 			}
-			$results['reg_order'] = true;
+			/**
+			 * Whether the default branch registers the order.
+			 * The order is registered only when the payment module asks for it in usces_filter_check_acting_return_results.
+			 *
+			 * @param bool  $reg_order Whether to register the order. Default false.
+			 * @param array $results   Result data.
+			 */
+			$results['reg_order'] = (bool) apply_filters( 'usces_filter_acting_return_default_reg_order', false, $results );
 			$results              = apply_filters( 'usces_filter_check_acting_return_results', $results );
 			break;
+	}
+
+	// A successful return that registers the order must be the success return ( acting_return=1 ).
+	if ( 'paypal' !== $acting && isset( $results[0] ) && 'duplicate' !== $results[0] && $results[0] && ! empty( $results['reg_order'] ) ) {
+		$acting_return = ( isset( $_REQUEST['acting_return'] ) && is_scalar( $_REQUEST['acting_return'] ) ) ? (int) wp_unslash( $_REQUEST['acting_return'] ) : 0;
+		if ( 1 !== $acting_return ) {
+			$results[0]           = 0;
+			$results['reg_order'] = false;
+		}
+	}
+
+	if ( is_array( $results ) ) {
+		unset( $results['order_date'] );
 	}
 
 	return $results;
 }
 
-function usces_check_acting_return_duplicate( $results = array() ) {
+function usces_check_acting_return_duplicate( $results = array(), &$trans_id = null, $known_trans_id = null ) {
 	global $wpdb;
 
 	$acting = isset( $_GET['acting'] ) ? $_GET['acting'] : '';
@@ -2150,6 +2526,11 @@ function usces_check_acting_return_duplicate( $results = array() ) {
 			$trans_id                      = apply_filters( 'usces_filter_check_acting_return_duplicate', '', $results );
 			$_REQUEST['absolute_trans_id'] = $trans_id;
 	}
+	// The transaction ID given by the settlement module that registers the order.
+	if ( is_string( $known_trans_id ) && '' !== $known_trans_id ) {
+		$trans_id                      = $known_trans_id;
+		$_REQUEST['absolute_trans_id'] = $known_trans_id;
+	}
 	$order_id = usces_get_order_id_by_trans_id( $trans_id );
 	if ( isset( $_SERVER['REMOTE_ADDR'] ) ) {
 		$_REQUEST['remote_addr'] = $_SERVER['REMOTE_ADDR'];
@@ -2172,6 +2553,37 @@ function usces_get_order_id_by_trans_id( $trans_id ) {
 	$query           = $wpdb->prepare( "SELECT order_id FROM $table_meta_name WHERE meta_key = %s AND meta_value = %s", 'trans_id', $trans_id );
 	$order_id        = $wpdb->get_var( $query );
 	return $order_id;
+}
+
+/**
+ * Lock the order registration of a transaction until the end of this request.
+ * A request holds one lock at most: when it already holds another one, no lock is taken.
+ *
+ * @param mixed $key Transaction ID.
+ * @return bool Whether this request holds the lock of the transaction.
+ */
+function wel_lock_acting_order( $key ) {
+	global $wpdb;
+	static $held = '';
+
+	if ( ! is_string( $key ) || '' === $key || 'not_credit' === $key ) {
+		return false;
+	}
+	$name = 'usces_order_' . md5( $wpdb->prefix . $key );
+	if ( '' !== $held ) {
+		return ( $held === $name );
+	}
+	if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 15 )', $name ) ) ) {
+		return false;
+	}
+	$held = $name;
+	register_shutdown_function(
+		function () use ( $name ) {
+			global $wpdb;
+			$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $name ) );
+		}
+	);
+	return true;
 }
 
 function usces_dates_interconv( $date_str ) {
@@ -3813,15 +4225,16 @@ function usces_is_complete_settlement( $payment_name, $status = '' ) {
 		if ( isset( $payments[ $payment_name ]['settlement'] ) ) {
 			switch( $payments[ $payment_name ]['settlement'] ) {
 				case 'acting':
-					if ( false !== strpos( $status, 'pending' ) ) {
-						break;
-					}
 				case 'acting_remise_card':
 				case 'acting_jpayment_card':
-				case 'acting_paypal_ec':
-				case 'acting_telecom_card':
 				case 'acting_digitalcheck_card':
+				case 'acting_telecom_card':
 				case 'acting_mizuho_card':
+					// The card payment is not complete while the order is "pending" ( not confirmed by the payment notice or the check value of the return yet ).
+					if ( false !== strpos( (string) $status, 'pending' ) ) {
+						break;
+					}
+				case 'acting_paypal_ec':
 				case 'acting_anotherlane_card':
 				case 'acting_veritrans_card':
 				case 'COD':
@@ -4001,6 +4414,23 @@ function usces_rand( $digit = 10 ) {
 	$num  = str_repeat( '9', $digit );
 	$rand = apply_filters( 'usces_filter_rand_value', sprintf( '%0' . $digit . 'd', mt_rand( 1, (int) $num ) ), $num );
 	return $rand;
+}
+
+/**
+ * Random transaction key that is not used by an order or by saved order data.
+ *
+ * @param int $digit Number of digits.
+ * @return string
+ */
+function wel_get_unused_acting_key( $digit = 10 ) {
+	for ( $i = 0; $i < 10; $i++ ) {
+		$key  = usces_rand( $digit );
+		$data = usces_get_acting_data( $key );
+		if ( ! usces_get_order_id_by_trans_id( $key ) && empty( $data['datetime'] ) ) {
+			break;
+		}
+	}
+	return $key;
 }
 
 function usces_get_cr_symbol() {
@@ -4697,6 +5127,10 @@ function usces_clearup_acting_data() {
 	$date  = date( 'Y-m-d', ( current_time( 'timestamp' ) - 86400 * 30 ) );
 	$query = $wpdb->prepare( "DELETE FROM {$table} WHERE acc_type = %s AND acc_date < %s", 'acting_data', $date );
 	$res   = $wpdb->query( $query );
+	// Marks of payment notices that arrived before the order and were never used.
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE acc_type = %s AND acc_date < %s", USCES_ACTING_RETURN_GUARD::PAID_NOTICE_TYPE, $date ) );
+	// Marks that a KickType notice of AnotherLane registered the order of a confirmation ( the confirmation itself is gone by now ).
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_access WHERE acc_type = %s AND acc_date < %s", 'acting_anotherlane_kick', $date ) );
 	do_action( 'usces_clearup_acting_data', $res );
 	return $res;
 }
@@ -4706,7 +5140,7 @@ function usces_clearup_acting_log() {
 
 	$table = $wpdb->prefix . 'usces_log';
 	$date  = date( 'Y-m-d 00:00:00', ( current_time( 'timestamp' ) - 86400 * 30 ) );
-	$query = $wpdb->prepare( "DELETE FROM {$table} WHERE ( log_type = %s OR log_type = %s ) AND datetime < %s", 'acting_data', 'acting_error', $date );
+	$query = $wpdb->prepare( "DELETE FROM {$table} WHERE ( log_type = %s OR log_type = %s OR log_type = %s OR log_type = %s ) AND datetime < %s", 'acting_data', 'acting_error', 'acting_restore_auth', 'acting_3ds_result', $date );
 	$res   = $wpdb->query( $query );
 	do_action( 'usces_clearup_acting_log', $res );
 }

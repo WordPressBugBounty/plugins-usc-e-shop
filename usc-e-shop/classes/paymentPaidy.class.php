@@ -746,11 +746,37 @@ jQuery(document).ready( function($) {
 				if ( empty( $order_id ) ) {
 					// $response_data = $this->api_close( $post_data['payment_id'] );
 					$response_data = $this->api_retrieve( $post_data['payment_id'] );
+					// Register only a payment that matches the order saved under its order_ref.
+					$order_ref  = ( isset( $response_data['order']['order_ref'] ) ) ? (string) $response_data['order']['order_ref'] : '';
+					$order_data = ( '' !== $order_ref ) ? usces_get_acting_data( $order_ref ) : array();
+					$total      = ( isset( $order_data['usces_entry']['order']['total_full_price'] ) ) ? $order_data['usces_entry']['order']['total_full_price'] : null;
+					$verified   = ( (string) $post_data['order_ref'] === $order_ref ) ? $this->verify_payment( $response_data, $order_ref, $total ) : 'PAIDY ORDER REF MISMATCH';
+					if ( true !== $verified ) {
+						$this->reject_payment( $response_data, (string) $post_data['order_ref'], $verified );
+						header( 'HTTP/1.0 200 OK' );
+						die();
+					}
 					if ( isset( $response_data['status'] ) && 'authorized' === $response_data['status'] ) {
 						if ( ! isset( $response_data['acting'] ) ) {
 							$response_data['acting'] = 'paidy';
 						}
-						$res = $usces->order_processing( $response_data );
+						// Register the order from the order data checked above.
+						$payment_name = ( isset( $order_data['usces_entry']['order']['payment_name'] ) ) ? $order_data['usces_entry']['order']['payment_name'] : '';
+						if ( ! usces_is_acting_return_module_matched( 'paidy', $usces->getPayments( $payment_name ) ) ) {
+							$log = array(
+								'acting' => 'paidy',
+								'key'    => $order_ref,
+								'result' => 'PAYMENT MODULE MISMATCH',
+								'data'   => $response_data,
+							);
+							usces_save_order_acting_error( $log );
+							header( 'HTTP/1.0 200 OK' );
+							die();
+						}
+						usces_restore_order_acting_data( $order_ref );
+						// The payment has been confirmed through Paidy's API, so this webhook may restore the saved order data to register the order.
+						USCES_ACTING_RETURN_GUARD::set_verified_notice();
+						$res = $usces->order_processing( $response_data, $order_ref );
 					}
 				}
 			}
@@ -1344,9 +1370,40 @@ jQuery(document).ready( function($) {
 		if ( isset( $post_data['paidy_id'] ) && isset( $post_data['paidy_created_at'] ) && isset( $post_data['paidy_status'] ) && 'authorized' === $post_data['paidy_status'] ) {
 			$acting        = substr( $acting_flg, 7 );
 			$trans_id      = ( isset( $post_data['trans_id'] ) ) ? $post_data['trans_id'] : '';
+			// The order of this transaction key has already been registered ( e.g. by the webhook ).
+			if ( is_string( $trans_id ) && '' !== $trans_id && usces_get_order_id_by_trans_id( $trans_id ) ) {
+				wp_redirect(
+					add_query_arg(
+						array(
+							'acting'        => $acting,
+							'acting_return' => 1,
+							'result'        => 1,
+							'_nonce'        => $post_data['_nonce'],
+						),
+						USCES_CART_URL
+					)
+				);
+				exit();
+			}
 			$response_data = $this->api_retrieve( $post_data['paidy_id'] );
+			// Register only a payment that matches this order ( the amount and the order_ref ).
+			$verified = $this->verify_payment( $response_data, $trans_id, $entry['order']['total_full_price'] );
+			if ( true !== $verified && isset( $response_data['status'] ) && 'authorized' === $response_data['status'] ) {
+				$this->reject_payment( $response_data, $trans_id, $verified );
+				wp_redirect(
+					add_query_arg(
+						array(
+							'acting'        => $acting,
+							'acting_return' => 0,
+							'result'        => 0,
+						),
+						USCES_CART_URL
+					)
+				);
+				exit();
+			}
 			if ( isset( $response_data['status'] ) && 'authorized' === $response_data['status'] ) {
-				$res = $usces->order_processing( $response_data );
+				$res = $usces->order_processing( $response_data, (string) $trans_id );
 				if ( 'ordercompletion' === $res ) {
 					wp_redirect(
 						add_query_arg(
@@ -1490,6 +1547,10 @@ jQuery(document).ready( function($) {
 			$usces->set_order_meta_value( $acting_flg, usces_serialize( $results ), $order_id );
 			$usces->set_order_meta_value( 'trans_id', $trans_id, $order_id );
 			$usces->set_order_meta_value( 'wc_trans_id', $trans_id, $order_id );
+			if ( ! empty( $results['id'] ) ) {
+				// Kept to refuse the same payment for another order.
+				$usces->set_order_meta_value( 'paidy_payment_id', $results['id'], $order_id );
+			}
 			$this->save_acting_log( $results, 'paidy', $results['status'], 'OK', $order_id, $trans_id );
 		}
 	}
@@ -1843,6 +1904,76 @@ function paidyPay() {
 		$query    = $wpdb->prepare( "SELECT `order_id` FROM {$wpdb->prefix}usces_order_meta WHERE `meta_key` = %s AND `meta_value` = %s", 'trans_id', $trans_id );
 		$order_id = $wpdb->get_var( $query );
 		return $order_id;
+	}
+
+	/**
+	 * Check a payment retrieved from Paidy against the order.
+	 * The status, the order_ref, that no other order used the payment, and the amount ( checked last ).
+	 *
+	 * @param  array  $payment   Payment retrieved from Paidy.
+	 * @param  string $order_ref The transaction key of this order.
+	 * @param  mixed  $total     The order total.
+	 * @return true|string True, or the reason.
+	 */
+	private function verify_payment( $payment, $order_ref, $total ) {
+		if ( ! is_array( $payment ) || ! isset( $payment['status'] ) || 'authorized' !== $payment['status'] ) {
+			return 'PAIDY AUTHORIZE ERROR';
+		}
+		$payment_ref = ( isset( $payment['order']['order_ref'] ) ) ? (string) $payment['order']['order_ref'] : '';
+		if ( '' === (string) $order_ref || $payment_ref !== (string) $order_ref ) {
+			return 'PAIDY ORDER REF MISMATCH';
+		}
+		$used = $this->get_order_id_by_payment_id( isset( $payment['id'] ) ? (string) $payment['id'] : '', $order_ref );
+		if ( $used ) {
+			return 'PAIDY PAYMENT ALREADY USED ( order_id=' . $used . ' )';
+		}
+		if ( null === $total || ! isset( $payment['amount'] ) || (int) round( (float) $payment['amount'] ) !== (int) round( (float) $total ) ) {
+			return 'PAIDY AMOUNT MISMATCH';
+		}
+		return true;
+	}
+
+	/**
+	 * The order that used the Paidy payment ( other than the order of the transaction key ).
+	 *
+	 * @param  string $payment_id Paidy payment ID.
+	 * @param  string $order_ref  The transaction key of this order.
+	 * @return int Order ID, or 0.
+	 */
+	private function get_order_id_by_payment_id( $payment_id, $order_ref ) {
+		global $wpdb;
+
+		if ( '' === $payment_id ) {
+			return 0;
+		}
+		$order_ids = $wpdb->get_col( $wpdb->prepare( "SELECT `order_id` FROM {$wpdb->prefix}usces_order_meta WHERE `meta_key` = %s AND `meta_value` = %s", 'paidy_payment_id', $payment_id ) );
+		$own       = (int) $this->get_order_id( $order_ref );
+		foreach ( (array) $order_ids as $order_id ) {
+			if ( (int) $order_id !== $own ) {
+				return (int) $order_id;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * Log a payment that does not match the order. When only the amount differs, the payment is closed at Paidy ( as Paidy recommends ).
+	 *
+	 * @param array  $payment   Payment retrieved from Paidy.
+	 * @param string $order_ref The transaction key.
+	 * @param string $reason    Reason.
+	 */
+	private function reject_payment( $payment, $order_ref, $reason ) {
+		$log = array(
+			'acting' => 'paidy',
+			'key'    => $order_ref,
+			'result' => $reason,
+			'data'   => $payment,
+		);
+		usces_save_order_acting_error( $log );
+		if ( 'PAIDY AMOUNT MISMATCH' === $reason && ! empty( $payment['id'] ) ) {
+			$this->api_close( $payment['id'] );
+		}
 	}
 
 	/**

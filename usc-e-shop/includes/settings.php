@@ -36,6 +36,7 @@ if ( is_admin() ) {
 	require_once USCES_PLUGIN_DIR . 'functions/admin_page.php';
 }
 require_once USCES_PLUGIN_DIR . 'functions/settlement_func.php';
+require_once USCES_PLUGIN_DIR . 'classes/actingReturnGuard.class.php';
 // require_once USCES_PLUGIN_DIR . 'classes/PaymentYahooWallet.class.php';
 require_once USCES_PLUGIN_DIR . 'classes/paymentEpsilon.class.php';
 require_once USCES_PLUGIN_DIR . 'classes/paymentESCOTT.main.class.php';

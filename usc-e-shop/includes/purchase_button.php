@@ -46,6 +46,8 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$acting_opts          = $usces->options['acting_settings']['remise'];
 			$usces->save_order_acting_data( $rand );
 			usces_save_order_acting_data( $rand );
+			// Remember the transaction number issued to this shopper so that the browser return can be matched to it.
+			USCES_ACTING_RETURN_GUARD::issue_key( 'remise_card', $rand );
 			$member   = $usces->get_member();
 			$send_url = ( 'public' == $acting_opts['card_pc_ope'] ) ? $acting_opts['send_url_pc'] : $acting_opts['send_url_pc_test'];
 			$html    .= '<form id="purchase_form" name="purchase_form" action="' . $send_url . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}" accept-charset="Shift_JIS">
@@ -58,7 +60,7 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 				<input type="hidden" name="ITEM" value="' . apply_filters( 'usces_filter_remise_card_item', '0000120' ) . '" />
 				<input type="hidden" name="TOTAL" value="' . usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false ) . '" />
 				<input type="hidden" name="AMOUNT" value="' . usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false ) . '" />
-				<input type="hidden" name="RETURL" value="' . USCES_CART_URL . $usces->delim . 'acting=remise_card&acting_return=1" />
+				<input type="hidden" name="RETURL" value="' . USCES_ACTING_RETURN_GUARD::add_restore_token( USCES_CART_URL . $usces->delim . 'acting=remise_card&acting_return=1', $rand, 'remise_card' ) . '" />
 				<input type="hidden" name="NG_RETURL" value="' . USCES_CART_URL . $usces->delim . 'acting=remise_card&acting_return=0" />
 				<input type="hidden" name="EXITURL" value="' . USCES_CART_URL . $usces->delim . 'confirm=1" />';
 			if ( 'on' == $acting_opts['payquick'] && $usces->is_member_logged_in() ) {
@@ -129,6 +131,7 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$acting_opts = $usces->options['acting_settings']['remise'];
 			$usces->save_order_acting_data( $rand );
 			usces_save_order_acting_data( $rand );
+			USCES_ACTING_RETURN_GUARD::issue_key( 'remise_conv', $rand );
 			$send_url = ( 'public' == $acting_opts['conv_pc_ope'] ) ? $acting_opts['send_url_cvs_pc'] : $acting_opts['send_url_cvs_pc_test'];
 			$kana1    = ( ! empty( $usces_entries['customer']['name3'] ) ) ? $usces_entries['customer']['name3'] : '';
 			if ( ! empty( $kana1 ) ) {
@@ -186,7 +189,7 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 				<input type="hidden" name="MNAME_07" value="" />
 				<input type="hidden" name="MSUM_07" value="0" />';
 
-			$html .= '<input type="hidden" name="RETURL" value="' . USCES_CART_URL . $usces->delim . 'acting=remise_conv&acting_return=1" />
+			$html .= '<input type="hidden" name="RETURL" value="' . USCES_ACTING_RETURN_GUARD::add_restore_token( USCES_CART_URL . $usces->delim . 'acting=remise_conv&acting_return=1', $rand, 'remise_conv' ) . '" />
 				<input type="hidden" name="NG_RETURL" value="' . USCES_CART_URL . $usces->delim . 'acting=remise_conv&acting_return=0" />
 				<input type="hidden" name="OPT" value="1" />
 				<input type="hidden" name="EXITURL" value="' . USCES_CART_URL . $usces->delim . 'confirm=1" />';
@@ -205,6 +208,8 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$acting_opts = $usces->options['acting_settings']['jpayment'];
 			$usces->save_order_acting_data( $rand );
 			usces_save_order_acting_data( $rand );
+			// Remember the transaction number issued to this shopper so that the browser return can be matched to it.
+			USCES_ACTING_RETURN_GUARD::issue_key( 'jpayment_card', $rand );
 			$itemname = $usces->getItemName( $cart[0]['post_id'] );
 			if ( 1 < $cart_count ) {
 				$itemname .= ',' . __( 'Others', 'usces' );
@@ -255,6 +260,7 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$acting_opts = $usces->options['acting_settings']['jpayment'];
 			$usces->save_order_acting_data( $rand );
 			usces_save_order_acting_data( $rand );
+			USCES_ACTING_RETURN_GUARD::issue_key( 'jpayment_conv', $rand );
 			$itemname = $usces->getItemName( $cart[0]['post_id'] );
 			if ( 1 < $cart_count ) {
 				$itemname .= ',' . __( 'Others', 'usces' );
@@ -305,6 +311,7 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$acting_opts = $usces->options['acting_settings']['jpayment'];
 			$usces->save_order_acting_data( $rand );
 			usces_save_order_acting_data( $rand );
+			USCES_ACTING_RETURN_GUARD::issue_key( 'jpayment_bank', $rand );
 			$itemname = $usces->getItemName( $cart[0]['post_id'] );
 			if ( 1 < $cart_count ) {
 				$itemname .= ',' . __( 'Others', 'usces' );
@@ -353,6 +360,8 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 
 		case 'acting_telecom_card': /* テレコムクレジット カード決済 */
 			usces_save_order_acting_data( $rand );
+			// Remember the transaction number issued to this shopper so that the browser return can be matched to it.
+			USCES_ACTING_RETURN_GUARD::issue_key( 'telecom_card', $rand );
 			$acting_opts = $usces->options['acting_settings']['telecom'];
 			$member      = $usces->get_member();
 			if ( empty( $member['ID'] ) || 'on' != $acting_opts['oneclick'] ) {
@@ -370,7 +379,7 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$money             = ( '$' == usces_get_cr_symbol() ) ? '$' : '';
 			$money            .= usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false );
 			$tel               = str_replace( '-', '', $usces_entries['customer']['tel'] );
-			$redirect_url      = USCES_CART_URL . $usces->delim . 'acting=telecom_card&acting_return=1&result=1&option=' . $rand;
+			$redirect_url      = USCES_ACTING_RETURN_GUARD::add_restore_token( USCES_CART_URL . $usces->delim . 'acting=telecom_card&acting_return=1&result=1&option=' . $rand, $rand, 'telecom_card' );
 			$redirect_back_url = USCES_CART_URL . $usces->delim . 'confirm=1';
 			$html             .= '<form id="purchase_form" action="' . $send_url . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}">
 				<input type="hidden" name="clientip" value="' . $acting_opts['clientip'] . '">
@@ -420,6 +429,8 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$sid         = uniqid();
 			$usces->save_order_acting_data( $sid );
 			usces_save_order_acting_data( $sid );
+			// Remember the SID issued to this shopper so that the browser return can be matched to it.
+			USCES_ACTING_RETURN_GUARD::issue_key( 'digitalcheck_card', $sid );
 			$member = $usces->get_member();
 			if ( 'on' == $acting_opts['card_user_id'] && $usces->is_member_logged_in() ) {
 				$ip_user_id = $usces->get_member_meta_value( 'digitalcheck_ip_user_id', $member['ID'] );
@@ -436,20 +447,19 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 				$send_url   = $acting_opts['send_url_card'];
 				$fuka       = $acting_flag;
 			}
-			$item_name = $usces->getItemName( $cart[0]['post_id'] );
-			if ( 1 < $cart_count ) {
-				$item_name .= ',' . __( 'Others', 'usces' );
-			}
-			if ( 22 < mb_strlen( $item_name ) ) {
-				$item_name = mb_strimwidth( $item_name, 0, 44, '...', 'UTF-8' );
-			}
+			$item_name = DIGITALCHECK_SETTLEMENT::get_instance()->get_item_name( $cart );
+			// User ID payment: the form is posted to the shop, and the server decides the values sent to the settlement company.
+			$server_send = ( USCES_CART_URL === $send_url );
+
 			$kakutei = ( empty( $acting_opts['card_kakutei'] ) ) ? '0' : $acting_opts['card_kakutei'];
 			$html   .= '<form id="purchase_form" name="purchase_form" action="' . $send_url . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}" accept-charset="Shift_JIS">
 				<input type="hidden" name="IP" value="' . $acting_opts['card_ip'] . '" />
-				<input type="hidden" name="SID" value="' . $sid . '" />
-				<input type="hidden" name="N1" value="' . esc_attr( $item_name ) . '">
-				<input type="hidden" name="K1" value="' . usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false ) . '">
-				<input type="hidden" name="FUKA" value="' . $fuka . '" />
+				<input type="hidden" name="SID" value="' . $sid . '" />';
+			if ( ! $server_send ) {
+				$html .= '<input type="hidden" name="N1" value="' . esc_attr( $item_name ) . '">
+				<input type="hidden" name="K1" value="' . usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false ) . '">';
+			}
+			$html .= '<input type="hidden" name="FUKA" value="' . $fuka . '" />
 				<input type="hidden" name="KAKUTEI" value="' . $kakutei . '" />
 				<input type="hidden" name="STORE" value="51" />
 				<input type="hidden" name="NAME1" value="' . esc_attr( mb_strimwidth( $usces_entries['customer']['name1'], 0, 20, '', 'UTF-8' ) ) . '" />
@@ -461,16 +471,21 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 				<input type="hidden" name="ADR1" value="' . esc_attr( mb_strimwidth( $usces_entries['customer']['pref'] . $usces_entries['customer']['address1'] . $usces_entries['customer']['address2'], 0, 50, '', 'UTF-8' ) ) . '" />
 				<input type="hidden" name="ADR2" value="' . esc_attr( mb_strimwidth( $usces_entries['customer']['address3'], 0, 50, '', 'UTF-8' ) ) . '" />
 				<input type="hidden" name="MAIL" value="' . esc_attr( $usces_entries['customer']['mailaddress1'] ) . '" />';
-			if ( $ip_user_id ) {
-				$html .= '<input type="hidden" name="PASS" value="' . $acting_opts['card_pass'] . '">
-					<input type="hidden" name="IP_USER_ID" value="' . $ip_user_id . '">';
+			if ( $ip_user_id && ! $server_send ) {
+				// The first payment registers the card on the settlement company's page.
+				// The link type request does not need the merchant password ( PASS ).
+				// Return true with the filter to send it as before.
+				if ( apply_filters( 'usces_filter_digitalcheck_card_send_pass', false, $ip_user_id ) ) {
+					$html .= '<input type="hidden" name="PASS" value="' . $acting_opts['card_pass'] . '">';
+				}
+				$html .= '<input type="hidden" name="IP_USER_ID" value="' . $ip_user_id . '">';
 			}
 			if ( $usces->use_ssl ) {
 				$ssl_url = $usces->options['ssl_url'] . '/?page_id=' . USCES_CART_NUMBER;
-				$html   .= '<input type="hidden" name="OKURL" value="' . $ssl_url . $usces->delim . 'acting=digitalcheck_card&acting_return=1" />
+				$html   .= '<input type="hidden" name="OKURL" value="' . USCES_ACTING_RETURN_GUARD::add_restore_token( $ssl_url . $usces->delim . 'acting=digitalcheck_card&acting_return=1', $sid, 'digitalcheck_card' ) . '" />
 					<input type="hidden" name="RT" value="' . $ssl_url . $usces->delim . 'acting=digitalcheck_card&confirm=1" />';
 			} else {
-				$html .= '<input type="hidden" name="OKURL" value="' . USCES_CART_URL . $usces->delim . 'acting=digitalcheck_card&acting_return=1" />
+				$html .= '<input type="hidden" name="OKURL" value="' . USCES_ACTING_RETURN_GUARD::add_restore_token( USCES_CART_URL . $usces->delim . 'acting=digitalcheck_card&acting_return=1', $sid, 'digitalcheck_card' ) . '" />
 					<input type="hidden" name="RT" value="' . USCES_CART_URL . $usces->delim . 'acting=digitalcheck_card&confirm=1" />';
 			}
 			$html .= '<input type="hidden" name="dummy" value="&#65533;" />';
@@ -488,6 +503,8 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$sid         = uniqid();
 			$usces->save_order_acting_data( $sid );
 			usces_save_order_acting_data( $sid );
+			// Remember the SID issued to this shopper so that the purchase post can be matched to it.
+			USCES_ACTING_RETURN_GUARD::issue_key( 'digitalcheck_conv', $sid );
 			$item_name = $usces->getItemName( $cart[0]['post_id'] );
 			if ( 1 < $cart_count ) {
 				$item_name .= ',' . __( 'Others', 'usces' );
@@ -495,11 +512,9 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			if ( 22 < mb_strlen( $item_name ) ) {
 				$item_name = mb_strimwidth( $item_name, 0, 44, '...', 'UTF-8' );
 			}
-			$today                      = wp_date( 'Y-m-d' );
-			list( $year, $month, $day ) = explode( '-', $today );
-			$kigen                      = date( 'Ymd', mktime( 0, 0, 0, (int) $month, (int) $day + (int) $acting_opts['conv_kigen'], (int) $year ) );
-			$conv_store                 = ( isset( $acting_opts['conv_store'] ) && is_array( $acting_opts['conv_store'] ) ) ? $acting_opts['conv_store'] : array();
-			$store                      = ( 1 == count( $conv_store ) ) ? $conv_store[0] : '99';
+			$kigen      = DIGITALCHECK_SETTLEMENT::get_instance()->get_conv_kigen();
+			$conv_store = ( isset( $acting_opts['conv_store'] ) && is_array( $acting_opts['conv_store'] ) ) ? $acting_opts['conv_store'] : array();
+			$store      = ( 1 === count( $conv_store ) ) ? $conv_store[0] : '99';
 			$html                      .= '<form id="purchase_form" name="purchase_form" action="' . USCES_CART_URL . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}" accept-charset="Shift_JIS">
 				<input type="hidden" name="IP" value="' . $acting_opts['conv_ip'] . '" />
 				<input type="hidden" name="SID" value="' . $sid . '" />
@@ -540,8 +555,10 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$send_url    = ( 'public' == $acting_opts['ope'] ) ? $acting_opts['send_url'] : $acting_opts['send_url_test'];
 			$p_ver       = '0200';
 			$stdate      = wp_date( 'Ymd' );
-			$stran       = usces_rand( 6 );
+			$stran       = wel_get_unused_acting_key( 6 );
 			usces_save_order_acting_data( $stran );
+			// Remember the transaction key so that the browser return is accepted only for this shopper.
+			USCES_ACTING_RETURN_GUARD::issue_key( 'mizuho_card', $stran );
 			$bkcode  = 'bg01';
 			$amount  = apply_filters( 'usces_filter_acting_amount', usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false ), $acting_flag );
 			$schksum = $p_ver . $stdate . $stran . $bkcode . $acting_opts['shopid'] . $acting_opts['cshopid'] . $amount . $acting_opts['hash_pass'];
@@ -571,8 +588,10 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$send_url    = ( 'public' == $acting_opts['ope'] ) ? $acting_opts['send_url'] : $acting_opts['send_url_test'];
 			$p_ver       = '0200';
 			$stdate      = wp_date( 'Ymd' );
-			$stran       = usces_rand( 6 );
+			$stran       = wel_get_unused_acting_key( 6 );
 			usces_save_order_acting_data( $stran );
+			// Remember the transaction key so that the browser return is accepted only for this shopper.
+			USCES_ACTING_RETURN_GUARD::issue_key( 'mizuho_conv', $stran );
 			$bkcode     = 'cv0' . substr( $acting_flag, -1 );
 			$amount     = apply_filters( 'usces_filter_acting_amount', usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false ), $acting_flag );
 			$custmkanji = mb_strimwidth( $usces_entries['customer']['name1'] . $usces_entries['customer']['name2'], 0, 40, '', 'UTF-8' );
