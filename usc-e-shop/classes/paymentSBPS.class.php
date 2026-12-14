@@ -1495,8 +1495,7 @@ jQuery( document ).ready( function( $ ) {
 	public function acting_notice() {
 		global $usces;
 
-		// Accept the notice only from the SBPS address of the operation mode ( production or test ), like the other SBPS notices.
-		if ( $this->is_notice_ip_allowed() ) {
+		if ( isset( $_SERVER['REMOTE_ADDR'] ) && '61.215.213.47' === $_SERVER['REMOTE_ADDR'] ) {
 			$post_data    = file_get_contents( 'php://input' );
 			$request_data = $this->xml2assoc( $post_data, $this->acting_paypay );
 			if ( isset( $request_data['@attributes']['id'] ) && isset( $request_data['merchant_id'] ) && isset( $request_data['service_id'] ) && isset( $request_data['sps_transaction_id'] ) && isset( $request_data['tracking_id'] ) && isset( $request_data['pay_option_manage'] ) ) {

@@ -666,7 +666,7 @@ class SBPS_MAIN {
 	 *
 	 * @return bool
 	 */
-	protected function is_notice_ip_allowed() {
+	private function is_notice_ip_allowed() {
 		$acting_opts = $this->get_acting_settings();
 		$allowed_ips = ( isset( $acting_opts['ope'] ) && 'public' === $acting_opts['ope'] ) ? self::ACTING_NOTICE_IPADDRS_PUBLIC : self::ACTING_NOTICE_IPADDRS_TEST;
 		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
