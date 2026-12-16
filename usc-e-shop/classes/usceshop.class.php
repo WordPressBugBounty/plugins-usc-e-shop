@@ -1279,6 +1279,9 @@ class usc_e_shop {
 			$_POST = $this->stripslashes_deep_post( $_POST );
 
 			$mail_othermail = get_option( 'usces_mail_othermail', array() );
+			if ( ! is_array( $mail_othermail ) ) {
+				$mail_othermail = array();
+			}
 			foreach ( $_POST['title'] as $key => $value ) {
 				$value = wel_esc_script( $value );
 				if ( 'othermail' == $key ) {
@@ -1372,6 +1375,9 @@ class usc_e_shop {
 			$_POST = $this->stripslashes_deep_post( $_POST );
 
 			$mail_thankyou = get_option( 'usces_mail_thankyou', array() );
+			if ( ! is_array( $mail_thankyou ) ) {
+				$mail_thankyou = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['thankyou'] ) ) {
 				if ( empty( $mail_thankyou['title'] ) && isset( $this->options['mail_default']['title']['thankyou'] ) ) {
 					$mail_thankyou['title'] = $this->options['mail_default']['title']['thankyou'];
@@ -1402,6 +1408,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_thankyou', $mail_thankyou );
 
 			$mail_order = get_option( 'usces_mail_order', array() );
+			if ( ! is_array( $mail_order ) ) {
+				$mail_order = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['order'] ) ) {
 				if ( empty( $mail_order['title'] ) && isset( $this->options['mail_default']['title']['order'] ) ) {
 					$mail_order['title'] = $this->options['mail_default']['title']['order'];
@@ -1432,6 +1441,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_order', $mail_order );
 
 			$mail_inquiry = get_option( 'usces_mail_inquiry', array() );
+			if ( ! is_array( $mail_inquiry ) ) {
+				$mail_inquiry = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['inquiry'] ) ) {
 				if ( empty( $mail_inquiry['title'] ) && isset( $this->options['mail_default']['title']['inquiry'] ) ) {
 					$mail_inquiry['title'] = $this->options['mail_default']['title']['inquiry'];
@@ -1462,6 +1474,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_inquiry', $mail_inquiry );
 
 			$mail_membercomp = get_option( 'usces_mail_membercomp', array() );
+			if ( ! is_array( $mail_membercomp ) ) {
+				$mail_membercomp = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['membercomp'] ) ) {
 				if ( empty( $mail_membercomp['title'] ) && isset( $this->options['mail_default']['title']['membercomp'] ) ) {
 					$mail_membercomp['title'] = $this->options['mail_default']['title']['membercomp'];
@@ -1499,6 +1514,9 @@ class usc_e_shop {
 			$_POST = $this->stripslashes_deep_post( $_POST );
 
 			$mail_completionmail = get_option( 'usces_mail_completionmail', array() );
+			if ( ! is_array( $mail_completionmail ) ) {
+				$mail_completionmail = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['completionmail'] ) ) {
 				if ( empty( $mail_completionmail['title'] ) && isset( $this->options['mail_default']['title']['completionmail'] ) ) {
 					$mail_completionmail['title'] = $this->options['mail_default']['title']['completionmail'];
@@ -1529,6 +1547,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_completionmail', $mail_completionmail );
 
 			$mail_ordermail = get_option( 'usces_mail_ordermail', array() );
+			if ( ! is_array( $mail_ordermail ) ) {
+				$mail_ordermail = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['ordermail'] ) ) {
 				if ( empty( $mail_ordermail['title'] ) && isset( $this->options['mail_default']['title']['ordermail'] ) ) {
 					$mail_ordermail['title'] = $this->options['mail_default']['title']['ordermail'];
@@ -1559,6 +1580,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_ordermail', $mail_ordermail );
 
 			$mail_changemail = get_option( 'usces_mail_changemail', array() );
+			if ( ! is_array( $mail_changemail ) ) {
+				$mail_changemail = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['changemail'] ) ) {
 				if ( empty( $mail_changemail['title'] ) && isset( $this->options['mail_default']['title']['changemail'] ) ) {
 					$mail_changemail['title'] = $this->options['mail_default']['title']['changemail'];
@@ -1589,6 +1613,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_changemail', $mail_changemail );
 
 			$mail_receiptmail = get_option( 'usces_mail_receiptmail', array() );
+			if ( ! is_array( $mail_receiptmail ) ) {
+				$mail_receiptmail = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['receiptmail'] ) ) {
 				if ( empty( $mail_receiptmail['title'] ) && isset( $this->options['mail_default']['title']['receiptmail'] ) ) {
 					$mail_receiptmail['title'] = $this->options['mail_default']['title']['receiptmail'];
@@ -1619,6 +1646,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_receiptmail', $mail_receiptmail );
 
 			$mail_mitumorimail = get_option( 'usces_mail_mitumorimail', array() );
+			if ( ! is_array( $mail_mitumorimail ) ) {
+				$mail_mitumorimail = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['mitumorimail'] ) ) {
 				if ( empty( $mail_mitumorimail['title'] ) && isset( $this->options['mail_default']['title']['mitumorimail'] ) ) {
 					$mail_mitumorimail['title'] = $this->options['mail_default']['title']['mitumorimail'];
@@ -1649,6 +1679,9 @@ class usc_e_shop {
 			update_option( 'usces_mail_mitumorimail', $mail_mitumorimail );
 
 			$mail_cancelmail = get_option( 'usces_mail_cancelmail', array() );
+			if ( ! is_array( $mail_cancelmail ) ) {
+				$mail_cancelmail = array();
+			}
 			if ( WCUtils::is_blank( $_POST['title']['cancelmail'] ) ) {
 				if ( empty( $mail_cancelmail['title'] ) && isset( $this->options['mail_default']['title']['cancelmail'] ) ) {
 					$mail_cancelmail['title'] = $this->options['mail_default']['title']['cancelmail'];
@@ -2022,11 +2055,8 @@ class usc_e_shop {
 			}
 		}
 
-		if ( isset( $_GET['uscesid'] ) && ! WCUtils::is_blank( $_GET['uscesid'] ) ) {
-			$sessid = $_GET['uscesid'];
-			$sessid = $this->uscesdc( $sessid );
-			session_id( $sessid );
-		}
+		// uscesid によるセッションID設定は廃止。決済通知のセッション復元は取引キーの DBストア／
+		// 同一オリジンの uk cookie で行う.
 
 		do_action( 'usces_action_session_start' );
 
@@ -2071,90 +2101,24 @@ class usc_e_shop {
 			return;
 		}
 
-		$actionflag = false;
-		$sess       = null;
-		$addr       = null;
-		$rckid      = null;
-		$none       = null;
-		$cookie     = $this->get_cookie();
-
-		if ( isset( $_GET['uscesid'] ) && ! WCUtils::is_blank( $_GET['uscesid'] ) ) {
-			$sessid = base64_decode( urldecode( $_GET['uscesid'] ) );
-			list( $sess, $addr, $rckid, $none ) = explode( '_', $sessid, 4 );
-		}
-		if ( 'acting' == $addr ) {
-			return;
-		}
+		// 旧「GET uscesid を復号して addr='acting' を判定」ブロックを撤廃。
+		// uscesid 機構撤廃に伴い addr 判定は成立しない。以降は旧SSL同期デッドコード（撤去済）で return.
 		if ( apply_filters( 'usces_filter_cookie', false ) ) {
 			return;
 		}
 
-		// We need to consider.
+		// NOTE: the legacy "common domain + separate SSL domain"
+		// cookie-sync block that used to follow here was already unreachable (an unconditional
+		// return above) and relied on the old SSL/uscesid scheme. Removed during the uscesid
+		// mechanism teardown.
 		return;
-
-		if ( $this->use_ssl && ( $this->is_cart_or_member_page( $_SERVER['REQUEST_URI'] ) || $this->is_inquiry_page( $_SERVER['REQUEST_URI'] ) ) ) {
-
-			$refer   = isset( $_SERVER['HTTP_REFERER'] ) ? $_SERVER['HTTP_REFERER'] : null;
-			$sslid   = isset( $cookie['sslid'] ) ? $cookie['sslid'] : null;
-			$option  = get_option( 'usces' );
-			$parsed  = parse_url( get_option( 'home' ) );
-			$home    = $parsed['host'] . ( isset( $parsed['path'] ) ? $parsed['path'] : '' );
-			$parsed  = parse_url( $option['ssl_url'] );
-			$sslhome = $parsed['host'] . ( isset( $parsed['path'] ) ? $parsed['path'] : '' );
-
-			if ( empty( $refer ) || ( false === strpos( $refer, $home ) && false === strpos( $refer, $sslhome ) ) ) {
-				if ( ! empty( $sslid ) && ! empty( $rckid ) && $sslid === $rckid ) {
-					$actionflag = true;
-				} else {
-					$actionflag = false;
-				}
-			} else {
-				if ( ! empty( $sslid ) && $sslid !== $rckid ) {
-					$actionflag = false;
-				} else {
-					$actionflag = true;
-				}
-			}
-
-			if ( $actionflag ) {
-				$values = array(
-					'id'    => $rckid,
-					'sslid' => $rckid,
-					'name'  => '',
-					'rme'   => '',
-				);
-				if ( 'acting' !== $rckid ) {
-					$this->set_cookie( $values );
-				}
-			} else {
-				if ( 'acting' !== $rckid ) {
-					unset( $_SESSION['usces_member'], $_SESSION['usces_cart'], $_SESSION['usces_entry'] );
-					wp_redirect( 'http://' . $home );
-				}
-			}
-		} else {
-			if ( ! isset( $cookie['id'] ) || WCUtils::is_blank( $cookie['id'] ) ) {
-				$values = array(
-					'id'   => md5( uniqid( rand(), true ) ),
-					'name' => '',
-					'rme'  => '',
-				);
-				$this->set_cookie( $values );
-				$_SESSION['usces_cookieid'] = $values['id'];
-			} else {
-				if ( ! isset( $_SESSION['usces_cookieid'] ) || $_SESSION['usces_cookieid'] != $cookie['id'] ) {
-					$_SESSION['usces_cookieid'] = $cookie['id'];
-				}
-			}
-
-			$actionflag = true;
-		}
 	}
 
 	public function set_cookie( $values, $key = 'usces_cookie' ) {
-		if ( ! isset( $_GET['uscesid'] ) || WCUtils::is_blank( $_GET['uscesid'] ) ) {
-			session_regenerate_id( true );
-		}
+		// 旧実装は uscesid 付きリクエストで再生成をスキップしていたが、
+		// uscesid 機構を撤廃したため常に再生成する（＝uscesid 以前のオーガニック挙動に一致）。
+		// 決済のセッション継続は取引キーDBストア／uk cookie で担保.
+		session_regenerate_id( true );
 		$value   = usces_serialize( $values );
 		$timeout = time()+7*86400;
 		$timeout = apply_filters( 'usces_filter_set_cookie_timeout', $timeout, $values, $key );
@@ -2230,11 +2194,58 @@ class usc_e_shop {
 		}
 	}
 
+	/**
+	 * @deprecated uscesid 機構は撤廃済み。本体はこの関数を
+	 * セッション設定にもURL/nonce生成にも使わない。現状 acting_data の acc_str1 マーカー（save_order_acting_data）
+	 * と、未移行の拡張・クライアントの後方互換のためだけに残置している。**全拡張・全クライアント移行後に
+	 * uscescv()/uscesdc() ともども削除する**（最終クリーンアップ）。
+	 */
 	public function get_uscesid( $flag = true ) {
 		$sessname = session_name();
 		$sessid   = session_id();
 		$sessid   = $this->uscescv( $sessid, $flag );
 		return $sessid;
+	}
+
+	/**
+	 * Session-bound nonce action key for shop-member forms (uscesid-free).
+	 *
+	 * Welcart shop members are not WordPress users (uid=0, empty WP session token), so a
+	 * per-session component is mixed into the nonce action string to keep nonces scoped to
+	 * the individual shop session. This replaces the legacy `$action . get_uscesid(false)`
+	 * (which encoded the same session id via the uscesid obfuscation). The session id is
+	 * used only as a server-side hash input — it is never output to the client or a URL.
+	 *
+	 * @param string $action Base action (e.g. 'post_member' / 'use_point' / 'wc_purchase_nonce').
+	 * @return string
+	 */
+	public function member_nonce_key( $action ) {
+		return $action . session_id();
+	}
+
+	/**
+	 * Create a shop-member nonce bound to the current session.
+	 *
+	 * @param string $action Base action.
+	 * @return string
+	 */
+	public function create_member_nonce( $action ) {
+		return wp_create_nonce( $this->member_nonce_key( $action ) );
+	}
+
+	/**
+	 * Verify a shop-member nonce.
+	 *
+	 * 移行期の後方互換だった「旧 uscesid ベースキーの二重受理」を撤廃。
+	 * 以降はセッション束縛の新方式キー（member_nonce_key）のみ受理する。未移行の拡張・テーマの
+	 * フォーム（旧キー生成）は新方式へ移行するまで nonce 不一致になる（協調リリースで同時展開）。
+	 *
+	 * @param string $nonce  Nonce value from the request.
+	 * @param string $action Base action.
+	 * @return int|false 1|2 on success, false on failure.
+	 */
+	public function verify_member_nonce( $nonce, $action ) {
+		return wp_verify_nonce( $nonce, $this->member_nonce_key( $action ) );
 	}
 
 	public function shop_head() {
@@ -2333,7 +2344,7 @@ class usc_e_shop {
 			'itemRestriction': "<?php echo esc_js( $itemRestriction ); ?>",
 			'itemOrderAcceptable': "<?php echo esc_js( $itemOrderAcceptable ); ?>",
 			'uscespage': "<?php echo esc_js( $wcpage ); ?>",
-			'uscesid': "<?php echo esc_js( $this->get_uscesid( false ) ); ?>",
+			<?php // JS グローバル uscesL10n.uscesid の供給を撤廃。消費側は uk cookie 依存へ移行. ?>
 			'wc_nonce': "<?php echo wp_create_nonce( $nonce_action ); ?>"
 		}
 	</script>
@@ -3088,27 +3099,27 @@ class usc_e_shop {
 				$ssl_path        = $ssl_perse['host'] . $ssl_perse_path;
 				if ( $home_perse_path != $ssl_perse_path ) {
 					if ( ! defined( 'USCES_CUSTOMER_URL' ) ) {
-						define( 'USCES_CUSTOMER_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_CART_NUMBER . '&customerinfo=1&uscesid=' . $this->get_uscesid() );
+						define( 'USCES_CUSTOMER_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_CART_NUMBER . '&customerinfo=1' );
 					}
 					if ( ! defined( 'USCES_CART_URL' ) ) {
-						define( 'USCES_CART_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_CART_NUMBER . '&uscesid=' . $this->get_uscesid() );
+						define( 'USCES_CART_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_CART_NUMBER );
 					}
 					if ( ! defined( 'USCES_LOSTMEMBERPASSWORD_URL' ) ) {
-						define( 'USCES_LOSTMEMBERPASSWORD_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_MEMBER_NUMBER . '&uscesid=' . $this->get_uscesid() . '&usces_page=lostmemberpassword' );
+						define( 'USCES_LOSTMEMBERPASSWORD_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_MEMBER_NUMBER . '&usces_page=lostmemberpassword' );
 					}
 					if ( ! defined( 'USCES_NEWMEMBER_URL' ) ) {
-						define( 'USCES_NEWMEMBER_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_MEMBER_NUMBER . '&uscesid=' . $this->get_uscesid() . '&usces_page=newmember' );
+						define( 'USCES_NEWMEMBER_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_MEMBER_NUMBER . '&usces_page=newmember' );
 					}
 					if ( ! defined( 'USCES_LOGIN_URL' ) ) {
-						define( 'USCES_LOGIN_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_MEMBER_NUMBER . '&uscesid=' . $this->get_uscesid() . '&usces_page=login' );
+						define( 'USCES_LOGIN_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_MEMBER_NUMBER . '&usces_page=login' );
 					}
 					if ( ! defined( 'USCES_LOGOUT_URL' ) ) {
-						define( 'USCES_LOGOUT_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_MEMBER_NUMBER . '&uscesid=' . $this->get_uscesid() . '&usces_page=logout' );
+						define( 'USCES_LOGOUT_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_MEMBER_NUMBER . '&usces_page=logout' );
 					}
 					if ( ! defined( 'USCES_MEMBER_URL' ) ) {
-						define( 'USCES_MEMBER_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_MEMBER_NUMBER . '&uscesid=' . $this->get_uscesid() );
+						define( 'USCES_MEMBER_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_MEMBER_NUMBER );
 					}
-					$inquiry_url = empty( $this->options['inquiry_id'] ) ? '' : $this->options['ssl_url'] . '/index.php?page_id=' . $this->options['inquiry_id'] . '&uscesid=' . $this->get_uscesid();
+					$inquiry_url = empty( $this->options['inquiry_id'] ) ? '' : $this->options['ssl_url'] . '/index.php?page_id=' . $this->options['inquiry_id'];
 					if ( ! defined( 'USCES_INQUIRY_URL' ) ) {
 						define( 'USCES_INQUIRY_URL', $inquiry_url );
 					}
@@ -3116,37 +3127,37 @@ class usc_e_shop {
 						define( 'USCES_CART_NONSESSION_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_CART_NUMBER );
 					}
 					if ( ! defined( 'USCES_PAYPAL_NOTIFY_URL' ) ) {
-						define( 'USCES_PAYPAL_NOTIFY_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_CART_NUMBER . '&acting=paypal_ipn&uscesid=' . $this->get_uscesid( false ) );
+						define( 'USCES_PAYPAL_NOTIFY_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_CART_NUMBER . '&acting=paypal_ipn' );
 					}
 				} else {
 					$ssl_plink_cart   = str_replace( 'http://','https://', str_replace( $home_path, $ssl_path, get_page_link( USCES_CART_NUMBER ) ) );
 					$ssl_plink_member = str_replace( 'http://','https://', str_replace( $home_path, $ssl_path, get_page_link( USCES_MEMBER_NUMBER ) ) );
 					if ( ! defined( 'USCES_CUSTOMER_URL' ) ) {
-						define( 'USCES_CUSTOMER_URL', $ssl_plink_cart . '?uscesid=' . $this->get_uscesid() . '&customerinfo=1' );
+						define( 'USCES_CUSTOMER_URL', $ssl_plink_cart . '?customerinfo=1' );
 					}
 					if ( ! defined( 'USCES_CART_URL' ) ) {
-						define( 'USCES_CART_URL', $ssl_plink_cart . '?uscesid=' . $this->get_uscesid() );
+						define( 'USCES_CART_URL', $ssl_plink_cart );
 					}
 					if ( ! defined( 'USCES_LOSTMEMBERPASSWORD_URL' ) ) {
-						define( 'USCES_LOSTMEMBERPASSWORD_URL', $ssl_plink_member . '?uscesid=' . $this->get_uscesid() . '&usces_page=lostmemberpassword' );
+						define( 'USCES_LOSTMEMBERPASSWORD_URL', $ssl_plink_member . '?usces_page=lostmemberpassword' );
 					}
 					if ( ! defined( 'USCES_NEWMEMBER_URL' ) ) {
-						define( 'USCES_NEWMEMBER_URL', $ssl_plink_member . '?uscesid=' . $this->get_uscesid() . '&usces_page=newmember' );
+						define( 'USCES_NEWMEMBER_URL', $ssl_plink_member . '?usces_page=newmember' );
 					}
 					if ( ! defined( 'USCES_LOGIN_URL' ) ) {
-						define( 'USCES_LOGIN_URL', $ssl_plink_member . '?uscesid=' . $this->get_uscesid() . '&usces_page=login' );
+						define( 'USCES_LOGIN_URL', $ssl_plink_member . '?usces_page=login' );
 					}
 					if ( ! defined( 'USCES_LOGOUT_URL' ) ) {
-						define( 'USCES_LOGOUT_URL', $ssl_plink_member . '?uscesid=' . $this->get_uscesid() . '&usces_page=logout' );
+						define( 'USCES_LOGOUT_URL', $ssl_plink_member . '?usces_page=logout' );
 					}
 					if ( ! defined( 'USCES_MEMBER_URL' ) ) {
-						define( 'USCES_MEMBER_URL', $ssl_plink_member . '?uscesid=' . $this->get_uscesid() );
+						define( 'USCES_MEMBER_URL', $ssl_plink_member );
 					}
 					if ( ! isset( $this->options['inquiry_id'] ) || ! ( (int) $this->options['inquiry_id'] ) ) {
 						$inquiry_url = get_home_url();
 					} else {
 						$ssl_plink_inquiry = str_replace( 'http://', 'https://', str_replace( $home_path, $ssl_path, get_page_link( $this->options['inquiry_id'] ) ) );
-						$inquiry_url       = empty( $this->options['inquiry_id'] ) ? '' : $ssl_plink_inquiry . '?uscesid=' . $this->get_uscesid();
+						$inquiry_url       = empty( $this->options['inquiry_id'] ) ? '' : $ssl_plink_inquiry;
 					}
 					if ( ! defined( 'USCES_INQUIRY_URL' ) ) {
 						define( 'USCES_INQUIRY_URL', $inquiry_url );
@@ -3155,33 +3166,33 @@ class usc_e_shop {
 						define( 'USCES_CART_NONSESSION_URL', $ssl_plink_cart );
 					}
 					if ( ! defined( 'USCES_PAYPAL_NOTIFY_URL' ) ) {
-						define( 'USCES_PAYPAL_NOTIFY_URL', $ssl_plink_cart . '?acting=paypal_ipn&uscesid=' . $this->get_uscesid( false ) );
+						define( 'USCES_PAYPAL_NOTIFY_URL', $ssl_plink_cart . '?acting=paypal_ipn' );
 					}
 				}
 			} else {
 				$this->delim = '&';
 				if ( ! defined( 'USCES_CUSTOMER_URL' ) ) {
-					define( 'USCES_CUSTOMER_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_CART_NUMBER . '&customerinfo=1&uscesid=' . $this->get_uscesid() );
+					define( 'USCES_CUSTOMER_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_CART_NUMBER . '&customerinfo=1' );
 				}
 				if ( ! defined( 'USCES_CART_URL' ) ) {
-					define( 'USCES_CART_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_CART_NUMBER . '&uscesid=' . $this->get_uscesid() );
+					define( 'USCES_CART_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_CART_NUMBER );
 				}
 				if ( ! defined( 'USCES_LOSTMEMBERPASSWORD_URL' ) ) {
-					define( 'USCES_LOSTMEMBERPASSWORD_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_MEMBER_NUMBER . '&uscesid=' . $this->get_uscesid() . '&usces_page=lostmemberpassword' );
+					define( 'USCES_LOSTMEMBERPASSWORD_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_MEMBER_NUMBER . '&usces_page=lostmemberpassword' );
 				}
 				if ( ! defined( 'USCES_NEWMEMBER_URL' ) ) {
-					define( 'USCES_NEWMEMBER_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_MEMBER_NUMBER . '&uscesid=' . $this->get_uscesid() . '&usces_page=newmember' );
+					define( 'USCES_NEWMEMBER_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_MEMBER_NUMBER . '&usces_page=newmember' );
 				}
 				if ( ! defined( 'USCES_LOGIN_URL' ) ) {
-					define( 'USCES_LOGIN_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_MEMBER_NUMBER . '&uscesid=' . $this->get_uscesid() . '&usces_page=login' );
+					define( 'USCES_LOGIN_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_MEMBER_NUMBER . '&usces_page=login' );
 				}
 				if ( ! defined( 'USCES_LOGOUT_URL' ) ) {
-					define( 'USCES_LOGOUT_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_MEMBER_NUMBER . '&uscesid=' . $this->get_uscesid() . '&usces_page=logout' );
+					define( 'USCES_LOGOUT_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_MEMBER_NUMBER . '&usces_page=logout' );
 				}
 				if ( ! defined( 'USCES_MEMBER_URL' ) ) {
-					define( 'USCES_MEMBER_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_MEMBER_NUMBER . '&uscesid=' . $this->get_uscesid() );
+					define( 'USCES_MEMBER_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_MEMBER_NUMBER );
 				}
-				$inquiry_url = empty( $this->options['inquiry_id'] ) ? '' : $this->options['ssl_url'] . '/?page_id=' . $this->options['inquiry_id'] . '&uscesid=' . $this->get_uscesid();
+				$inquiry_url = empty( $this->options['inquiry_id'] ) ? '' : $this->options['ssl_url'] . '/?page_id=' . $this->options['inquiry_id'];
 				if ( ! defined( 'USCES_INQUIRY_URL' ) ) {
 					define( 'USCES_INQUIRY_URL', $inquiry_url );
 				}
@@ -3189,7 +3200,7 @@ class usc_e_shop {
 					define( 'USCES_CART_NONSESSION_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_CART_NUMBER );
 				}
 				if ( ! defined( 'USCES_PAYPAL_NOTIFY_URL' ) ) {
-					define( 'USCES_PAYPAL_NOTIFY_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_CART_NUMBER . '&acting=paypal_ipn&uscesid=' . $this->get_uscesid( false ) );
+					define( 'USCES_PAYPAL_NOTIFY_URL', $this->options['ssl_url'] . '/?page_id=' . USCES_CART_NUMBER . '&acting=paypal_ipn' );
 				}
 			}
 			if ( ! is_admin() ) {
@@ -3233,7 +3244,7 @@ class usc_e_shop {
 					define( 'USCES_CART_NONSESSION_URL', get_page_link( USCES_CART_NUMBER ) );
 				}
 				if ( ! defined( 'USCES_PAYPAL_NOTIFY_URL' ) ) {
-					define( 'USCES_PAYPAL_NOTIFY_URL', get_page_link( USCES_CART_NUMBER ) . '?acting=paypal_ipn&uscesid=' . $this->get_uscesid( false ) );
+					define( 'USCES_PAYPAL_NOTIFY_URL', get_page_link( USCES_CART_NUMBER ) . '?acting=paypal_ipn' );
 				}
 			} else {
 				$this->delim = '&';
@@ -3269,7 +3280,7 @@ class usc_e_shop {
 					define( 'USCES_CART_NONSESSION_URL', get_option( 'home' ) . '/?page_id=' . USCES_CART_NUMBER );
 				}
 				if ( ! defined( 'USCES_PAYPAL_NOTIFY_URL' ) ) {
-					define( 'USCES_PAYPAL_NOTIFY_URL', get_option( 'home' ) . '/?page_id=' . USCES_CART_NUMBER . '&acting=paypal_ipn&uscesid=' . $this->get_uscesid( false ) );
+					define( 'USCES_PAYPAL_NOTIFY_URL', get_option( 'home' ) . '/?page_id=' . USCES_CART_NUMBER . '&acting=paypal_ipn' );
 				}
 			}
 		}
@@ -3537,8 +3548,7 @@ class usc_e_shop {
 		}
 
 		$nonce    = isset( $_REQUEST['wc_nonce'] ) ? $_REQUEST['wc_nonce'] : '';
-		$noncekey = 'post_member' . $this->get_uscesid( false );
-		if ( ! wp_verify_nonce( $nonce, $noncekey ) ) {
+		if ( ! $this->verify_member_nonce( $nonce, 'post_member' ) ) {
 			if ( ! $this->is_member_logged_in() ) {
 				die( 'Security check2' );
 			}
@@ -3686,9 +3696,7 @@ class usc_e_shop {
 
 	public function use_point() {
 		global $wp_query, $usces;
-		$noncekey = 'use_point' . $usces->get_uscesid( false );
-
-		if ( ! isset( $_REQUEST['wc_nonce'] ) || ! wp_verify_nonce( $_REQUEST['wc_nonce'], $noncekey ) ) {
+		if ( ! isset( $_REQUEST['wc_nonce'] ) || ! $usces->verify_member_nonce( $_REQUEST['wc_nonce'], 'use_point' ) ) {
 			die( 'Security check1' );
 		}
 
@@ -3718,7 +3726,7 @@ class usc_e_shop {
 	 * Purchase
 	 */
 	public function purchase() {
-		global $wp_query;
+		global $wpdb, $wp_query;
 		do_action( 'usces_pre_purchase' );
 		if ( false === $this->cart->num_row() ) {
 			header( 'location: ' . get_option( 'home' ) );
@@ -3755,6 +3763,24 @@ class usc_e_shop {
 			add_action( 'the_post', array( $this, 'action_cartFilter' ) );
 			add_action( 'template_redirect', array( $this, 'template_redirect' ) );
 			return;
+		}
+
+		// The member's points may have decreased after the confirm page was displayed, so compare the used points with them again.
+		$used_point = ( isset( $entry['order']['usedpoint'] ) ) ? (int) $entry['order']['usedpoint'] : 0;
+		if ( 0 < $used_point && usces_is_member_system() && usces_is_member_system_point() && $this->is_member_logged_in() ) {
+			$member_table = usces_get_tablename( 'usces_member' );
+			$mem_point    = (int) $wpdb->get_var( $wpdb->prepare( "SELECT mem_point FROM $member_table WHERE ID = %d", $_SESSION['usces_member']['ID'] ) );
+			if ( $used_point > $mem_point ) {
+				$_SESSION['usces_member']['point'] = $mem_point;
+				$this->cart->set_order_entry( array( 'usedpoint' => 0 ) );
+				$this->set_cart_fees( $this->get_member(), array() );
+				$this->error_message = __( 'You have exceeded the maximum available.', 'usces' ) . ' ' . __( 'Max', 'usces' ) . ' ' . $mem_point . ' ' . __( 'points', 'usces' );
+				$this->page          = 'confirm';
+				add_filter( 'yoast-ga-push-after-pageview', 'usces_trackPageview_confirm' );
+				add_action( 'the_post', array( $this, 'action_cartFilter' ) );
+				add_action( 'template_redirect', array( $this, 'template_redirect' ) );
+				return;
+			}
 		}
 
 		// Recalculate the amounts on the server side so that the fee values sent with the purchase request are not stored in the order without validation.
@@ -4009,8 +4035,7 @@ class usc_e_shop {
 
 	public function regmember() {
 		$nonce    = isset( $_REQUEST['wc_nonce'] ) ? $_REQUEST['wc_nonce'] : '';
-		$noncekey = 'post_member' . $this->get_uscesid( false );
-		if ( ! wp_verify_nonce( $nonce, $noncekey ) ) {
+		if ( ! $this->verify_member_nonce( $nonce, 'post_member' ) ) {
 			die( 'Security check2' );
 		}
 
@@ -4040,8 +4065,7 @@ class usc_e_shop {
 
 	public function editmember() {
 		$nonce    = isset( $_REQUEST['wc_nonce'] ) ? $_REQUEST['wc_nonce'] : '';
-		$noncekey = 'post_member' . $this->get_uscesid( false );
-		if ( ! wp_verify_nonce( $nonce, $noncekey ) ) {
+		if ( ! $this->verify_member_nonce( $nonce, 'post_member' ) ) {
 			die( 'Security check3' );
 		}
 
@@ -4071,8 +4095,7 @@ class usc_e_shop {
 
 	public function deletemember() {
 		$nonce    = isset( $_REQUEST['wc_nonce'] ) ? $_REQUEST['wc_nonce'] : '';
-		$noncekey = 'post_member' . $this->get_uscesid( false );
-		if ( ! wp_verify_nonce( $nonce, $noncekey ) ) {
+		if ( ! $this->verify_member_nonce( $nonce, 'post_member' ) ) {
 			die( 'Security check4' );
 		}
 
@@ -4105,8 +4128,7 @@ class usc_e_shop {
 		global $usces, $wp_query;
 
 		$nonce    = isset( $_REQUEST['wc_nonce'] ) ? $_REQUEST['wc_nonce'] : '';
-		$noncekey = 'post_member' . $usces->get_uscesid( false );
-		if ( ! wp_verify_nonce( $nonce, $noncekey ) ) {
+		if ( ! $usces->verify_member_nonce( $nonce, 'post_member' ) ) {
 			$wp_query->set_403();
 			status_header( 403 );
 			exit();
@@ -4146,8 +4168,7 @@ class usc_e_shop {
 		global $usces;
 
 		$nonce    = isset( $_REQUEST['wc_nonce'] ) ? $_REQUEST['wc_nonce'] : '';
-		$noncekey = 'post_member' . $usces->get_uscesid( false );
-		if ( ! wp_verify_nonce( $nonce, $noncekey ) ) {
+		if ( ! $usces->verify_member_nonce( $nonce, 'post_member' ) ) {
 			die( 'Security check6' );
 		}
 
@@ -5072,8 +5093,7 @@ class usc_e_shop {
 				if ( ! $nonce ) {
 					$nonce = isset( $_REQUEST['wc_nonce'] ) ? $_REQUEST['wc_nonce'] : '';
 				}
-				$noncekey = 'post_member' . $this->get_uscesid( false );
-				if ( ! wp_verify_nonce( $nonce, $noncekey ) ) {
+				if ( ! $this->verify_member_nonce( $nonce, 'post_member' ) ) {
 					if ( $this->is_member_logged_in() ) {
 						// ログイン中は nonce 無効の資格情報を処理せず、現在のログイン状態を維持する.
 						return 'member';
@@ -5617,7 +5637,11 @@ class usc_e_shop {
 			$sku      = $cart_row['sku'];
 			$sku_code = urldecode( $cart_row['sku'] );
 
-			$quant    = ( isset( $_POST['quant'][ $i ][ $post_id ][ $sku ] ) ) ? trim( $_POST['quant'][ $i ][ $post_id ][ $sku ] ) : $cart_row['quantity'];
+			if ( isset( $_POST['quant'][ $i ][ $post_id ][ $sku ] ) ) {
+				$quant = is_scalar( $_POST['quant'][ $i ][ $post_id ][ $sku ] ) ? trim( $_POST['quant'][ $i ][ $post_id ][ $sku ] ) : '';
+			} else {
+				$quant = $cart_row['quantity'];
+			}
 			$zaiko_id = (int) $this->getItemZaikoStatusId( $post_id, $sku_code );
 			$stock    = $this->getItemZaikoNum( $post_id, $sku_code );
 			if ( ! isset( $stocks[ $post_id ][ $sku ] ) ) {
@@ -5628,7 +5652,7 @@ class usc_e_shop {
 				}
 			}
 			$checkstock                 = $stocks[ $post_id ][ $sku ];
-			$stocks[ $post_id ][ $sku ] = $stocks[ $post_id ][ $sku ] - $quant;
+			$stocks[ $post_id ][ $sku ] = $stocks[ $post_id ][ $sku ] - (int) $quant;
 			$product                    = wel_get_product( $post_id );
 			$itemRestriction            = isset( $product['itemRestriction'] ) ? $product['itemRestriction'] : '';
 			$itemOrderAcceptable        = $this->getItemOrderAcceptable( $post_id );
@@ -8910,7 +8934,7 @@ class usc_e_shop {
 	}
 
 	public function set_cart_fees( $member, $entries ) {
-		global $usces_entries;
+		global $wpdb, $usces_entries;
 
 		$carts             = $this->cart->get_cart();
 		$entries           = $this->cart->get_entry();
@@ -8927,6 +8951,15 @@ class usc_e_shop {
 
 		$payments  = $this->getPayments( $entries['order']['payment_name'] );
 		$use_point = ( isset( $entries['order']['usedpoint'] ) ) ? (int) $entries['order']['usedpoint'] : 0;
+		// The used points in the session may be left over from a previous order, so compare them with the member's current points.
+		if ( 0 < $use_point && usces_is_member_system() && usces_is_member_system_point() && $this->is_member_logged_in() ) {
+			$member_table = usces_get_tablename( 'usces_member' );
+			$mem_point    = (int) $wpdb->get_var( $wpdb->prepare( "SELECT mem_point FROM $member_table WHERE ID = %d", $_SESSION['usces_member']['ID'] ) );
+			if ( $use_point > $mem_point ) {
+				$use_point                     = 0;
+				$entries['order']['usedpoint'] = 0;
+			}
+		}
 		if ( $this->is_reduced_taxrate() ) {
 			$usces_tax                    = Welcart_Tax::get_instance();
 			$discount                     = $usces_tax->get_order_discount( $carts );
@@ -9203,6 +9236,10 @@ class usc_e_shop {
 		return $id;
 	}
 
+	/**
+	 * @deprecated uscesid 難読化生成。本体は不使用。未移行の拡張・
+	 * クライアント後方互換のためのみ残置。全消費側移行後に get_uscesid()/uscesdc() ともども削除する。
+	 */
 	public function uscescv( $sessid, $flag ) {
 		$chars        = '';
 		$i            = 0;
@@ -9236,6 +9273,11 @@ class usc_e_shop {
 		return $sessid;
 	}
 
+	/**
+	 * @deprecated uscesid 復号。本体は不使用（唯一の呼び出しは撤去済み）。
+	 * 未移行の拡張・クライアント（直接 uscesdc()→session_id() する nopriv AJAX）後方互換のためのみ残置。
+	 * 全消費側移行後に get_uscesid()/uscescv() ともども削除する。
+	 */
 	public function uscesdc( $sessid ) {
 		$sessid = base64_decode( urldecode( $sessid ) );
 		list( $sess, $addr, $cookieid, $none ) = explode( '_', $sessid, 4 );
@@ -9838,10 +9880,12 @@ class usc_e_shop {
 
 	public function save_order_acting_data( $rand ) {
 		global $wpdb;
+		$member     = $this->get_member();
 		$data       = serialize(
 			array(
-				'cart'  => $this->cart->get_cart(),
-				'entry' => $this->cart->get_entry(),
+				'cart'      => $this->cart->get_cart(),
+				'entry'     => $this->cart->get_entry(),
+				'member_id' => ( $this->is_member_logged_in() ) ? (int) $member['ID'] : 0,
 			)
 		);
 		$table_name = $wpdb->prefix . 'usces_access';

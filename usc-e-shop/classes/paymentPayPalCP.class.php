@@ -513,6 +513,10 @@ jQuery( document ).ready( function( $ ) {
 			}
 		}).done( function( retVal, dataType ) {
 			var action_url = retVal.action_url;
+			if ( ! action_url ) {
+				alert( 'PayPal error: ' + ( retVal.res ? retVal.res : 'unknown' ) );
+				return;
+			}
 			$( "#seller_nonce" ).val( retVal.seller_nonce );
 			$( '#onboarding' ).attr( 'href', action_url + '&displayMode=minibrowser' );
 			$( '#onboarding' )[0].click();
@@ -1786,7 +1790,7 @@ jQuery(document).ready( function($) {
 				let params = new URLSearchParams();
 				params.append( "action", "create_order_card" );
 				params.append( "tracking_id", document.getElementById( "paypal_tracking_id" ).value );
-				return fetch( uscesL10n.ajaxurl+"?uscesid="+uscesL10n.uscesid, {
+				return fetch( uscesL10n.ajaxurl, {
 					method: "POST",
 					body: params
 				}).then( function( res ) {
@@ -1864,7 +1868,7 @@ jQuery(document).ready( function($) {
 							params3ds.append( "action", "show_order_details_card" );
 							params3ds.append( "tracking_id", document.getElementById( "paypal_tracking_id" ).value );
 							params3ds.append( "resource_id", payload.orderId );
-							return fetch( uscesL10n.ajaxurl + "?uscesid=" + uscesL10n.uscesid, {
+							return fetch( uscesL10n.ajaxurl, {
 								method: "POST",
 								body: params3ds
 							}).then( function( res ) {
@@ -1976,7 +1980,7 @@ jQuery(document).ready( function($) {
 			params.append( "action", "create_billing_agreement" );
 			params.append( "tracking_id", document.getElementsByName( "tracking_id" )[0].value );
 			params.append( "billing", "<?php echo esc_html( $billing ); ?>" );
-			return fetch( uscesL10n.ajaxurl + "?uscesid=" + uscesL10n.uscesid, {
+			return fetch( uscesL10n.ajaxurl, {
 				method: "POST",
 				body: params
 			}).then( function( res ) {
@@ -1999,7 +2003,7 @@ jQuery(document).ready( function($) {
 			let params = new URLSearchParams();
 			params.append( "action", "create_order" );
 			params.append( "tracking_id", document.getElementsByName( "tracking_id" )[0].value );
-			return fetch( uscesL10n.ajaxurl + "?uscesid=" + uscesL10n.uscesid, {
+			return fetch( uscesL10n.ajaxurl, {
 				method: "POST",
 				body: params
 			}).then( function( res ) {
@@ -2068,7 +2072,7 @@ jQuery( document ).ready( function( $ ) {
 				let params = new URLSearchParams();
 				params.append( "action", "create_order_member" );
 				params.append( "tracking_id", document.getElementById( "paypal_tracking_id" ).value );
-				return fetch( uscesL10n.ajaxurl + "?uscesid=" + uscesL10n.uscesid, {
+				return fetch( uscesL10n.ajaxurl, {
 					method: "POST",
 					body: params
 				}).then( function( res ) {
@@ -2264,11 +2268,30 @@ jQuery( document ).ready( function( $ ) {
 	}
 
 	/**
+	 * Reattach the shopper's shop session from its session cookie.
+	 *
+	 * On admin-ajax.php the bootstrap session is already closed by
+	 * usces_close_session() (admin_init), so reopen it before reading the cart.
+	 */
+	private function reattach_shop_session() {
+		if ( PHP_SESSION_NONE === session_status() ) {
+			$usces_options = get_option( 'usces' );
+			$sess_name     = defined( 'USCES_KEY' ) ? USCES_KEY : ( isset( $usces_options['usces_key'] ) ? $usces_options['usces_key'] : '' );
+			if ( '' !== $sess_name && ! empty( $_COOKIE[ $sess_name ] ) ) {
+				$sess_id = preg_replace( '/[^A-Za-z0-9,\-]/', '', wp_unslash( $_COOKIE[ $sess_name ] ) );
+				session_id( $sess_id );
+				@session_start(); // phpcs:ignore
+			}
+		}
+	}
+
+	/**
 	 * Create billing agreement.
 	 */
 	public function create_billing_agreement() {
 		global $usces;
 
+		$this->reattach_shop_session();
 		$entry = $usces->cart->get_entry();
 		$cart  = $usces->cart->get_cart();
 
@@ -2346,6 +2369,7 @@ jQuery( document ).ready( function( $ ) {
 	public function create_order() {
 		global $usces;
 
+		$this->reattach_shop_session();
 		$entry = $usces->cart->get_entry();
 		$cart  = $usces->cart->get_cart();
 
@@ -2374,6 +2398,7 @@ jQuery( document ).ready( function( $ ) {
 	public function create_order_card() {
 		global $usces;
 
+		$this->reattach_shop_session();
 		$entry = $usces->cart->get_entry();
 		$cart  = $usces->cart->get_cart();
 
@@ -2396,10 +2421,6 @@ jQuery( document ).ready( function( $ ) {
 		/* Create order */
 		$response_data = $this->api_create_order( $access_token, $bn_code, '', $tracking_id, $entry, $cart, false );
 		if ( isset( $response_data->id ) ) {
-			// The session is closed on admin_init, so reopen it to save the order ID.
-			if ( PHP_SESSION_NONE === session_status() ) {
-				@session_start(); // phpcs:ignore
-			}
 			$_SESSION['usces_paypal_cp_card_resource_id'] = $response_data->id;
 		}
 		wp_send_json( $response_data );
@@ -2411,6 +2432,7 @@ jQuery( document ).ready( function( $ ) {
 	public function create_order_member() {
 		global $usces;
 
+		$this->reattach_shop_session();
 		$acting_opts = $this->get_acting_settings();
 		$tracking_id = wp_unslash( $_POST['tracking_id'] );
 		if ( ! $this->is_valid_id( $tracking_id ) ) {
@@ -2484,6 +2506,10 @@ jQuery( document ).ready( function( $ ) {
 	 * Show Order Details.
 	 */
 	public function show_order_details_card() {
+		global $usces;
+
+		$this->reattach_shop_session();
+
 		$bn_code     = self::API_BN_CODE_ACDC;
 		$tracking_id = ( isset( $_POST['tracking_id'] ) ) ? wp_unslash( $_POST['tracking_id'] ) : ''; /* rand|reference_id */
 		$resource_id = ( isset( $_POST['resource_id'] ) ) ? wp_unslash( $_POST['resource_id'] ) : '';
@@ -4467,8 +4493,11 @@ jQuery.event.add( window, "load", function() {
 				$body = array();
 				if ( 'ja' === usces_get_local_language() ) {
 					$body['preferred_language_code'] = 'ja-JP';
-					$addresses                       = array( 'country_code' => 'JP' );
-					$body['business_entity']         = array( $addresses );
+					$body['business_entity']         = array(
+						'addresses' => array(
+							array( 'country_code' => 'JP' ),
+						),
+					);
 				}
 				$body['operations']     = array( $operations );
 				$body['products']       = $products;
@@ -4503,6 +4532,7 @@ jQuery.event.add( window, "load", function() {
 						'action_url'   => $action_url,
 						'res'          => $res,
 						'seller_nonce' => $seller_nonce,
+						'detail'       => $response_data,
 					)
 				);
 				break;

@@ -7,6 +7,10 @@
 
 add_action( 'usces_construct', 'usces_action_acting_construct', 10 );
 add_action( 'usces_after_cart_instant', 'usces_action_acting_transaction', 10 );
+// Restore the shopper's cart/entry for settlement notifications
+// from the transaction-keyed DB store, uscesid-independently. Must run after usces_session_start()
+// (constructor end) and before usces_main()'s `new usces_cart()`, hence the usces_main hook.
+add_action( 'usces_main', 'usces_restore_acting_session_from_store', 1 );
 
 /**
  * Settlement Result Notification Processing.
@@ -20,8 +24,8 @@ function usces_action_acting_construct() {
 		$datas = array();
 		/* 決済成功の時のみセッション復帰 */
 		if ( 0 == $_POST['X-ERRLEVEL'] ) {
-			$datas           = usces_get_order_acting_data( $rand );
-			$_GET['uscesid'] = $datas['sesid'];
+			$datas = usces_get_order_acting_data( $rand );
+			// uscesid ブリッジは廃止。セッション復元は usces_restore_acting_session_from_store()（usces_main）で DBストアから実施.
 			if ( empty( $datas['sesid'] ) ) {
 				/* sesidが無い場合はファイルログのみ */
 				usces_log( 'remise construct : error1', 'acting_transaction.log' );
@@ -34,9 +38,9 @@ function usces_action_acting_construct() {
 		/* digitalcheck_conv */
 	} elseif ( isset( $_POST['SID'] ) && isset( $_POST['FUKA'] ) && isset( $_POST['CVS'] ) ) {
 
-		$sid             = wp_unslash( $_POST['SID'] );
-		$datas           = usces_get_order_acting_data( $sid );
-		$_GET['uscesid'] = $datas['sesid'];
+		$sid   = wp_unslash( $_POST['SID'] );
+		$datas = usces_get_order_acting_data( $sid );
+		// uscesid ブリッジは廃止。セッション復元は usces_restore_acting_session_from_store()（usces_main）で DBストアから実施.
 		if ( empty( $datas['sesid'] ) ) {
 			$log = array(
 				'acting' => 'digitalcheck',
@@ -53,9 +57,9 @@ function usces_action_acting_construct() {
 		/* AnotherLane */
 	} elseif ( isset( $_REQUEST['SiteId'] ) && isset( $_REQUEST['rand'] ) ) {
 
-		$rand            = wp_unslash( $_REQUEST['rand'] );
-		$datas           = usces_get_order_acting_data( $rand );
-		$_GET['uscesid'] = $datas['sesid'];
+		$rand  = wp_unslash( $_REQUEST['rand'] );
+		$datas = usces_get_order_acting_data( $rand );
+		// uscesid ブリッジは廃止。セッション復元は usces_restore_acting_session_from_store()（usces_main）で DBストアから実施.
 		if ( empty( $datas['sesid'] ) ) {
 			$log = array(
 				'acting' => 'anotherlane',
@@ -72,9 +76,11 @@ function usces_action_acting_construct() {
 		/* Veritrans */
 	} elseif ( isset( $_POST['orderId'] ) && isset( $_POST['merchantEncryptionKey'] ) ) {
 
-		$orderid         = wp_unslash( $_POST['orderId'] );
-		$datas           = usces_get_order_acting_data( $orderid );
-		$_GET['uscesid'] = $datas['sesid'];
+		$orderid = wp_unslash( $_POST['orderId'] );
+		$datas   = usces_get_order_acting_data( $orderid );
+		// uscesid ブリッジは廃止（$_GET['uscesid'] を読む処理は撤廃済みのため代入は無意味だった）。
+		// ベリトランス Air-Web は選択可能な決済から除外済み（settlement.class.php）のため、DBストアからの
+		// セッション復元（usces_restore_acting_session_from_store）の対象外とする.
 		if ( empty( $datas['sesid'] ) ) {
 			$log = array(
 				'acting' => 'veritrans',
@@ -88,6 +94,143 @@ function usces_action_acting_construct() {
 			usces_log( 'Veritrans construct : ' . $orderid, 'acting_transaction.log' );
 		}
 	}
+}
+
+/**
+ * 決済通知（サーバー間・ブラウザ Cookie 無し）で、確定時に保存したカート/エントリを DBストア
+ * （usces_access）から $_SESSION へ復元する。uscesid セッション橋渡しの置き換え。
+ *
+ * usces_session_start()（コンストラクタ末尾）より後・usces_main() の `new usces_cart()` より前に
+ * 実行する必要があるため usces_main フックに登録する（construct では直後の @session_start() に
+ * 上書きされてしまうため）。復元後、usces_cart 生成 → usces_after_cart_instant
+ * （usces_action_acting_transaction）が $usces->cart->get_cart() を参照して処理する。
+ *
+ * 対象はサーバー間通知でセッション復元が要る remise / digitalcheck_conv / AnotherLane。
+ *
+ * usces_main
+ */
+function usces_restore_acting_session_from_store() {
+	global $usces;
+
+	$rand = '';
+	// The member is restored only for a notification that registers the order.
+	$restore_member = false;
+	// The saved order data is restored here only for a request from the settlement company.
+	// The browser return uses its own session, or the restore token of the return URL ( usces_recovery_session_data() ).
+	$source = '';
+	if ( isset( $_POST['X-TRANID'] ) && ! isset( $_POST['OPT'] ) && isset( $_POST['X-S_TORIHIKI_NO'] ) ) {
+		$source = 'remise_card';
+		/* remise: 決済成功時（X-ERRLEVEL == 0）のみ復元 */
+		if ( isset( $_POST['X-ERRLEVEL'] ) && 0 == $_POST['X-ERRLEVEL'] ) {
+			$rand = wp_unslash( $_POST['X-S_TORIHIKI_NO'] );
+			// The card notice of a purchase may register the order ( not the card update, whose number starts with "0000000" ).
+			$restore_member = ( is_string( $rand ) && '0000000' !== substr( $rand, 0, 7 ) );
+		}
+	} elseif ( isset( $_POST['SID'] ) && isset( $_POST['FUKA'] ) && isset( $_POST['CVS'] ) ) {
+		/* digitalcheck_card / digitalcheck_conv */
+		$source         = 'digitalcheck';
+		$rand           = wp_unslash( $_POST['SID'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$fuka           = substr( wp_unslash( $_POST['FUKA'] ), 0, 24 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$restore_member = ( ( 'acting_digitalcheck_card' === $fuka && isset( $_POST['SEQ'] ) ) || ( 'acting_digitalcheck_conv' === $fuka && isset( $_POST['SHNO'] ) && ! isset( $_POST['SEQ'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	} elseif ( isset( $_REQUEST['SiteId'] ) && isset( $_REQUEST['rand'] ) ) {
+		/* AnotherLane: 通知は $_REQUEST（GET/POST 両様）。旧 usces_action_acting_construct の
+		 * $_GET['uscesid']=$datas['sesid'] ブリッジの置き換え。KickType サーバー通知で order_processing()
+		 * がカートを読む前にここで DBストアから復元する。 */
+		$source         = 'anotherlane';
+		$rand           = wp_unslash( $_REQUEST['rand'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$restore_member = ( isset( $_REQUEST['KickType'] ) && isset( $_REQUEST['TransactionId'] ) && isset( $_REQUEST['Result'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	}
+
+	if ( ! is_string( $rand ) || '' === $rand ) {
+		return;
+	}
+
+	if ( ! usces_is_acting_restore_source_allowed( $source ) ) {
+		usces_log( 'acting session not restored ( not a notice of the settlement company ) : ' . $source, 'acting_transaction.log' );
+		return;
+	}
+
+	$datas = usces_get_order_acting_data( $rand );
+	if ( empty( $datas ) || empty( $datas['order_data'] ) ) {
+		return;
+	}
+
+	$order_data = wel_safe_maybe_unserialize( $datas['order_data'] );
+	if ( ! is_array( $order_data ) ) {
+		return;
+	}
+
+	if ( isset( $order_data['cart'] ) && is_array( $order_data['cart'] ) ) {
+		/*
+		 * DBストア（usces_access）の cart は save_order_acting_data() が保存した
+		 * $usces->cart->get_cart() の「出力形式」＝ [ i => array( serial, post_id, sku, options,
+		 * price, unit_price, quantity, advance ) ]（インデックス配列）。
+		 * 一方 $_SESSION['usces_cart'] の「内部形式」は
+		 * [ '<serial>' => array( 'price', 'unit_price', 'quant', 'advance' ) ]（serial をキーにしたマップ）で、
+		 * usces_cart::get_cart()/key_unserialize() はこの内部形式を前提に読む
+		 * （キー=serial／数量キーは 'quant'）。そのまま代入すると整数キー 0 が serial として
+		 * unserialize され false → array_keys(false) で致命的エラーになるため、内部形式へ変換して復元する。
+		 */
+		$session_cart = array();
+		foreach ( $order_data['cart'] as $item ) {
+			if ( ! is_array( $item ) || ! isset( $item['serial'] ) ) {
+				continue;
+			}
+			$session_cart[ $item['serial'] ] = array(
+				'price'      => isset( $item['price'] ) ? $item['price'] : 0,
+				'unit_price' => isset( $item['unit_price'] ) ? $item['unit_price'] : 0,
+				'quant'      => isset( $item['quantity'] ) ? $item['quantity'] : 0,
+				'advance'    => isset( $item['advance'] ) ? $item['advance'] : '',
+			);
+		}
+		$_SESSION['usces_cart'] = $session_cart;
+	}
+	if ( isset( $order_data['entry'] ) ) {
+		$_SESSION['usces_entry'] = $order_data['entry'];
+	}
+	// Restore the member so that the order is registered with the member who placed it.
+	// The member is removed from the session at the end of the request so that the session is not left logged in.
+	if ( $restore_member && ! empty( $order_data['member_id'] ) ) {
+		$usces->set_member_session_data( (int) $order_data['member_id'] );
+		add_action( 'shutdown', 'usces_clear_restored_member_session' );
+	}
+	usces_log( 'acting session restored from DB store (uscesid-independent) : ' . $rand, 'acting_transaction.log' );
+}
+
+/**
+ * Whether the request may restore the saved order data for a settlement notification.
+ * Remise and PaymentFor: the source address is one of the notice servers of the settlement company.
+ * AnotherLane: the KickType notice of the site, from its notice servers when their addresses are set
+ * ( not known yet: ANOTHERLANE_SETTLEMENT::is_acting_notice_ip_allowed() ).
+ *
+ * @since 2.12.10
+ * @param string $source 'remise_card', 'digitalcheck' or 'anotherlane'.
+ * @return bool
+ */
+function usces_is_acting_restore_source_allowed( $source ) {
+	$allowed = false;
+	if ( 'remise_card' === $source && class_exists( 'REMISE_SETTLEMENT' ) ) {
+		$allowed = REMISE_SETTLEMENT::get_instance()->is_acting_notice_ip_allowed( 'remise_card' );
+	} elseif ( 'digitalcheck' === $source && class_exists( 'DIGITALCHECK_SETTLEMENT' ) ) {
+		$allowed = DIGITALCHECK_SETTLEMENT::get_instance()->is_acting_notice_ip_allowed();
+	} elseif ( 'anotherlane' === $source && class_exists( 'ANOTHERLANE_SETTLEMENT' ) ) {
+		$allowed = ANOTHERLANE_SETTLEMENT::get_instance()->is_restorable_notice();
+	}
+	/**
+	 * Filters whether the request may restore the saved order data for a settlement notification.
+	 *
+	 * @since 2.12.10
+	 * @param bool   $allowed Whether it may restore.
+	 * @param string $source  'remise_card', 'digitalcheck' or 'anotherlane'.
+	 */
+	return (bool) apply_filters( 'usces_filter_acting_restore_source_allowed', $allowed, $source );
+}
+
+/**
+ * Remove the member restored for a settlement notification from the session.
+ */
+function usces_clear_restored_member_session() {
+	unset( $_SESSION['usces_member'] );
 }
 
 /**
@@ -119,6 +262,29 @@ function usces_remise_card_keep_paid_notice( $torihiki_no, $data ) {
 	if ( $order_id && USCES_ACTING_RETURN_GUARD::consume_paid_notice( 'remise_card', $torihiki_no ) ) {
 		USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $torihiki_no );
 	}
+}
+
+/**
+ * Member ID of the order that a Remise card notice belongs to, from the order data saved at the confirmation page.
+ * The notice comes from the settlement company's server, so no member is logged in while it is processed.
+ * The order data is kept after the order is registered, so it is found whether the notice or the browser return comes first.
+ *
+ * @param  string $rand Transaction number ( X-S_TORIHIKI_NO ).
+ * @return int Member ID, or 0 for a guest order or when the order data is not found.
+ */
+function usces_get_remise_notice_member_id( $rand ) {
+	if ( ! is_string( $rand ) || '' === $rand ) {
+		return 0;
+	}
+	$datas = usces_get_order_acting_data( $rand );
+	if ( empty( $datas ) || empty( $datas['order_data'] ) ) {
+		return 0;
+	}
+	$order_data = wel_safe_maybe_unserialize( $datas['order_data'] );
+	if ( ! is_array( $order_data ) || empty( $order_data['member_id'] ) ) {
+		return 0;
+	}
+	return (int) $order_data['member_id'];
 }
 
 /**
@@ -312,19 +478,24 @@ function usces_action_acting_transaction() {
 		USCES_ACTING_RETURN_GUARD::set_verified_notice();
 		usces_log( 'remise card transaction : ' . wp_unslash( $_POST['X-TRANID'] ), 'acting_transaction.log' );
 
+		// No member is logged in while this notice ( from the settlement company's server ) is processed,
+		// so save the card data to the member of the order saved at the confirmation page.
+		// Without that member ( a guest order ), the logged-in member is used as before.
+		$notice_member_id = usces_get_remise_notice_member_id( $rand );
+		$notice_member_id = ( 0 < $notice_member_id ) ? $notice_member_id : '';
 		if ( isset( $_POST['X-PAYQUICKID'] ) ) {
-			$usces->set_member_meta_value( 'remise_pcid', wp_unslash( $_POST['X-PAYQUICKID'] ) );
+			$usces->set_member_meta_value( 'remise_pcid', wp_unslash( $_POST['X-PAYQUICKID'] ), $notice_member_id );
 		}
 		if ( isset( $_POST['X-AC_MEMBERID'] ) ) {
-			$usces->set_member_meta_value( 'remise_memid', wp_unslash( $_POST['X-AC_MEMBERID'] ) );
+			$usces->set_member_meta_value( 'remise_memid', wp_unslash( $_POST['X-AC_MEMBERID'] ), $notice_member_id );
 		}
 		if ( isset( $_POST['X-EXPIRE'] ) ) {
 			$expire      = wp_unslash( $_POST['X-EXPIRE'] );
 			$limitofcard = substr( $expire, 0, 2 ) . '/' . substr( $expire, 2, 2 );
-			$usces->set_member_meta_value( 'limitofcard', $limitofcard );
+			$usces->set_member_meta_value( 'limitofcard', $limitofcard, $notice_member_id );
 		}
 		if ( isset( $_POST['X-PARTOFCARD'] ) ) {
-			$usces->set_member_meta_value( 'partofcard', wp_unslash( $_POST['X-PARTOFCARD'] ) );
+			$usces->set_member_meta_value( 'partofcard', wp_unslash( $_POST['X-PARTOFCARD'] ), $notice_member_id );
 		}
 
 		// The browser return has already registered the order: remove "pending".

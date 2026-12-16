@@ -4,7 +4,7 @@ Tags: Welcart, e-Commerce, shopping, cart, store
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.11.38
+Stable tag: 2.12.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,9 @@ During activation, Welcart writes data to tables such as postmeta, options, and 
 
 == Frequently Asked Questions ==
 
+= Where do I report security bugs found in this plugin? =
+Please report security vulnerabilities found in the Welcart e-Commerce plugin to security@welcart.com. Please do not post them on the public forum.
+
 Please see [Welcart Forum (Japanese)](https://www.welcart.com/community/forums).
 
 == Screenshots ==
@@ -69,17 +72,12 @@ Please see [Welcart Forum (Japanese)](https://www.welcart.com/community/forums).
 
 == Changelog ==
 
-14 Dec 2026
-= V2.11.38 =
+8 Dec 2026
+= V2.12.10 =
 -----------
-* This is a security release for the V2.11 series. V2.12.10 already contains these fixes, so there is no need to update if you are running V2.12.10.
-* Security enhancement. reCAPTCHA v3 now rejects submissions with a missing or invalid verification token.
-* Security enhancement. Fixed the bug that the inquiry was accepted even when sent from outside the inquiry form.
-* Security enhancement. The password entered when registering as a member at checkout is no longer saved in the order data or the log.
-* Security - Point discounts can no longer be applied to orders from guests who are not logged in, or on sites where the point feature is disabled. Thanks to derioii for the report.
-* Security - Amounts such as discounts and shipping charges are now recalculated when an order is placed, so amounts sent from the browser are no longer saved in the order.
 * Security - Fixed vulnerabilities in payment processing. Thanks to Priyanshu Kumar Thakur and Adik Velix for the report.
 * Changed - For credit card payments with Remise, Payment for and ROBOT PAYMENT, an order is now registered as "Pending" until the payment notification from the payment service provider is confirmed, and the status is released when the notification arrives.
-* Fixed - Fixed an issue where, on sites using reCAPTCHA v3, member registration or checkout could fail when the form was submitted after the page had been left open for a while.
+* Fixed - Fixed an issue where PayPay payment notifications from SBPS in the live environment were not processed.
+* Fixed - Fixed an issue where the card ID was not saved when using PayQuick with Remise.
 
 For older versions, please see the [Changelog Archive (Japanese)](https://www.welcart.com/about/changelog/).
