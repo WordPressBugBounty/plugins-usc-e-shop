@@ -177,8 +177,9 @@ msgstr "目前沒有庫存。"
 msgid "enter the correct amount"
 msgstr "請正確輸入數量。"
 
-msgid "'enter the correct amount for the No.' + (i+1) + ' item'"
-msgstr "請正確輸入第(i+1) + '號的商品數量。'"
+#, php-format
+msgid "enter the correct amount for the No.%s item"
+msgstr "請正確輸入第%s號的商品數量。"
 
 msgid "enter in between 1 to num"
 msgstr "請輸入介於1至num之間的值。"
@@ -561,12 +562,13 @@ msgstr "確定刪除配送方式「delname」嗎？"
 msgid "Not fixing shipping."
 msgstr "不固定運費"
 
-msgid "'Are you sure of deleting shipping [' + delname + ']?'"
-msgstr "'確定刪除運費「'+delname+'」嗎？'"
+#, php-format
+msgid "Are you sure of deleting shipping [%s]?"
+msgstr "確定刪除運費「%s」嗎？"
 
-msgid ""
-"'Are you sure of setting shiping to %s' + charge + ' for all the prefecture?'"
-msgstr "'確定批次設定各縣市的運費為%s' + charge + '嗎？'"
+#, php-format
+msgid "Are you sure of setting shipping to %1$s%2$s for all the prefecture?"
+msgstr "確定批次設定各縣市的運費為%1$s%2$s嗎？"
 
 msgid "shipping option"
 msgstr "配送方式"
@@ -1327,8 +1329,9 @@ msgstr "獲得點數"
 msgid "e-mail"
 msgstr "電子郵件"
 
-msgid "'Are you sure of deleting your membership number ' + member_id + ' ?'"
-msgstr "'確定要刪除會員No ' + member_id + '嗎？'"
+#, php-format
+msgid "Are you sure of deleting your membership number %s ?"
+msgstr "確定要刪除會員No %s嗎？"
 
 msgid "search fields"
 msgstr "搜尋項目"
@@ -1537,26 +1540,24 @@ msgstr "顯示狀態"
 msgid "no items are selected"
 msgstr "尚未選取任何商品。"
 
-msgid ""
-"'Stock status of items which you have checked will be changed into ' + %s + "
-"' Stock status of each SKU will be all shown as ' + %s + ' Do you agree with "
-"this oparation?'"
-msgstr ""
-"'將已選取商品的庫存情形全部變更為「' + %s + '」。各SKU的庫存狀態將會全部變成"
-"「' + %s + '」，確定變更？'"
+#, php-format
+msgid "Stock status of items which you have checked will be changed into %1$s. Stock status of each SKU will be all shown as %2$s. Do you agree with this operation?"
+msgstr "將已選取商品的庫存情形全部變更為「%1$s」。各SKU的庫存狀態將會全部變成「%2$s」，確定變更？"
 
-msgid ""
-"'Are you sure of changing all the items you have checked in to ' + %s + ' ?'"
-msgstr "'確定將已選取商品的顯示情形全部變更為「' + %s + '」嗎？'"
+#, php-format
+msgid "Are you sure of changing all the items you have checked in to %s ?"
+msgstr "確定將已選取商品的顯示情形全部變更為「%s」嗎？"
 
-msgid "'Are you sure of deleting all the items you have checked in bulk?'"
-msgstr "'確定刪除已選取商品批次嗎？'"
+msgid "Are you sure of deleting all the items you have checked in bulk?"
+msgstr "確定刪除已選取商品批次嗎？"
 
-msgid "'Are you sure of deleting the item, item code ' + item_id + ' ?'"
-msgstr "'確定刪除商品編號 ' + item_id + '的商品嗎？'"
+#, php-format
+msgid "Are you sure of deleting the item, item code %s ?"
+msgstr "確定刪除商品編號 %s的商品嗎？"
 
-msgid "'Are you sure of deleting the delivery method ' + delname + ' ?'"
-msgstr "'確定刪除配送方式「'+delname+'」嗎？'"
+#, php-format
+msgid "Are you sure of deleting the delivery method %s ?"
+msgstr "確定刪除配送方式「%s」嗎？"
 
 msgid "Item list"
 msgstr "商品列表"
@@ -2023,19 +2024,21 @@ msgstr "錯誤"
 msgid "'AND' search by categories"
 msgstr "商品分類複合式搜尋"
 
-msgid "'This article is limited by '+checknum+' at a time.'"
-msgstr "'本商品一次最多可購買'+checknum+'個。'"
+#, php-format
+msgid "This article is limited by %s at a time."
+msgstr "本商品一次最多可購買%s個。"
 
-msgid ""
-"'This article is limited by '+checknum+' at a time for the No.' + (i+1) + ' "
-"item.'"
-msgstr "(i+1) + '號商品一次最多可購買'+checknum+'個。'"
+#, php-format
+msgid "This article is limited by %1$s at a time for the No.%2$s item."
+msgstr "%2$s號商品一次最多可購買%1$s個。"
 
-msgid "'Stock is remainder '+checknum+'.'"
-msgstr "'本商品的剩餘庫存量為'+checknum+'。'"
+#, php-format
+msgid "Stock is remainder %s."
+msgstr "本商品的剩餘庫存量為%s。"
 
-msgid "'Stock of No.' + (i+1) + ' item is remainder '+checknum+'.'"
-msgstr "(i+1) + '號商品的剩餘庫存量為'+checknum+'。'"
+#, php-format
+msgid "Stock of No.%1$s item is remainder %2$s."
+msgstr "%1$s號商品的剩餘庫存量為%2$s。"
 
 msgid ""
 "* A shipment due date is a day to ship an article, and it's not the arrival "
@@ -3082,11 +3085,13 @@ msgstr "國內郵寄"
 msgid "Delivery Date Not Specified"
 msgstr "不使用希望配送日期"
 
-msgid "'Okay to Delete Delivery Days Setting ' + delname + '?'"
-msgstr "'確定刪除配達天數設定「' + delname + '」嗎？'"
+#, php-format
+msgid "Okay to Delete Delivery Days Setting %s?"
+msgstr "確定刪除配達天數設定「%s」嗎？"
 
-msgid "'Okay to Change All Delivery Days to ' + days + '?'"
-msgstr "'確定將配達天數全部變更為 ' + days + ' 天嗎？'"
+#, php-format
+msgid "Okay to Change All Delivery Days to %s?"
+msgstr "確定將配達天數全部變更為 %s 天嗎？"
 
 msgid "Deadline for Delivery"
 msgstr "配送期限"
@@ -3780,3 +3785,7 @@ msgstr "3 期"
 
 #~ msgid "ken"
 #~ msgstr "件"
+
+#: extensions/DataListUpgrade/data_list_upgrade.php:186
+msgid "You do not have sufficient privileges to perform this operation."
+msgstr "您沒有執行此操作的權限。"

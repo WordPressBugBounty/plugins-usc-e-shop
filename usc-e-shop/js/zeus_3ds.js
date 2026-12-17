@@ -234,15 +234,14 @@ function startChallenge(url) {
 	var appendNode = document.createElement('iframe');
 	appendNode.setAttribute('id', '3ds_challenge');
 	appendNode.setAttribute('width', '100%');
-	// appendNode.setAttribute('height', '100%');
-	appendNode.setAttribute('height', '300px');
-	appendNode.setAttribute('style', 'border:0');
+	appendNode.setAttribute('style', 'border:0;display:block;height:700px;height:max(700px,90vh);');
 	appendNode.setAttribute('src', challengeUrl);
 	appendNode.setAttribute('onload', 'loadedChallenge()');
 
 	setThreedsContainer();
 
 	threedsContainer.appendChild(appendNode);
+	appendNode.scrollIntoView({ block: 'start' });
 }
 
 /**

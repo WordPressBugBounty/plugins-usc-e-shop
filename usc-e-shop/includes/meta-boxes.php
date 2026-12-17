@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 //
 // Post-related Meta Boxes.
 //
@@ -43,7 +47,7 @@ function usces_post_submit_meta_box( $post ) {
 					$private_style = 'style="display:none"';
 				}
 				?>
-				<input <?php echo $private_style; ?> type="submit" name="save" id="save-post" value="<?php esc_attr_e( 'Save Draft' ); ?>" tabindex="4" class="button button-highlighted" />
+				<input <?php echo $private_style; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $private_style is a fixed attribute string. ?> type="submit" name="save" id="save-post" value="<?php esc_attr_e( 'Save Draft' ); ?>" tabindex="4" class="button button-highlighted" />
 			<?php } elseif ( 'pending' === $post->post_status && $can_publish ) { ?>
 				<input type="submit" name="save" id="save-post" value="<?php esc_attr_e( 'Save as Pending' ); ?>" tabindex="4" class="button button-highlighted" />
 			<?php } ?>
@@ -70,7 +74,7 @@ function usces_post_submit_meta_box( $post ) {
 		<?php
 		$misc_pub_section_style = ( ! $can_publish ) ? ' misc-pub-section-last' : '';
 		?>
-		<div class="misc-pub-section<?php echo $misc_pub_section_style; ?>">
+		<div class="misc-pub-section<?php echo esc_attr( $misc_pub_section_style ); ?>">
 			<label for="post_status"><?php esc_html_e( 'Status:' ); ?></label>
 			<span id="post-status-display">
 				<?php
@@ -105,7 +109,7 @@ function usces_post_submit_meta_box( $post ) {
 					$private_style = 'style="display:none"';
 				}
 				?>
-				<a href="#post_status" <?php echo $private_style; ?> class="edit-post-status hide-if-no-js" tabindex="4"><?php esc_html_e( 'Edit' ); ?></a>
+				<a href="#post_status" <?php echo $private_style; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $private_style is a fixed attribute string. ?> class="edit-post-status hide-if-no-js" tabindex="4"><?php esc_html_e( 'Edit' ); ?></a>
 
 				<div id="post-status-select" class="hide-if-js">
 					<input type="hidden" name="hidden_post_status" id="hidden_post_status" value="<?php echo esc_attr( ( 'auto-draft' === $post->post_status ) ? 'draft' : $post->post_status ); ?>" />
@@ -214,7 +218,7 @@ function usces_post_submit_meta_box( $post ) {
 			?>
 			<div class="misc-pub-section curtime misc-pub-section-last">
 				<span id="timestamp">
-				<?php printf( $stamp, $date ); ?></span>
+				<?php echo wp_kses_post( sprintf( $stamp, esc_html( $date ) ) ); ?></span>
 				<a href="#edit_timestamp" class="edit-timestamp hide-if-no-js" tabindex="4"><?php esc_html_e( 'Edit' ); ?></a>
 				<div id="timestampdiv" class="hide-if-js"><?php touch_time( ( 'edit' === $action ), 1, 4 ); ?></div>
 			</div>
@@ -331,7 +335,7 @@ function usces_post_tags_meta_box( $post, $box ) {
 	<div class="jaxtag">
 	<div class="nojs-tags hide-if-js">
 	<p><?php echo esc_html( $help_nojs ); ?></p>
-	<textarea name="<?php echo "tax_input[$tax_name]"; ?>" rows="3" cols="20" class="the-tags" id="tax-input-<?php echo esc_attr( $tax_name ); ?>" <?php echo esc_attr( $disabled ); ?>><?php echo esc_attr( get_terms_to_edit( $post->ID, $tax_name ) ); ?></textarea></div>
+	<textarea name="<?php echo esc_attr( 'tax_input[' . $tax_name . ']' ); ?>" rows="3" cols="20" class="the-tags" id="tax-input-<?php echo esc_attr( $tax_name ); ?>" <?php echo esc_attr( $disabled ); ?>><?php echo esc_attr( get_terms_to_edit( $post->ID, $tax_name ) ); ?></textarea></div>
 	<?php if ( current_user_can( $taxonomy->cap->assign_terms ) ) : ?>
 	<div class="ajaxtag hide-if-no-js">
 		<label class="screen-reader-text" for="new-tag-<?php echo esc_attr( $tax_name ); ?>"><?php echo esc_html( $box['title'] ); ?></label>
@@ -393,7 +397,7 @@ function usces_post_categories_meta_box( $post, $box ) {
 			<?php
 			$name = ( 'category' === $taxonomy ) ? 'post_category' : 'tax_input[' . $taxonomy . ']';
 			// Allows for an empty term set to be sent. 0 is an invalid Term ID and will be ignored by empty() checks.
-			echo "<input type='hidden' name='{$name}[]' value='0' />";
+			echo "<input type='hidden' name='" . esc_attr( $name ) . "[]' value='0' />";
 			?>
 			<ul id="<?php echo esc_attr( $taxonomy ); ?>checklist" class="list:<?php echo esc_attr( $taxonomy ); ?> categorychecklist form-no-clear">
 				<?php wp_terms_checklist( $post->ID, array( 'taxonomy' => $taxonomy ) ); ?>
@@ -403,7 +407,7 @@ function usces_post_categories_meta_box( $post, $box ) {
 			<?php
 			$name = ( 'category' === $taxonomy ) ? 'post_category' : 'tax_input[' . $taxonomy . ']';
 			// Allows for an empty term set to be sent. 0 is an invalid Term ID and will be ignored by empty() checks.
-			echo "<input type='hidden' name='{$name}[]' value='0' />";
+			echo "<input type='hidden' name='" . esc_attr( $name ) . "[]' value='0' />";
 			?>
 			<ul id="<?php echo esc_attr( $taxonomy ); ?>checklist-pop" class="list:<?php echo esc_attr( $taxonomy ); ?> categorychecklist form-no-clear">
 				<?php $popular_ids = wp_popular_terms_checklist( $taxonomy ); ?>
@@ -423,7 +427,7 @@ function usces_post_categories_meta_box( $post, $box ) {
 			<?php
 			$name = ( 'category' === $taxonomy ) ? 'post_category' : 'tax_input[' . $taxonomy . ']';
 			// Allows for an empty term set to be sent. 0 is an invalid Term ID and will be ignored by empty() checks.
-			echo "<input type='hidden' name='{$name}[]' value='0' />";
+			echo "<input type='hidden' name='" . esc_attr( $name ) . "[]' value='0' />";
 			?>
 			<ul id="<?php echo esc_attr( $taxonomy ); ?>checklist" class="list:<?php echo esc_attr( $taxonomy ); ?> categorychecklist form-no-clear">
 				<?php wp_terms_checklist( $post->ID, array( 'taxonomy' => $taxonomy ) ); ?>
@@ -445,7 +449,7 @@ function usces_post_categories_meta_box( $post, $box ) {
 					<a id="<?php echo esc_attr( $taxonomy ); ?>-add-toggle" href="#<?php echo esc_attr( $taxonomy ); ?>-add" class="hide-if-no-js" tabindex="3">
 						<?php
 						/* translators: %s: add new taxonomy label */
-						printf( __( '+ %s' ), $tax->labels->add_new_item );
+						echo esc_html( sprintf( __( '+ %s' ), $tax->labels->add_new_item ) );
 						?>
 					</a>
 				</h4>
@@ -491,10 +495,12 @@ function usces_post_excerpt_meta_box( $post ) {
 <textarea rows="1" cols="40" name="excerpt" tabindex="6" id="excerpt"><?php wel_esc_script_e( $post->post_excerpt ); ?></textarea>
 <p>
 	<?php
-	printf(
-		/* translators: %s: Documentation URL. */
-		__( 'Excerpts are optional hand-crafted summaries of your content that can be used in your theme. <a href="%s">Learn more about manual excerpts</a>.', 'usces' ),
-		'https://codex.wordpress.org/Excerpt'
+	echo wp_kses_post(
+		sprintf(
+			/* translators: %s: Documentation URL. */
+			__( 'Excerpts are optional hand-crafted summaries of your content that can be used in your theme. <a href="%s">Learn more about manual excerpts</a>.', 'usces' ),
+			esc_url( 'https://codex.wordpress.org/Excerpt' )
+		)
 	);
 	?>
 </p>
@@ -527,10 +533,12 @@ function usces_post_trackback_meta_box( $post ) {
 <p id="trackback-url-desc" class="howto"><?php esc_html_e( 'Separate multiple URLs with spaces' ); ?></p>
 <p>
 	<?php
-	printf(
-		/* translators: %s: Documentation URL. */
-		__( 'Trackbacks are a way to notify legacy blog systems that you&#8217;ve linked to them. If you link other WordPress sites, they&#8217;ll be notified automatically using <a href="%s">pingbacks</a>, no other action necessary.', 'usces' ),
-		'https://codex.wordpress.org/Introduction_to_Blogging#Managing_Comments'
+	echo wp_kses_post(
+		sprintf(
+			/* translators: %s: Documentation URL. */
+			__( 'Trackbacks are a way to notify legacy blog systems that you&#8217;ve linked to them. If you link other WordPress sites, they&#8217;ll be notified automatically using <a href="%s">pingbacks</a>, no other action necessary.', 'usces' ),
+			esc_url( 'https://codex.wordpress.org/Introduction_to_Blogging#Managing_Comments' )
+		)
 	);
 	?>
 </p>
@@ -559,10 +567,12 @@ function usces_post_custom_meta_box( $post ) {
 </div>
 <p>
 	<?php
-	printf(
-		/* translators: %s: Documentation URL. */
-		__( 'Custom fields can be used to add extra metadata to a post that you can <a href="%s">use in your theme</a>.', 'usces' ),
-		'https://codex.wordpress.org/Using_Custom_Fields'
+	echo wp_kses_post(
+		sprintf(
+			/* translators: %s: Documentation URL. */
+			__( 'Custom fields can be used to add extra metadata to a post that you can <a href="%s">use in your theme</a>.', 'usces' ),
+			esc_url( 'https://codex.wordpress.org/Using_Custom_Fields' )
+		)
 	);
 	?>
 </p>
@@ -583,10 +593,12 @@ function usces_post_comment_status_meta_box( $post ) {
 	<label for="comment_status" class="selectit"><input name="comment_status" type="checkbox" id="comment_status" value="open" <?php checked( $post->comment_status, 'open' ); ?> /> <?php esc_html_e( 'Allow comments.', 'usces' ); ?></label><br />
 	<label for="ping_status" class="selectit"><input name="ping_status" type="checkbox" id="ping_status" value="open" <?php checked( $post->ping_status, 'open' ); ?> />
 		<?php
-		printf(
-			/* translators: %s: Documentation URL. */
-			__( 'Allow <a href="%s">trackbacks and pingbacks</a> on this page.', 'usces' ),
-			__( 'https://wordpress.org/documentation/article/introduction-to-blogging/#managing-comments' )
+		echo wp_kses_post(
+			sprintf(
+				/* translators: %s: Documentation URL. */
+				__( 'Allow <a href="%s">trackbacks and pingbacks</a> on this page.', 'usces' ),
+				esc_url( __( 'https://wordpress.org/documentation/article/introduction-to-blogging/#managing-comments' ) )
+			)
 		);
 		?>
 	</label>
@@ -641,7 +653,7 @@ function usces_post_comment_meta_box( $post ) {
 	$wp_list_table->display( true );
 
 	if ( 1 > $total ) {
-		echo '<p id="no-comments">' . __( 'No comments yet.' ) . '</p>';
+		echo '<p id="no-comments">' . esc_html__( 'No comments yet.' ) . '</p>';
 	} else {
 		$hidden = get_hidden_meta_boxes( get_current_screen() );
 		if ( ! in_array( 'commentsdiv', $hidden, true ) ) {
@@ -720,6 +732,7 @@ function usces_post_revisions_meta_box( $post ) {
 function usces_page_attributes_meta_box( $post ) {
 	$post_type_object = get_post_type_object( $post->post_type );
 	if ( $post_type_object->hierarchical ) :
+		// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- 'echo' is 0. The result is output below with wel_esc_script_e().
 		$pages = wp_dropdown_pages(
 			array(
 				'post_type'        => $post->post_type,
@@ -731,6 +744,7 @@ function usces_page_attributes_meta_box( $post ) {
 				'echo'             => 0,
 			)
 		);
+		// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 		if ( ! empty( $pages ) ) :
 			?>
 <p><strong><?php esc_html_e( 'Parent' ); ?></strong></p>
@@ -808,7 +822,7 @@ function usces_link_submit_meta_box( $link ) {
 	?>
 <div id="delete-action">
 	<?php if ( ! empty( $_GET['action'] ) && 'edit' === $_GET['action'] && current_user_can( 'manage_links' ) ) : ?>
-	<a class="submitdelete deletion" href="<?php echo wp_nonce_url( "link.php?action=delete&amp;link_id=$link->link_id", 'delete-bookmark_' . $link->link_id ); ?>" onclick="if(confirm('<?php echo esc_js( sprintf( __( "You are about to delete this link '%s'\n  'Cancel' to stop, 'OK' to delete." ), $link->link_name ) ); ?>')){return true;}return false;"><?php esc_html_e( 'Delete' ); ?></a>
+	<a class="submitdelete deletion" href="<?php echo esc_url( wp_nonce_url( "link.php?action=delete&amp;link_id=$link->link_id", 'delete-bookmark_' . $link->link_id ) ); ?>" onclick="if(confirm('<?php /* translators: %s: Link name. */ echo esc_js( sprintf( __( "You are about to delete this link '%s'\n  'Cancel' to stop, 'OK' to delete." ), $link->link_name ) ); ?>')){return true;}return false;"><?php esc_html_e( 'Delete' ); ?></a>
 	<?php endif; ?>
 </div>
 
@@ -867,9 +881,9 @@ function usces_link_categories_meta_box( $link ) {
 </div>
 
 <div id="category-adder" class="wp-hidden-children">
-	<h4><a id="category-add-toggle" href="#category-add"><?php _e( '+ Add New Category' ); ?></a></h4>
+	<h4><a id="category-add-toggle" href="#category-add"><?php esc_html_e( '+ Add New Category' ); ?></a></h4>
 	<p id="link-category-add" class="wp-hidden-child">
-		<label class="screen-reader-text" for="newcat"><?php _e( '+ Add New Category' ); ?></label>
+		<label class="screen-reader-text" for="newcat"><?php esc_html_e( '+ Add New Category' ); ?></label>
 		<input type="text" name="newcat" id="newcat" class="form-required form-input-tip" value="<?php esc_attr_e( 'New category name' ); ?>" aria-required="true" />
 		<input type="button" id="category-add-submit" class="add:categorychecklist:linkcategorydiv button" value="<?php esc_attr_e( 'Add' ); ?>" />
 		<?php wp_nonce_field( 'add-link-category', '_ajax_nonce', false ); ?>
@@ -891,13 +905,13 @@ function usces_link_target_meta_box( $link ) {
 <fieldset><legend class="screen-reader-text"><span><?php esc_html_e( 'Target' ); ?></span></legend>
 <p><label for="link_target_blank" class="selectit">
 <input id="link_target_blank" type="radio" name="link_target" value="_blank" <?php echo ( isset( $link->link_target ) && ( '_blank' === $link->link_target ) ? 'checked="checked"' : '' ); ?> />
-	<?php _e( '<code>_blank</code> &mdash; new window or tab.' ); ?></label></p>
+	<?php echo wp_kses_post( __( '<code>_blank</code> &mdash; new window or tab.' ) ); ?></label></p>
 <p><label for="link_target_top" class="selectit">
 <input id="link_target_top" type="radio" name="link_target" value="_top" <?php echo ( isset( $link->link_target ) && ( '_top' === $link->link_target ) ? 'checked="checked"' : '' ); ?> />
-	<?php _e( '<code>_top</code> &mdash; current window or tab, with no frames.' ); ?></label></p>
+	<?php echo wp_kses_post( __( '<code>_top</code> &mdash; current window or tab, with no frames.' ) ); ?></label></p>
 <p><label for="link_target_none" class="selectit">
 <input id="link_target_none" type="radio" name="link_target" value="" <?php echo ( isset( $link->link_target ) && ( '' === $link->link_target ) ? 'checked="checked"' : '' ); ?> />
-	<?php _e( '<code>_none</code> &mdash; same window or tab.' ); ?></label></p>
+	<?php echo wp_kses_post( __( '<code>_none</code> &mdash; same window or tab.' ) ); ?></label></p>
 </fieldset>
 <p><?php esc_html_e( 'Choose the target frame for your link.' ); ?></p>
 	<?php
@@ -1072,7 +1086,7 @@ function usces_link_xfn_meta_box( $link ) {
 		</td>
 	</tr>
 </table>
-<p><?php _e( 'If the link is to a person, you can specify your relationship with them using the above form. If you would like to learn more about the idea check out <a href="http://gmpg.org/xfn/">XFN</a>.' ); ?></p>
+<p><?php echo wp_kses_post( __( 'If the link is to a person, you can specify your relationship with them using the above form. If you would like to learn more about the idea check out <a href="http://gmpg.org/xfn/">XFN</a>.' ) ); ?></p>
 	<?php
 }
 
@@ -1096,7 +1110,7 @@ function usces_link_advanced_meta_box( $link ) {
 	</tr>
 	<tr class="form-field">
 		<th valign="top" scope="row"><label for="link_notes"><?php esc_html_e( 'Notes' ); ?></label></th>
-		<td><textarea name="link_notes" id="link_notes" cols="50" rows="10" style="width: 95%"><?php echo ( isset( $link->link_notes ) ? $link->link_notes : '' ); ?></textarea></td>
+		<td><textarea name="link_notes" id="link_notes" cols="50" rows="10" style="width: 95%"><?php echo esc_textarea( isset( $link->link_notes ) ? $link->link_notes : '' ); ?></textarea></td>
 	</tr>
 	<tr class="form-field">
 		<th valign="top" scope="row"><label for="link_rating"><?php esc_html_e( 'Rating' ); ?></label></th>
@@ -1107,7 +1121,7 @@ function usces_link_advanced_meta_box( $link ) {
 			if ( isset( $link->link_rating ) && $link->link_rating == $r ) {
 				echo 'selected="selected"';
 			}
-			echo '>' . $r . '</option>';
+			echo '>' . esc_html( $r ) . '</option>';
 		}
 		?>
 		</select>&nbsp;<?php esc_html_e( '(Leave at 0 for no rating.)' ); ?>
@@ -1125,7 +1139,7 @@ function usces_link_advanced_meta_box( $link ) {
 function usces_post_thumbnail_meta_box() {
 	global $post;
 	$thumbnail_id = get_post_meta( $post->ID, '_thumbnail_id', true );
-	echo _wp_post_thumbnail_html( $thumbnail_id, $post->ID );
+	echo _wp_post_thumbnail_html( $thumbnail_id, $post->ID ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The core function returns escaped HTML.
 }
 
 /**
@@ -1164,7 +1178,7 @@ function post_item_pict_box( $post ) {
 		<div class="clearfix">
 	<?php $item_sumnails_count = count( $item_sumnails ); ?>
 	<?php for ( $i = 0; $i < $item_sumnails_count; $i++ ) { ?>
-			<div class="subpict"><a onclick='uscesItem.cahngepict("<?php echo str_replace( '"', '\"', $item_picts[ $i ] ); ?>");'><?php wel_esc_script_e( $item_sumnails[ $i ] ); ?></a></div>
+			<div class="subpict"><a onclick='uscesItem.cahngepict(<?php echo esc_attr( wp_json_encode( $item_picts[ $i ] ) ); ?>);'><?php wel_esc_script_e( $item_sumnails[ $i ] ); ?></a></div>
 	<?php } ?>
 		</div>
 	</div>

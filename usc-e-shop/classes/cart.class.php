@@ -142,6 +142,8 @@ class usces_cart {
 
 			if ( $serial_option ) {
 				$this->up_serialize( $index, $post_id, $sku );
+				$row_post_id = $post_id;
+				$row_sku     = $sku;
 			} else {
 				if ( ! isset( $keys[ $index ] ) ) {
 					/*
@@ -154,6 +156,14 @@ class usces_cart {
 					continue;
 				}
 				$this->serial = $keys[ $index ];
+				// Use the item and the SKU of the cart row.
+				$cart_row = $this->key_unserialize( $this->serial );
+				if ( false === $cart_row ) {
+					$index++;
+					continue;
+				}
+				$row_post_id = $cart_row['post_id'];
+				$row_sku     = $cart_row['sku'];
 			}
 
 			if ( ! WCUtils::is_blank( $_POST['quant'][ $index ][ $post_id ][ $sku ] ) ) {
@@ -164,7 +174,7 @@ class usces_cart {
 				// if ( isset( $_POST['order_action'] ) ) {
 				// 	$price = (int) $_POST['skuPrice'][ $index ][ $post_id ][ $sku ];
 				// } else {
-					$price = $this->get_realprice( $post_id, $sku, $_SESSION['usces_cart'][ $this->serial ]['quant'] );
+					$price = $this->get_realprice( $row_post_id, $row_sku, $_SESSION['usces_cart'][ $this->serial ]['quant'] );
 					$price = apply_filters( 'usces_filter_upCart_price', $price, $this->serial, $index );
 				// }
 				$_SESSION['usces_cart'][ $this->serial ]['price'] = $price;
@@ -508,6 +518,7 @@ class usces_cart {
 			$usces->set_member_session_data( $_SESSION['usces_member']['ID'] );
 
 			if ( 'confirm' !== $usces->page ) {
+				$member_country = empty( $_SESSION['usces_member']['country'] ) ? usces_get_base_country() : $_SESSION['usces_member']['country']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only compared with the lists of the shop.
 				foreach ( $_SESSION['usces_member'] as $key => $value ) {
 					if ( 'custom_member' === $key ) {
 						unset( $_SESSION['usces_entry']['custom_member'] );
@@ -522,6 +533,11 @@ class usces_cart {
 								}
 							}
 						}
+					} elseif ( 'country' === $key && ! WCUtils::is_blank( $value ) && isset( $_SESSION['usces_entry']['customer']['country'] ) && ! usces_is_valid_country( trim( $value ) ) ) {
+						// Keep the value chosen on the customer page.
+						continue;
+					} elseif ( 'pref' === $key && ! WCUtils::is_blank( $value ) && isset( $_SESSION['usces_entry']['customer']['pref'] ) && ! usces_is_valid_pref( trim( $value ), $member_country ) ) {
+						continue;
 					} else {
 						if ( 'country' === $key && empty( $value ) ) {
 							$_SESSION['usces_entry']['customer'][ $key ] = usces_get_base_country();
@@ -533,7 +549,11 @@ class usces_cart {
 			}
 		}
 		if ( isset( $_POST['customer'] ) ) {
+			unset( $_SESSION['usces_entry']['customer']['password1'], $_SESSION['usces_entry']['customer']['password2'] );
 			foreach ( $_POST['customer'] as $key => $value ) {
+				if ( 'password1' === $key || 'password2' === $key ) {
+					continue;
+				}
 				if ( 'country' === $key && empty( $value ) ) {
 					$_SESSION['usces_entry']['customer'][ $key ] = usces_get_base_country();
 				} else {
@@ -568,6 +588,10 @@ class usces_cart {
 			foreach ( $_POST['offer'] as $key => $value ) {
 				if ( 'usedpoint' === $key && ! ( usces_is_member_system() && usces_is_member_system_point() && $usces->is_member_logged_in() ) ) {
 					// Accept the used points only from logged-in members when the point system is enabled.
+					continue;
+				}
+				if ( 'usedpoint' === $key && ! ( ( is_string( $value ) || is_int( $value ) ) && preg_match( '/^[0-9]*$/', trim( (string) $value ) ) ) ) {
+					// Accept only digits or an empty value.
 					continue;
 				}
 				$_SESSION['usces_entry']['order'][ $key ] = trim( $value );

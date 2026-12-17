@@ -7,6 +7,11 @@
  *             headers - HTTP transfer headers
  *             postvals - post values
  **************************************************************************/
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 function usces_run_curl($url, $method = 'GET', $postvals = null){
     $ch = curl_init($url);
     

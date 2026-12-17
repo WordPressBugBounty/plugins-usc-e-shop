@@ -9,6 +9,10 @@
  * @since   1.9.0
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * e-SCOTT Smart Main Class.
  */
@@ -2566,7 +2570,7 @@ jQuery(document).ready( function($) {
 		if ( ! is_admin() && 'delivery' === $usces->page && $this->is_validity_acting( 'card' ) ) :
 			$acting_opts = $this->get_acting_settings();
 			if ( isset( $acting_opts['card_activate'] ) && 'token' === $acting_opts['card_activate'] ) :
-				?>
+				// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- The e-SCOTT token script must be loaded from the payment provider's URL set in the settings. ?>
 <script type="text/javascript" src="<?php echo esc_attr( $acting_opts['api_token'] ); ?>?k_TokenNinsyoCode=<?php echo esc_attr( $acting_opts['token_code'] ); ?>" callBackFunc="setToken" class="spsvToken"></script>
 				<?php
 			endif;
@@ -3009,7 +3013,7 @@ jQuery(document).ready( function($) {
 	protected function acting_notice_ip_guard( $data ) {
 		$acting_opts = $this->get_acting_settings();
 		$allowed_ips = ( isset( $acting_opts['ope'] ) && 'public' === $acting_opts['ope'] ) ? self::ACTING_NOTICE_IPADDRS_PUBLIC : self::ACTING_NOTICE_IPADDRS_TEST;
-		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? wp_unslash( $_SERVER['REMOTE_ADDR'] ) : '';
+		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 		if ( usces_acting_notice_ip_allowed( $remote_addr, $allowed_ips ) ) {
 			return;
 		}
@@ -5107,7 +5111,7 @@ if ( ! class_exists( 'SLNConnection' ) ) {
 					$result = socket_set_timeout( $fp, $this->connection_timeout );
 					if ( true === $result ) {
 						/* データ送信 */
-						fwrite( $fp, $http_post );
+						fwrite( $fp, $http_post ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes to the TLS socket opened by stream_socket_client(), not to a file.
 						/* 応答受信 */
 						$response_data = '';
 						while ( ! feof( $fp ) ) {
@@ -5117,7 +5121,7 @@ if ( ! class_exists( 'SLNConnection' ) ) {
 						/* ソケット通信情報を取得 */
 						$hm = stream_get_meta_data( $fp );
 						/* ソケット通信切断 */
-						$result = fclose( $fp );
+						$result = fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the TLS socket, not a file.
 						if ( true === $result ) {
 							if ( true !== $hm['timed_out'] ) {
 								/* レスポンスデータ生成 */

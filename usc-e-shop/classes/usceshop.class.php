@@ -97,6 +97,8 @@ class usc_e_shop {
 		do_action( 'usces_construct' );
 
 		add_action( 'init', array( $this, 'init' ), 1 );
+		add_action( 'plugins_loaded', array( $this, 'check_member_session_mark' ), 1 );
+		add_action( 'usces_action_after_login', array( $this, 'mark_member_session' ) );
 
 		$locales = usces_locales();
 		foreach ( $locales as $l ) {
@@ -1111,7 +1113,7 @@ class usc_e_shop {
 		switch ( $action ) {
 			case 'update_db':
 				if ( ! current_user_can( 'wel_manage_setting' ) ) {
-					wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+					wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 				}
 				check_admin_referer( 'wel_update_database', '_welnonce' );
 				require_once USCES_PLUGIN_DIR . '/includes/database/db-progress-screen.php';
@@ -2285,7 +2287,7 @@ class usc_e_shop {
 			?>
 	<script type='text/javascript'>
 		uscesL10n = {
-			<?php echo apply_filters( 'usces_filter_uscesL10n', null, $item->ID ); ?>
+			<?php echo apply_filters( 'usces_filter_uscesL10n', null, $item->ID ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Customizations return JavaScript object members. ?>
 
 			'ajaxurl': "<?php echo esc_url( $this->ssl_admin_ajax_url() ); ?>"
 		}
@@ -2329,12 +2331,12 @@ class usc_e_shop {
 			?>
 	<script type='text/javascript'>
 		uscesL10n = {
-			<?php echo apply_filters( 'usces_filter_uscesL10n', null, $item->ID ); ?>
+			<?php echo apply_filters( 'usces_filter_uscesL10n', null, $item->ID ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Customizations return JavaScript object members. ?>
 
 			'ajaxurl': "<?php echo esc_url( $this->ssl_admin_ajax_url() ); ?>",
-			'loaderurl': "<?php echo USCES_PLUGIN_URL . 'images/loading.gif'; ?>",
+			'loaderurl': "<?php echo esc_url( USCES_PLUGIN_URL . 'images/loading.gif' ); ?>",
 			'post_id': "<?php echo esc_js( $item->ID ); ?>",
-			'cart_number': "<?php echo get_option( 'usces_cart_number' ); ?>",
+			'cart_number': "<?php echo esc_js( get_option( 'usces_cart_number' ) ); ?>",
 			'is_cart_row': <?php echo ( ( 0 < $this->cart->num_row() ) ? 'true' : 'false' ); ?>,
 			'opt_esse': new Array( <?php wel_esc_script_e( $opt_esse ); ?> ),
 			'opt_means': new Array( <?php wel_esc_script_e( $opt_means ); ?> ),
@@ -2345,7 +2347,7 @@ class usc_e_shop {
 			'itemOrderAcceptable': "<?php echo esc_js( $itemOrderAcceptable ); ?>",
 			'uscespage': "<?php echo esc_js( $wcpage ); ?>",
 			<?php // JS グローバル uscesL10n.uscesid の供給を撤廃。消費側は uk cookie 依存へ移行. ?>
-			'wc_nonce': "<?php echo wp_create_nonce( $nonce_action ); ?>"
+			'wc_nonce': "<?php echo esc_js( wp_create_nonce( $nonce_action ) ); ?>"
 		}
 	</script>
 	<script type='text/javascript' src='<?php echo esc_url( $javascript_url ); ?>'></script>
@@ -2363,8 +2365,8 @@ class usc_e_shop {
 		intoCart : function (post_id, sku) {
 			var zaikonum = $("[id='zaikonum["+post_id+"]["+sku+"]']").val();
 			var zaiko = $("[id='zaiko["+post_id+"]["+sku+"]']").val();
-			if( <?php echo apply_filters( 'usces_intoCart_zaiko_check_js', "( uscesL10n.itemOrderAcceptable != '1' && zaiko != '0' && zaiko != '1' ) || ( uscesL10n.itemOrderAcceptable != '1' && parseInt(zaikonum) == 0 )" ); ?> ){
-				alert('<?php _e( 'temporaly out of stock now', 'usces' ); ?>');
+			if( <?php echo apply_filters( 'usces_intoCart_zaiko_check_js', "( uscesL10n.itemOrderAcceptable != '1' && zaiko != '0' && zaiko != '1' ) || ( uscesL10n.itemOrderAcceptable != '1' && parseInt(zaikonum) == 0 )" ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Customizations return a JavaScript expression. ?> ){
+				alert('<?php echo esc_js( __( 'temporaly out of stock now', 'usces' ) ); ?>');
 				return false;
 			}
 
@@ -2372,7 +2374,7 @@ class usc_e_shop {
 			if( $("[id='quant["+post_id+"]["+sku+"]']").length ){
 				var quant = $("[id='quant["+post_id+"]["+sku+"]']").val();
 				if( quant == '0' || quant == '' || !(uscesCart.isNum(quant))){
-					mes += "<?php _e( 'enter the correct amount', 'usces' ); ?>\n";
+					mes += "<?php echo esc_js( __( 'enter the correct amount', 'usces' ) ); ?>\n";
 				}
 				var checknum = '';
 				var checkmode = '';
@@ -2392,9 +2394,9 @@ class usc_e_shop {
 
 				if( parseInt(quant) > parseInt(checknum) && checknum != '' ){
 					if(checkmode == 'rest'){
-						mes += <?php _e( "'This article is limited by '+checknum+' at a time.'", 'usces' ); ?>+"\n";
+						mes += '<?php /* translators: %s: Purchase limit. */ echo esc_js( __( 'This article is limited by %s at a time.', 'usces' ) ); ?>'.replace( '%s', function() { return checknum; } )+"\n";
 					}else{
-						mes += <?php _e( "'Stock is remainder '+checknum+'.'", 'usces' ); ?>+"\n";
+						mes += '<?php /* translators: %s: Number of items in stock. */ echo esc_js( __( 'Stock is remainder %s.', 'usces' ) ); ?>'.replace( '%s', function() { return checknum; } )+"\n";
 					}
 				}
 			}
@@ -2439,7 +2441,7 @@ class usc_e_shop {
 				alert( mes );
 				return false;
 			}else{
-				<?php echo apply_filters( 'usces_filter_js_intoCart', "return true;\n", $item->ID, null ); ?>
+				<?php echo apply_filters( 'usces_filter_js_intoCart', "return true;\n", $item->ID, null ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Customizations return JavaScript. ?>
 			}
 		},
 
@@ -2487,7 +2489,7 @@ class usc_e_shop {
 				quant = $("*[name='quant\[" + i + "\]\[" + post_id + "\]\[" + sku + "\]']").val();
 				if( $("*[name='quant\[" + i + "\]\[" + post_id + "\]\[" + sku + "\]']").length ){
 					if( quant == '0' || quant == '' || !(uscesCart.isNum(quant))){
-						mes += <?php _e( "'enter the correct amount for the No.' + (i+1) + ' item'", 'usces' ); ?>+"\n";
+						mes += '<?php /* translators: %s: Row number in the cart. */ echo esc_js( __( 'enter the correct amount for the No.%s item', 'usces' ) ); ?>'.replace( '%s', function() { return i + 1; } )+"\n";
 					}
 					var checknum = '';
 					var checkmode = '';
@@ -2506,9 +2508,9 @@ class usc_e_shop {
 					}
 					if( parseInt(quant) > parseInt(checknum) && checknum != '' ){
 						if(checkmode == 'rest'){
-							mes += <?php _e( "'This article is limited by '+checknum+' at a time for the No.' + (i+1) + ' item.'", 'usces' ); ?>+"\n";
+							mes += '<?php /* translators: 1: Purchase limit, 2: Row number in the cart. */ echo esc_js( __( 'This article is limited by %1$s at a time for the No.%2$s item.', 'usces' ) ); ?>'.replace( '%1$s', function() { return checknum; } ).replace( '%2$s', function() { return i + 1; } )+"\n";
 						}else{
-							mes += <?php _e( "'Stock of No.' + (i+1) + ' item is remainder '+checknum+'.'", 'usces' ); ?>+"\n";
+							mes += '<?php /* translators: 1: Row number in the cart, 2: Number of items in stock. */ echo esc_js( __( 'Stock of No.%1$s item is remainder %2$s.', 'usces' ) ); ?>'.replace( '%1$s', function() { return i + 1; } ).replace( '%2$s', function() { return checknum; } )+"\n";
 						}
 					}
 				}
@@ -2521,7 +2523,7 @@ class usc_e_shop {
 				alert( mes );
 				return false;
 			}else{
-				<?php echo apply_filters( 'usces_filter_js_upCart', "return true;\n", $item->ID, null ); ?>
+				<?php echo apply_filters( 'usces_filter_js_upCart', "return true;\n", $item->ID, null ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Customizations return JavaScript. ?>
 			}
 		},
 
@@ -2553,7 +2555,7 @@ class usc_e_shop {
 				quant = $("*[name='quant\[" + i + "\]\[" + post_id + "\]\[" + sku + "\]']").val();
 				if( $("*[name='quant\[" + i + "\]\[" + post_id + "\]\[" + sku + "\]']").length ){
 					if( quant == '0' || quant == '' || !(uscesCart.isNum(quant))){
-						mes += <?php _e( "'enter the correct amount for the No.' + (i+1) + ' item'", 'usces' ); ?>+"\n";
+						mes += '<?php /* translators: %s: Row number in the cart. */ echo esc_js( __( 'enter the correct amount for the No.%s item', 'usces' ) ); ?>'.replace( '%s', function() { return i + 1; } )+"\n";
 					}
 					var checknum = '';
 					var checkmode = '';
@@ -2573,9 +2575,9 @@ class usc_e_shop {
 
 					if( parseInt(quant) > parseInt(checknum) && checknum != '' ){
 						if(checkmode == 'rest'){
-							mes += <?php _e( "'This article is limited by '+checknum+' at a time for the No.' + (i+1) + ' item.'", 'usces' ); ?>+"\n";
+							mes += '<?php /* translators: 1: Purchase limit, 2: Row number in the cart. */ echo esc_js( __( 'This article is limited by %1$s at a time for the No.%2$s item.', 'usces' ) ); ?>'.replace( '%1$s', function() { return checknum; } ).replace( '%2$s', function() { return i + 1; } )+"\n";
 						}else{
-							mes += <?php _e( "'Stock of No.' + (i+1) + ' item is remainder '+checknum+'.'", 'usces' ); ?>+"\n";
+							mes += '<?php /* translators: 1: Row number in the cart, 2: Number of items in stock. */ echo esc_js( __( 'Stock of No.%1$s item is remainder %2$s.', 'usces' ) ); ?>'.replace( '%1$s', function() { return i + 1; } ).replace( '%2$s', function() { return checknum; } )+"\n";
 						}
 					}
 				}
@@ -2662,51 +2664,6 @@ class usc_e_shop {
 	}
 
 	public function admin_head() {
-		global $wp_version;
-		$wcex_str = '';
-		$wcex     = usces_get_wcex();
-		foreach ( (array) $wcex as $key => $values ) {
-			$wcex_str .= "'" . esc_js( $key ) . '-' . esc_js( $values['version'] ) . "', ";
-		}
-		$wcex_str = rtrim( $wcex_str, ', ' );
-		$theme_ob = wp_get_theme();
-		if ( $theme_ob ) {
-			$theme = array(
-				'Name'    => esc_js( $theme_ob->get( 'Name' ) ),
-				'Version' => esc_js( $theme_ob->get( 'Version' ) ),
-			);
-		} else {
-			$theme = array( 'Name' => '', 'Version' => '' );
-		}
-		$message = usces_get_admin_script_message();
-		?>
-		<link href="<?php echo USCES_PLUGIN_URL; ?>/css/admin_style.css" rel="stylesheet" type="text/css" media="all" />
-		<script type='text/javascript'>
-		/* <![CDATA[ */
-			uscesL10n = {
-				<?php echo apply_filters( 'usces_filter_admin_uscesL10n', null ); ?>
-				'requestFile': "<?php echo site_url(); ?>/wp-admin/admin-ajax.php",
-				'USCES_PLUGIN_URL': "<?php echo USCES_PLUGIN_URL; ?>",
-				'version': "<?php echo USCES_VERSION; ?>",
-				'locale': '<?php echo get_locale(); ?>',
-				'cart_number': "<?php echo get_option( 'usces_cart_number' ); ?>",
-				'purchase_limit': "<?php echo esc_js( $this->options['purchase_limit'] ); ?>",
-				'point_rate': "<?php echo esc_js( $this->options['point_rate'] ); ?>",
-				'shipping_rule': "<?php echo esc_js( $this->options['shipping_rule'] ); ?>",
-				'theme': "<?php echo esc_html( $theme['Name'] . '-' . $theme['Version'] ); ?>",
-				'wcex': new Array( <?php wel_esc_script_e( $wcex_str ); ?> ),
-				'message': new Array( <?php wel_esc_script_e( $message ); ?> ),
-				'now_loading': "<?php _e( 'now loading', 'usces' ); ?>"
-			};
-		/* ]]> */
-		</script>
-		<script type='text/javascript' src='<?php echo USCES_PLUGIN_URL; ?>/js/usces_admin.js?ver=<?php echo USCES_VERSION; ?>'></script>
-		<?php
-		if ( 'edit' == $this->action_status || 'editpost' == $this->action_status ) {
-			?>
-			<link rel='stylesheet' href='<?php echo site_url(); ?>/wp-includes/js/thickbox/thickbox.css' type='text/css' media='all' />
-			<?php
-		}
 		if ( isset( $_REQUEST['page'] ) ) {
 			switch ( $_REQUEST['page'] ) {
 				case 'usces_initial':
@@ -2903,7 +2860,7 @@ class usc_e_shop {
 					} elseif ( in_array( $_GET['post_type'], get_post_types( array( 'public' => true ) ) ) ) {
 						$post_type = $_GET['post_type'];
 					} else {
-						wp_die( __( 'Invalid post type' ) );
+						wp_die( esc_html__( 'Invalid post type' ) );
 					}
 					$post_type_object = get_post_type_object( $post_type );
 					$editing          = true;
@@ -3090,7 +3047,6 @@ class usc_e_shop {
 		$permalink_structure = get_option( 'permalink_structure' );
 		if ( $this->use_ssl ) {
 			if ( $permalink_structure ) {
-				$this->delim     = '&';
 				$home_perse      = parse_url( get_option( 'home' ) );
 				$home_perse_path = isset( $home_perse['path'] ) ? $home_perse['path'] : '';
 				$home_path       = $home_perse['host'] . $home_perse_path;
@@ -3098,6 +3054,8 @@ class usc_e_shop {
 				$ssl_perse_path  = isset( $ssl_perse['path'] ) ? $ssl_perse['path'] : '';
 				$ssl_path        = $ssl_perse['host'] . $ssl_perse_path;
 				if ( $home_perse_path != $ssl_perse_path ) {
+					// These URLs already have a query ( ?page_id= ).
+					$this->delim = '&';
 					if ( ! defined( 'USCES_CUSTOMER_URL' ) ) {
 						define( 'USCES_CUSTOMER_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_CART_NUMBER . '&customerinfo=1' );
 					}
@@ -3130,6 +3088,8 @@ class usc_e_shop {
 						define( 'USCES_PAYPAL_NOTIFY_URL', $this->options['ssl_url'] . '/index.php?page_id=' . USCES_CART_NUMBER . '&acting=paypal_ipn' );
 					}
 				} else {
+					// These URLs are permalinks without a query.
+					$this->delim      = '?';
 					$ssl_plink_cart   = str_replace( 'http://','https://', str_replace( $home_path, $ssl_path, get_page_link( USCES_CART_NUMBER ) ) );
 					$ssl_plink_member = str_replace( 'http://','https://', str_replace( $home_path, $ssl_path, get_page_link( USCES_MEMBER_NUMBER ) ) );
 					if ( ! defined( 'USCES_CUSTOMER_URL' ) ) {
@@ -3447,7 +3407,7 @@ class usc_e_shop {
 		$this->page          = 'cart';
 		$this->error_message = $this->cart->upCart();
 		if ( empty( $this->error_message ) ) {
-			$this->error_message = $this->zaiko_check();
+			$this->error_message = $this->zaiko_check( true );
 		}
 		add_action( 'the_post', array( $this, 'action_cartFilter' ) );
 		add_filter( 'yoast-ga-push-after-pageview', 'usces_trackPageview_cart' );
@@ -3519,6 +3479,15 @@ class usc_e_shop {
 		if ( false === $this->cart->num_row() ) {
 			header( 'location: ' . get_option( 'home' ) );
 			exit;
+		}
+		if ( ! class_exists( 'RateLimiter' ) ) {
+			require USCES_PLUGIN_DIR . '/classes/rateLimiter.class.php';
+		}
+		$rate_limiter = new RateLimiter();
+		if ( $rate_limiter->checkBlockIP() ) {
+			$wp_query->set_403();
+			status_header( 403 );
+			exit();
 		}
 		if ( 'member' == $this->member_login() ) {
 			do_action( 'usces_action_member_customer_logined' );
@@ -3978,7 +3947,7 @@ class usc_e_shop {
 	public function check_inquiry_send_limit() {
 		$limit  = (int) apply_filters( 'usces_filter_inquiry_send_limit', 5 );
 		$span   = (int) apply_filters( 'usces_filter_inquiry_send_limit_span', HOUR_IN_SECONDS );
-		$ip     = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '';
+		$ip     = usces_get_remote_addr( 'inquiry_limit' );
 		$key    = 'usces_inq_' . md5( $ip );
 		$now    = time();
 		$record = get_transient( $key );
@@ -4584,6 +4553,14 @@ class usc_e_shop {
 			return 'login';
 		} else {
 			usces_remove_lostmail_key( $lostmail, $lost_key );
+			// The stored login key is not kept across a password change.
+			$member_id = $this->check_member_email( $lostmail );
+			if ( $member_id ) {
+				$this->del_member_meta( '_forever', $member_id );
+				if ( $this->is_member_logged_in( $member_id ) ) {
+					$this->set_member_session_mark( $member_id );
+				}
+			}
 			return 'changepasscompletion';
 		}
 	}
@@ -4683,6 +4660,11 @@ class usc_e_shop {
 			$res = $wpdb->query( $query );
 
 			if ( false !== $res ) {
+				// The stored login key is not kept across a password change.
+				if ( $password !== $pass ) {
+					$this->renew_login_forever( $mem_id );
+					$this->set_member_session_mark( $mem_id );
+				}
 				$this->set_member_meta_value( 'customer_country', $country, $mem_id );
 				$res = $this->reg_custom_member( $mem_id );
 				unset( $_SESSION['usces_entry']['custom_customer'] );
@@ -4937,6 +4919,11 @@ class usc_e_shop {
 			);
 			$res = $wpdb->query( $query );
 			if ( false !== $res ) {
+				// The stored login key is not kept across a password change.
+				if ( $password !== $pass ) {
+					$this->renew_login_forever( $mem_id );
+					$this->set_member_session_mark( $mem_id );
+				}
 				$this->set_member_meta_value( 'customer_country', $country, $mem_id );
 				$res = $this->reg_custom_member( $mem_id );
 				do_action( 'usces_action_edit_memberdata', $_POST['customer'], $mem_id );
@@ -5186,6 +5173,80 @@ class usc_e_shop {
 		return $_forever;
 	}
 
+	/**
+	 * Renew the stored login key of a member.
+	 * The browser in use receives the new key when it keeps the login.
+	 *
+	 * @param int $member_id Member ID.
+	 */
+	public function renew_login_forever( $member_id ) {
+		$cookie = $this->get_cookie();
+		if ( is_array( $cookie ) && isset( $cookie['rme'] ) && 'forever' === $cookie['rme'] ) {
+			$cookie['name'] = $this->set_login_forever( $member_id );
+			$this->set_cookie( $cookie );
+		} else {
+			$this->del_member_meta( '_forever', $member_id );
+		}
+	}
+
+	/**
+	 * Get the mark of the current password of a member.
+	 *
+	 * @param int $member_id Member ID.
+	 * @return string Empty when the member is not found.
+	 */
+	public function get_member_session_mark( $member_id ) {
+		global $wpdb;
+
+		$member_table = usces_get_tablename( 'usces_member' );
+		$pass         = $wpdb->get_var( $wpdb->prepare( "SELECT mem_pass FROM $member_table WHERE ID = %d", (int) $member_id ) );
+		if ( null === $pass ) {
+			return '';
+		}
+		return (int) $member_id . ':' . wp_hash( $pass );
+	}
+
+	/**
+	 * Keep the mark of the current password in the session.
+	 *
+	 * @param int $member_id Member ID.
+	 */
+	public function set_member_session_mark( $member_id ) {
+		$_SESSION['usces_member']['pmark'] = $this->get_member_session_mark( $member_id );
+	}
+
+	/**
+	 * Keep the mark of the current password for the member of this session.
+	 * usces_action_after_login
+	 */
+	public function mark_member_session() {
+		if ( ! empty( $_SESSION['usces_member']['ID'] ) ) {
+			$this->set_member_session_mark( (int) $_SESSION['usces_member']['ID'] );
+		}
+	}
+
+	/**
+	 * Log the session out when the password of the member has been changed elsewhere.
+	 */
+	public function check_member_session_mark() {
+		if ( empty( $_SESSION['usces_member']['ID'] ) ) {
+			return;
+		}
+		$member_id = (int) $_SESSION['usces_member']['ID'];
+		$mark      = $this->get_member_session_mark( $member_id );
+		$held      = isset( $_SESSION['usces_member']['pmark'] ) ? (string) $_SESSION['usces_member']['pmark'] : '';
+		if ( '' === $held || 0 !== strpos( $held, $member_id . ':' ) ) {
+			if ( '' !== $mark ) {
+				$_SESSION['usces_member']['pmark'] = $mark;
+				return;
+			}
+		} elseif ( hash_equals( $held, $mark ) ) {
+			return;
+		}
+		unset( $_SESSION['usces_member'], $_SESSION['usces_entry'] );
+		$_SESSION['usces_member'] = array();
+	}
+
 	public function set_member_session_data( $member_id ) {
 		global $wpdb;
 
@@ -5216,6 +5277,7 @@ class usc_e_shop {
 			$_SESSION['usces_member']['status']        = $member['mem_status'];
 			$this->set_session_custom_member( $member['ID'] );
 			$this->get_current_member();
+			$this->set_member_session_mark( $member['ID'] );
 		}
 		return;
 	}
@@ -5264,8 +5326,15 @@ class usc_e_shop {
 	}
 
 	public function member_logout() {
+		global $wpdb;
+
 		do_action( 'usces_action_before_logout' );
-		$cookie         = $this->get_cookie();
+		$cookie = $this->get_cookie();
+		// The stored login key held by this browser is removed.
+		if ( is_array( $cookie ) && isset( $cookie['name'] ) && is_string( $cookie['name'] ) && '' !== $cookie['name'] ) {
+			$meta_table = usces_get_tablename( 'usces_member_meta' );
+			$wpdb->query( $wpdb->prepare( "DELETE FROM $meta_table WHERE meta_key = %s AND meta_value = %s", '_forever', $cookie['name'] ) );
+		}
 		$cookie['name'] = '';
 		$cookie['rme']  = '';
 		$options        = get_option( 'usces' );
@@ -5614,7 +5683,7 @@ class usc_e_shop {
 		do_action( 'usces_action_incart_checked', $mes, $post_id, $sku );
 	}
 
-	public function zaiko_check() {
+	public function zaiko_check( $use_posted_quantity = false ) {
 
 		$logged_in_member = $this->get_member();
 		if ( ! empty( $logged_in_member['ID'] ) ) {
@@ -5637,7 +5706,8 @@ class usc_e_shop {
 			$sku      = $cart_row['sku'];
 			$sku_code = urldecode( $cart_row['sku'] );
 
-			if ( isset( $_POST['quant'][ $i ][ $post_id ][ $sku ] ) ) {
+			// The posted quantity is used only when updating the cart.
+			if ( $use_posted_quantity && isset( $_POST['quant'][ $i ][ $post_id ][ $sku ] ) ) {
 				$quant = is_scalar( $_POST['quant'][ $i ][ $post_id ][ $sku ] ) ? trim( $_POST['quant'][ $i ][ $post_id ][ $sku ] ) : '';
 			} else {
 				$quant = $cart_row['quantity'];
@@ -5726,7 +5796,7 @@ class usc_e_shop {
 		$mes              = '';
 		$usces_member_old = $_SESSION['usces_member'];
 		foreach ( $_POST['member'] as $key => $vlue ) {
-			if ( in_array( $key, array( 'ID', 'edit_auth', 'point', 'status', 'registered' ), true ) ) {
+			if ( in_array( $key, array( 'ID', 'edit_auth', 'point', 'status', 'registered', 'pmark' ), true ) ) {
 				continue;
 			}
 			if ( 'password1' !== $key && 'password2' !== $key && 'mailaddress2' !== $key ) {
@@ -5818,6 +5888,14 @@ class usc_e_shop {
 		if ( __( '-- Select --', 'usces_dual' ) == $_POST['member']['pref'] && usces_is_required_field( 'states' ) ) {
 			$mes .= __( 'enter the prefecture', 'usces' ) . '<br />';
 		}
+		$area_values  = ( isset( $_POST['member'] ) && is_array( $_POST['member'] ) ) ? $_POST['member'] : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Only compared with the lists of the shop.
+		$area_country = isset( $area_values['country'] ) ? $area_values['country'] : '';
+		$area_pref    = isset( $area_values['pref'] ) ? $area_values['pref'] : '';
+		if ( ! is_string( $area_country ) || ( ! WCUtils::is_blank( $area_country ) && ! usces_is_valid_country( $area_country ) ) ) {
+			$mes .= __( 'Please select one of the country.', 'usces' ) . '<br />';
+		} elseif ( ! wc_purchase_recheck_value_is_empty( 'states', $area_pref ) && ! usces_is_valid_pref( $area_pref, WCUtils::is_blank( $area_country ) ? usces_get_base_country() : $area_country ) ) {
+			$mes .= __( 'enter the prefecture', 'usces' ) . '<br />';
+		}
 		if ( WCUtils::is_blank( $_POST['member']['address1'] ) && usces_is_required_field( 'address1' ) ) {
 			$mes .= __( 'enter the city name', 'usces' ) . '<br />';
 		}
@@ -5839,7 +5917,8 @@ class usc_e_shop {
 
 		$mes = apply_filters( 'usces_filter_member_check', $mes );
 
-		if ( ( 'editmemberform' == $_POST['member_regmode'] || 'updatememberform' == $_POST['member_regmode'] ) && '' != $mes ) {
+		$is_edit = ( 'editmemberform' == $_POST['member_regmode'] || 'updatememberform' == $_POST['member_regmode'] );
+		if ( ( $is_edit && '' != $mes ) || ( ! $is_edit && ! empty( $usces_member_old['ID'] ) ) ) {
 			$_SESSION['usces_member'] = $usces_member_old;
 		}
 
@@ -5892,6 +5971,14 @@ class usc_e_shop {
 			}
 		}
 		if ( ( __( '-- Select --', 'usces' ) == $_POST['customer']['pref'] || '-- Select --' == $_POST['customer']['pref'] ) && usces_is_required_field( 'states' ) ) {
+			$mes .= __( 'enter the prefecture', 'usces' ) . '<br />';
+		}
+		$area_values  = ( isset( $_POST['customer'] ) && is_array( $_POST['customer'] ) ) ? $_POST['customer'] : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Only compared with the lists of the shop.
+		$area_country = isset( $area_values['country'] ) ? $area_values['country'] : '';
+		$area_pref    = isset( $area_values['pref'] ) ? $area_values['pref'] : '';
+		if ( ! is_string( $area_country ) || ( ! WCUtils::is_blank( $area_country ) && ! usces_is_valid_country( $area_country ) ) ) {
+			$mes .= __( 'Please select one of the country.', 'usces' ) . '<br />';
+		} elseif ( ! wc_purchase_recheck_value_is_empty( 'states', $area_pref ) && ! usces_is_valid_pref( $area_pref, WCUtils::is_blank( $area_country ) ? usces_get_base_country() : $area_country ) ) {
 			$mes .= __( 'enter the prefecture', 'usces' ) . '<br />';
 		}
 		if ( WCUtils::is_blank( $_POST['customer']['address1'] ) && usces_is_required_field( 'address1' ) ) {
@@ -5988,6 +6075,14 @@ class usc_e_shop {
 		if ( ( __( '-- Select --', 'usces' ) == $_POST['customer']['pref'] || '-- Select --' == $_POST['customer']['pref'] ) && usces_is_required_field( 'states' ) ) {
 			$mes .= __( 'enter the prefecture', 'usces' ) . '<br />';
 		}
+		$area_values  = ( isset( $_POST['customer'] ) && is_array( $_POST['customer'] ) ) ? $_POST['customer'] : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Only compared with the lists of the shop.
+		$area_country = isset( $area_values['country'] ) ? $area_values['country'] : '';
+		$area_pref    = isset( $area_values['pref'] ) ? $area_values['pref'] : '';
+		if ( ! is_string( $area_country ) || ( ! WCUtils::is_blank( $area_country ) && ! usces_is_valid_country( $area_country ) ) ) {
+			$mes .= __( 'Please select one of the country.', 'usces' ) . '<br />';
+		} elseif ( ! wc_purchase_recheck_value_is_empty( 'states', $area_pref ) && ! usces_is_valid_pref( $area_pref, WCUtils::is_blank( $area_country ) ? usces_get_base_country() : $area_country ) ) {
+			$mes .= __( 'enter the prefecture', 'usces' ) . '<br />';
+		}
 		if ( WCUtils::is_blank( $_POST['customer']['address1'] ) && usces_is_required_field( 'address1' ) ) {
 			$mes .= __( 'enter the city name', 'usces' ) . '<br />';
 		}
@@ -6076,6 +6171,14 @@ class usc_e_shop {
 				}
 			}
 			if ( ( __( '-- Select --', 'usces' ) == $_POST['delivery']['pref'] || '-- Select --' == $_POST['delivery']['pref'] ) && usces_is_required_field( 'states' ) ) {
+				$mes .= __( 'enter the prefecture', 'usces' ) . '<br />';
+			}
+			$area_values  = ( isset( $_POST['delivery'] ) && is_array( $_POST['delivery'] ) ) ? $_POST['delivery'] : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Only compared with the lists of the shop.
+			$area_country = isset( $area_values['country'] ) ? $area_values['country'] : '';
+			$area_pref    = isset( $area_values['pref'] ) ? $area_values['pref'] : '';
+			if ( ! is_string( $area_country ) || ( ! WCUtils::is_blank( $area_country ) && ! usces_is_valid_country( $area_country ) ) ) {
+				$mes .= __( 'Please select one of the country.', 'usces' ) . '<br />';
+			} elseif ( ! wc_purchase_recheck_value_is_empty( 'states', $area_pref ) && ! usces_is_valid_pref( $area_pref, WCUtils::is_blank( $area_country ) ? usces_get_base_country() : $area_country ) ) {
 				$mes .= __( 'enter the prefecture', 'usces' ) . '<br />';
 			}
 			if ( WCUtils::is_blank( $_POST['delivery']['address1'] ) && usces_is_required_field( 'address1' ) ) {
@@ -6315,7 +6418,7 @@ class usc_e_shop {
 		if ( $this->cart->num_row() > 0 ) {
 			// include (USCES_PLUGIN_DIR . '/includes/cart_table.php');
 		} else {
-			echo "<div class='no_cart'>" . __( 'There are no items in your cart.', 'usces' ) . "</div>\n";
+			echo "<div class='no_cart'>" . esc_html__( 'There are no items in your cart.', 'usces' ) . "</div>\n";
 		}
 	}
 
@@ -6323,7 +6426,7 @@ class usc_e_shop {
 		if ( $this->cart->num_row() > 0 ) {
 			// include (USCES_PLUGIN_DIR . '/includes/cart_confirm.php');
 		} else {
-			echo "<div class='no_cart'>" . __( 'There are no items in your cart.', 'usces' ) . "</div>\n";
+			echo "<div class='no_cart'>" . esc_html__( 'There are no items in your cart.', 'usces' ) . "</div>\n";
 		}
 	}
 
@@ -7105,7 +7208,7 @@ class usc_e_shop {
 				if ( 'file' == $filetype ) {
 					copy( $sorce_path, $dest_path );
 				} elseif ( 'dir' == $filetype && '..' != $file && '.' != $file ) {
-					mkdir( $dest_path );
+					mkdir( $dest_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Creates subdirectories while copying a directory tree for extensions.
 					$this->dir_copy( $sorce_path, $dest_path );
 				}
 			}
@@ -8242,7 +8345,7 @@ class usc_e_shop {
 			}
 
 			if ( $fp ) {
-				fwrite( $fp, $header );
+				fwrite( $fp, $header ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes to the TLS socket opened by stream_socket_client(), not to a file.
 				$headerdone = false;
 				$page       = '';
 				while ( ! feof( $fp ) ) {
@@ -8253,7 +8356,7 @@ class usc_e_shop {
 						$page .= $line;
 					}
 				}
-				fclose( $fp );
+				fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the TLS socket, not a file.
 				$lines = explode( "\n", $page );
 				if ( false !== strpos( $lines[0], 'OK' ) ) {
 					// The shop server received OK from the settlement company itself: the order registered on the return is paid.
@@ -8421,7 +8524,7 @@ class usc_e_shop {
 			$con     = @stream_socket_client( 'tlsv1.2://' . $url['host'] . ':443', $errno, $errstr, 30 );
 			if ( ! $con ) {
 				usces_log( 'Veritrans : TLS(v1.2) Error', 'acting_transaction.log' );
-				$con = @fsockopen( 'ssl://' . $url['host'], 443, $errno, $errstr, 30 );
+				$con = @fsockopen( 'ssl://' . $url['host'], 443, $errno, $errstr, 30 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fsockopen -- Opens an SSL socket to the payment provider when the TLS 1.2 connection fails.
 				if ( ! $con ) {
 					usces_log( 'Veritrans : SSL Error', 'acting_transaction.log' );
 					$log = array(
@@ -8437,7 +8540,7 @@ class usc_e_shop {
 			}
 
 			if ( $con ) {
-				$ret = fwrite( $con, $request );
+				$ret = fwrite( $con, $request ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes to the socket opened to the payment provider, not to a file.
 				if ( $ret == strlen( $request ) ) {
 					$res     = $this->readResponse( $con );
 					$code    = $res['Code'];
@@ -8446,7 +8549,7 @@ class usc_e_shop {
 				} else {
 					usces_log( 'Veritrans Write NG: Sent:' . strlen( $request ) . ' Send:' . $ret, 'acting_transaction.log' );
 				}
-				fclose( $con );
+				fclose( $con ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the socket, not a file.
 			}
 
 			// 正常終了（200 OK）が返ったか.
@@ -8951,6 +9054,10 @@ class usc_e_shop {
 
 		$payments  = $this->getPayments( $entries['order']['payment_name'] );
 		$use_point = ( isset( $entries['order']['usedpoint'] ) ) ? (int) $entries['order']['usedpoint'] : 0;
+		if ( 0 > $use_point ) {
+			$use_point                     = 0;
+			$entries['order']['usedpoint'] = 0;
+		}
 		// The used points in the session may be left over from a previous order, so compare them with the member's current points.
 		if ( 0 < $use_point && usces_is_member_system() && usces_is_member_system_point() && $this->is_member_logged_in() ) {
 			$member_table = usces_get_tablename( 'usces_member' );
@@ -9262,7 +9369,7 @@ class usc_e_shop {
 			$i++;
 		}
 		if ( $flag ) {
-			$postfix = ( isset( $_SERVER['REMOTE_ADDR'] ) && ! empty( $_SERVER['REMOTE_ADDR'] ) ) ? $_SERVER['REMOTE_ADDR'] : 'REMOTE_ADDR';
+			$postfix = ( isset( $_SERVER['REMOTE_ADDR'] ) && ! empty( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'REMOTE_ADDR';
 			$postfix = apply_filters( 'usces_sessid_force', $postfix );
 			$sessid  = $chars . '_' . $postfix . '_' . $cid . '_A';
 		} else {
@@ -9281,7 +9388,7 @@ class usc_e_shop {
 	public function uscesdc( $sessid ) {
 		$sessid = base64_decode( urldecode( $sessid ) );
 		list( $sess, $addr, $cookieid, $none ) = explode( '_', $sessid, 4 );
-		$postfix = ( isset( $_SERVER['REMOTE_ADDR'] ) && ! empty( $_SERVER['REMOTE_ADDR'] ) ) ? $_SERVER['REMOTE_ADDR'] : 'REMOTE_ADDR';
+		$postfix = ( isset( $_SERVER['REMOTE_ADDR'] ) && ! empty( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'REMOTE_ADDR';
 		$postfix = apply_filters( 'usces_sessid_force', $postfix );
 		if ( 'acting' !== $addr && 'mobile' !== $addr && $postfix !== $addr ) {
 			$sessid = '';
@@ -10910,7 +11017,7 @@ class usc_e_shop {
 	public function action_confirm_page_notes() {
 		if ( ! empty( $this->options['cart_page_data']['confirm_notes'] ) ) {
 			$html = '<div class="wc_confirm_notes_area">' . $this->options['cart_page_data']['confirm_notes'] . '</div>';
-			echo stripslashes( nl2br( $html ) );
+			echo stripslashes( nl2br( $html ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML entered by the shop owner in the settings.
 		}
 	}
 

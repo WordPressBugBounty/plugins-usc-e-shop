@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 global $usces;
 $error_message = '';
 if( isset($_POST['inq_name']) && !WCUtils::is_blank($_POST['inq_name']) ) {

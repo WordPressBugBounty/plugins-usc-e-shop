@@ -1614,7 +1614,7 @@ jQuery(document).ready( function($) {
 					$buyer_data      .= "\t\t\t" . '"ltv": null,' . "\n";
 					$buyer_data      .= "\t\t\t" . '"order_count": null,' . "\n";
 					$buyer_data      .= "\t\t\t" . '"last_order_amount": null,' . "\n";
-					$buyer_data      .= "\t\t\t" . '"last_order_at": null,' . "\n";
+					$buyer_data      .= "\t\t\t" . '"last_order_at": null' . "\n";
 					$number_of_points = '';
 				}
 				$amount = usces_crform( $entry['order']['total_full_price'], false, false, 'return', false );
@@ -1758,7 +1758,7 @@ jQuery(document).ready( function($) {
 				} else {
 					$tax = '0' . "\n";
 				}
-				?>
+				// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- The Paidy checkout script must be loaded from Paidy. ?>
 <script type="text/javascript" src="<?php echo esc_url( $acting_opts['apps_url'] ); ?>"></script>
 <script type="text/javascript">
 var config = {

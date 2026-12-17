@@ -6,6 +6,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 global $usces_settings;
 
 require_once USCES_PLUGIN_DIR . '/classes/orderList2.class.php';
@@ -162,10 +166,10 @@ foreach ( (array) $arr_column as $key => $value ) :
 	}
 	$attr_mail_print = '';
 	if ( array_key_exists( $key, $arr_mail_print_fields ) ) {
-		$attr_mail_print = ' data-mailprint="' . $arr_mail_print_fields[$key]['type'] . '"';
+		$attr_mail_print = ' data-mailprint="' . esc_attr( $arr_mail_print_fields[ $key ]['type'] ) . '"';
 	}
 	?>
-						<option value="<?php echo esc_attr( $key ); ?>"<?php echo esc_attr( $selected ).$attr_mail_print; ?>><?php echo esc_html( $value ); ?></option>
+						<option value="<?php echo esc_attr( $key ); ?>"<?php echo esc_attr( $selected ) . $attr_mail_print; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped where it is set. ?>><?php echo esc_html( $value ); ?></option>
 	<?php
 endforeach;
 $arr_search['order_term'] = ( isset( $arr_search['order_term'] ) ) ? $arr_search['order_term'] : 'AND';
@@ -200,10 +204,10 @@ foreach ( (array) $arr_column as $key => $value ) :
 	}
 	$attr_mail_print = '';
 	if ( array_key_exists( $key, $arr_mail_print_fields ) ) {
-		$attr_mail_print = ' data-mailprint="' . $arr_mail_print_fields[$key]['type'] . '"';
+		$attr_mail_print = ' data-mailprint="' . esc_attr( $arr_mail_print_fields[ $key ]['type'] ) . '"';
 	}
 	?>
-						<option value="<?php echo esc_attr( $key ); ?>"<?php echo esc_attr( $selected ).$attr_mail_print; ?>><?php echo esc_html( $value ); ?></option>
+						<option value="<?php echo esc_attr( $key ); ?>"<?php echo esc_attr( $selected ) . $attr_mail_print; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped where it is set. ?>><?php echo esc_html( $value ); ?></option>
 	<?php
 endforeach;
 $arr_search['product_term'] = ( isset( $arr_search['product_term'] ) ) ? $arr_search['product_term'] : 'AND';
@@ -1589,8 +1593,8 @@ $data_cookie['sortSwitchs']        = $DT->sortSwitchs;     /* 各フィールド
 $data_cookie['arr_search']         = $DT->arr_search;
 // phpcs:enable
 ?>
-		$.cookie('<?php echo "{$DT->table}_path"; ?>', '<?php echo esc_url( $usces_admin_path ); ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
-		$.cookie('<?php echo "{$DT->table}"; ?>', '<?php echo str_replace( "'", "\'", json_encode( $data_cookie ) ); ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
+		$.cookie('<?php echo esc_js( $DT->table . '_path' ); ?>', '<?php echo esc_url( $usces_admin_path ); ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
+		$.cookie('<?php echo esc_js( $DT->table ); ?>', '<?php echo str_replace( "'", "\'", json_encode( $data_cookie ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON in a JavaScript string literal. esc_js() would break the JSON. ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
 		// save list current_page_ids to localStorage.
 		window.localStorage.setItem('wel_order_current_page_ids', <?php echo wp_json_encode( $DT->currentPageIds ); ?>);
 	})();

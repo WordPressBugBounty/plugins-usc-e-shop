@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 $uscpaged = isset( $_REQUEST['paged'] ) ? absint( wp_unslash( $_REQUEST['paged'] ) ) : 1;
 
 $html = '<script type="text/javascript">

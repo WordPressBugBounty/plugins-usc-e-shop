@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 $wp_environment      = usces_get_wp_environment();
 $environment         = $wp_environment['environment'];
 $theme               = $wp_environment['theme'];
@@ -561,7 +565,7 @@ endforeach;
 	</tr>
 	<tr>
 		<td data-export-label="Product sub-image rule"><?php esc_html_e( 'Product sub-image rule', 'usces' ); ?> :</td>
-		<td><?php echo ( ( $welcart_information['subimage_rule'] ) ? __( 'Put two _ (underscores) between the product code and the sequential number', 'usces' ) : __( 'Product Code Forward Matching', 'usces' ) ); ?></td>
+		<td><?php echo ( ( $welcart_information['subimage_rule'] ) ? esc_html__( 'Put two _ (underscores) between the product code and the sequential number', 'usces' ) : esc_html__( 'Product Code Forward Matching', 'usces' ) ); ?></td>
 	</tr>
 	<tr>
 		<td data-export-label="Described method of invoice"><?php esc_html_e( 'Described method of invoice', 'usces' ); ?> :</td>

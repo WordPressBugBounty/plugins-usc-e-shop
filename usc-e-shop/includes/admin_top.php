@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 global $wpdb;
 $display_mode       = ( ! empty( $this->options['display_mode'] ) ) ? $this->options['display_mode'] : '';
 $display_mode_label = ( isset( $this->display_mode[ $display_mode ] ) ) ? $this->display_mode[ $display_mode ] : $display_mode;

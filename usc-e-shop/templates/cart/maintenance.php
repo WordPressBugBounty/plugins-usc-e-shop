@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 $html = '<div id="maintenance-page">
 
 <div class="post">

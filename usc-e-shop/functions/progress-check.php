@@ -5,6 +5,11 @@
  * @since 2.7.7
  * @return void
  */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 function usces_item_progress_check(){
 	check_ajax_referer( 'wel_progress_check_ajax', 'nonce' );
 
@@ -16,7 +21,7 @@ function usces_item_progress_check(){
 	$progressfile = WP_CONTENT_DIR . USCES_UPLOAD_TEMP . DIRECTORY_SEPARATOR . $progressfile;
 	if ( usces_is_reserved_file( $progressfile ) ) {
 		$text = file_get_contents( $progressfile );
-		echo( $text );
+		echo( $text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON for the Ajax response. esc_html() would break the JSON.
 	}
 	exit;
 }

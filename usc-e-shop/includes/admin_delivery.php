@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 $delivery_method = isset( $this->options['delivery_method'] ) ? $this->options['delivery_method'] : array();
 $shipping_charge = isset( $this->options['shipping_charge'] ) ? $this->options['shipping_charge'] : array();
 $target_market   = ( isset( $this->options['system']['target_market'] ) && ! empty( $this->options['system']['target_market'] ) ) ? $this->options['system']['target_market'] : usces_get_local_target_market();
@@ -23,8 +27,8 @@ $base_country                = $this->options['system']['base_country'];
 <script type="text/javascript">
 jQuery(function($){
 
-	$(".charge_text").bind("change", function(){ usces_check_money($(this)); });
-	$(".days_text").bind("change", function(){ usces_check_num($(this)); });
+	$(document).on("change", ".charge_text", function(){ usces_check_money($(this)); });
+	$(document).on("change", ".days_text", function(){ usces_check_num($(this)); });
 
 <?php
 if ( ! array_key_exists( $base_country, (array) $target_market ) ) {
@@ -238,7 +242,6 @@ $cool_categories = array(
 		$("#shipping_charge_value").html(valuehtml);
 		$("#shipping_charge_button").html('<input name="cancel_shipping_charge" id="cancel_shipping_charge" type="button" class="button" value="<?php esc_attr_e( 'Cancel', 'usces' ); ?>" onclick="operation.disp_shipping_charge(0);" /> <input name="add_shipping_charge" id="add_shipping_charge" type="button" class="button" value="<?php esc_attr_e( 'Add', 'usces' ); ?>" onclick="operation.add_shipping_charge();" />');
 		$("input[name='shipping_charge_name']").focus().select();
-		$(".charge_text").bind("change", function(){ usces_check_money($(this)); });
 		for( var i = 0; i < target_market.length; i++ ) {
 			if( base_country == target_market[i] ) {
 				$("#shipping_charge_"+target_market[i]).css("display","");
@@ -265,7 +268,6 @@ $cool_categories = array(
 		$("#delivery_days_value").html(valuehtml);
 		$("#delivery_days_button").html('<input name="cancel_delivery_days" id="cancel_delivery_days" type="button" class="button" value="<?php esc_attr_e( 'Cancel', 'usces' ); ?>" onclick="operation.disp_delivery_days(0);" /> <input name="add_delivery_days" id="add_delivery_days" type="button" class="button" value="<?php esc_attr_e( 'Add', 'usces' ); ?>" onclick="operation.add_delivery_days();" />');
 		$("input[name='delivery_days_name']").focus().select();
-		$(".days_text").bind("change", function(){ usces_check_num($(this)); });
 		for( var i = 0; i < target_market.length; i++ ) {
 			if( base_country == target_market[i] ) {
 				$("#delivery_days_"+target_market[i]).css("display","");
@@ -412,7 +414,7 @@ $cool_categories = array(
 			var wc_nonce = $("#wc_nonce").val();
 			var _wp_http_referer = $("input[name='_wp_http_referer']").val();
 
-			if(!confirm(<?php _e( "'Are you sure of deleting the delivery method ' + delname + ' ?'", 'usces' ); ?>)) return false;
+			if(!confirm('<?php /* translators: %s: Delivery method name. */ echo esc_js( __( 'Are you sure of deleting the delivery method %s ?', 'usces' ) ); ?>'.replace( '%s', function() { return delname; } ))) return false;
 
 			$("#delivery_method_loading").html('<img src="<?php echo esc_url( USCES_PLUGIN_URL ); ?>/images/loading-publish.gif" />');
 			var id = $("#delivery_method_name_select option:selected").val();
@@ -627,7 +629,6 @@ $cool_categories = array(
 				$("#shipping_charge_value").html(valuehtml);
 				$("#shipping_charge_button").html("<input name='delete_shipping_charge' id='delete_shipping_charge' type='button' class='button' value='<?php esc_attr_e( 'Delete', 'usces' ); ?>' onclick='operation.delete_shipping_charge();' /> <input name='update_shipping_charge' id='update_shipping_charge' type='button' class='button' value='<?php esc_attr_e( 'update', 'usces' ); ?>' onclick='operation.update_shipping_charge();' />");
 			}
-			$(".charge_text").bind("change", function(){ usces_check_money($(this)); });
 			var country = $("#shipping_charge_country option:selected").val();
 			for( var i = 0; i < target_market.length; i++ ) {
 				if( country == target_market[i] ) {
@@ -775,7 +776,7 @@ $cool_categories = array(
 			var _wp_http_referer = $("input[name='_wp_http_referer']").val();
 
 			var delname = $("#shipping_charge_name_select option:selected").html();
-			if(!confirm(<?php _e( "'Are you sure of deleting shipping [' + delname + ']?'", 'usces' ); ?>)) return false;
+			if(!confirm('<?php /* translators: %s: Shipping charge setting name. */ echo esc_js( __( 'Are you sure of deleting shipping [%s]?', 'usces' ) ); ?>'.replace( '%s', function() { return delname; } ))) return false;
 
 			$("#shipping_charge_loading").html('<img src="<?php echo esc_url( USCES_PLUGIN_URL ); ?>/images/loading-publish.gif" />');
 			var id = $("#shipping_charge_name_select option:selected").val();
@@ -803,7 +804,8 @@ $cool_categories = array(
 		allCharge : function () {
 			var charge = $("#allcharge").val();
 			if( charge == '' ) return;
-			if( confirm(<?php echo sprintf( __( "'Are you sure of setting shiping to %s' + charge + ' for all the prefecture?'", 'usces' ), esc_js( usces_crsymbol( 'return', 'js' ) ) ); ?>) ){
+			if( ! usces_check_money( $("#allcharge") ) ) return;
+			if( confirm('<?php /* translators: 1: Currency symbol, 2: Shipping charge. */ echo esc_js( sprintf( __( 'Are you sure of setting shipping to %1$s%2$s for all the prefecture?', 'usces' ), usces_crsymbol( 'return', 'js' ), '%2$s' ) ); ?>'.replace( '%2$s', function() { return charge; } )) ){
 				var country = $("#shipping_charge_country option:selected").val();
 				for( var i = 0; i < pref[country].length; i++ ) {
 					$("input[name=\"shipping_charge_value_"+country+"\["+pref[country][i]+"\]\"]").val(charge);
@@ -820,7 +822,7 @@ $cool_categories = array(
 					valuehtml += "<div id='delivery_days_"+tm+"'>";
 					for( var i = 0; i < pref[tm].length; i++ ) {
 						var p = pref[tm][i];
-						valuehtml += "<div class='clearfix'><label class='delivery_days_label'>"+p+"</label><input type='text' name=\"delivery_days_value_"+tm+"["+p+"]\" value='' class='charge_text' /><?php esc_html_e( 'day', 'usces' ); ?></div>\n";
+						valuehtml += "<div class='clearfix'><label class='delivery_days_label'>"+p+"</label><input type='text' name=\"delivery_days_value_"+tm+"["+p+"]\" value='' class='days_text' /><?php esc_html_e( 'day', 'usces' ); ?></div>\n";
 					}
 					valuehtml += "</div>";
 				}
@@ -847,7 +849,7 @@ $cool_categories = array(
 					for( var i = 0; i < pref[tm].length; i++ ) {
 						var p = pref[tm][i];
 						value = ( delivery_days[selected][tm][p] == undefined ) ? '' : delivery_days[selected][tm][p];
-						valuehtml += "<div class='clearfix'><label class='delivery_days_label'>"+p+"</label><input type='text' name=\"delivery_days_value_"+tm+"["+p+"]\" value='"+esc_js( value )+"' class='charge_text' /><?php esc_html_e( 'day', 'usces' ); ?></div>\n";
+						valuehtml += "<div class='clearfix'><label class='delivery_days_label'>"+p+"</label><input type='text' name=\"delivery_days_value_"+tm+"["+p+"]\" value='"+esc_js( value )+"' class='days_text' /><?php esc_html_e( 'day', 'usces' ); ?></div>\n";
 					}
 					valuehtml += "</div>";
 				}
@@ -856,7 +858,6 @@ $cool_categories = array(
 				$("#delivery_days_value").html(valuehtml);
 				$("#delivery_days_button").html("<input name='delete_delivery_days' id='delete_delivery_days' type='button' class='button' value='<?php esc_attr_e( 'Delete', 'usces' ); ?>' onclick='operation.delete_delivery_days();' /> <input name='update_delivery_days' id='update_delivery_days' type='button' class='button' value='<?php esc_attr_e( 'update', 'usces' ); ?>' onclick='operation.update_delivery_days();' />");
 			}
-			$(".days_text").bind("change", function(){ usces_check_num($(this)); });
 			var country = $("#delivery_days_country option:selected").val();
 			for( var i = 0; i < target_market.length; i++ ) {
 				if( country == target_market[i] ) {
@@ -1001,7 +1002,7 @@ $cool_categories = array(
 			var _wp_http_referer = $("input[name='_wp_http_referer']").val();
 
 			var delname = $("#delivery_days_name_select option:selected").html();
-			if(!confirm(<?php _e( "'Okay to Delete Delivery Days Setting ' + delname + '?'", 'usces' ); ?>)) return false;
+			if(!confirm('<?php /* translators: %s: Delivery days setting name. */ echo esc_js( __( 'Okay to Delete Delivery Days Setting %s?', 'usces' ) ); ?>'.replace( '%s', function() { return delname; } ))) return false;
 
 			$("#delivery_days_loading").html('<img src="<?php echo esc_url( USCES_PLUGIN_URL ); ?>/images/loading-publish.gif" />');
 			var id = $("#delivery_days_name_select option:selected").val();
@@ -1029,7 +1030,8 @@ $cool_categories = array(
 		allDeliveryDays : function () {
 			var days = $("#all_delivery_days").val();
 			if( days == '' ) return;
-			if( confirm(<?php _e( "'Okay to Change All Delivery Days to ' + days + '?'", 'usces' ); ?>) ){
+			if( ! usces_check_num( $("#all_delivery_days") ) ) return;
+			if( confirm('<?php /* translators: %s: Number of days. */ echo esc_js( __( 'Okay to Change All Delivery Days to %s?', 'usces' ) ); ?>'.replace( '%s', function() { return days; } )) ){
 				var country = $("#delivery_days_country option:selected").val();
 				for( var i = 0; i < pref[country].length; i++ ) {
 					$("input[name=\"delivery_days_value_"+country+"\["+pref[country][i]+"\]\"]").val(days);
@@ -1148,7 +1150,7 @@ jQuery(document).ready(function($){
 	<tr style="height:40px;">
 		<th><a style="cursor:pointer;" onclick="toggleVisibility('ex_shipping_setting03');"><?php esc_html_e( 'Set Delivery Dates', 'usces' ); ?></a></th>
 		<td colspan="3">
-			<input name="delivery_after_days" type="text" class="charge_text" value="<?php echo esc_attr( $delivery_after_days ); ?>">
+			<input name="delivery_after_days" type="text" class="days_text" value="<?php echo esc_attr( $delivery_after_days ); ?>">
 		</td>
 		<td><div id="ex_shipping_setting03" class="explanation"><?php esc_html_e( 'Set the choices of possible delivery dates for the customer.', 'usces' ); ?></div></td>
 	</tr>
@@ -1208,7 +1210,7 @@ jQuery(document).ready(function($){
 	<tr style="height:40px;">
 		<th class="sec"><a style="cursor:pointer;" onclick="toggleVisibility('ex_shipping_setting12');"><?php esc_html_e( 'Deliverly time', 'usces' ); ?></a></th>
 		<td><textarea name="delivery_method_time" id="delivery_method_time" style="height:100px;"></textarea></td>
-		<td><div id="ex_shipping_setting12" class="explanation"><?php _e( "Input possible delivery hours. Leave it blank when the customer cannot choose delivery time. <br />example)<br />morning<br />12:00-14:00<br />14:00-16:00<br />16:00-18:00", 'usces' ); ?></div></td>
+		<td><div id="ex_shipping_setting12" class="explanation"><?php echo wp_kses_post( __( 'Input possible delivery hours. Leave it blank when the customer cannot choose delivery time. <br />example)<br />morning<br />12:00-14:00<br />14:00-16:00<br />16:00-18:00', 'usces' ) ); ?></div></td>
 	</tr>
 	<tr style="height:40px;">
 		<th class="sec"><a style="cursor:pointer;" onclick="toggleVisibility('ex_shipping_setting13');"><?php esc_html_e( 'Postage fixation', 'usces' ); ?></a></th>

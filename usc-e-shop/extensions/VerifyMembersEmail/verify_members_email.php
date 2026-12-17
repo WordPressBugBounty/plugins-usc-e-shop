@@ -128,7 +128,7 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 
 			check_admin_referer( 'admin_system', 'wc_nonce' );
 			if ( ! current_user_can( 'wel_manage_setting' ) ) {
-				wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
 			if ( isset( $_POST['verifyemail_switch_flag'] ) ) {
@@ -215,8 +215,7 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 	public function member_registered( $ob, $member ) {
 		global $usces;
 
-		$time = current_time( 'timestamp' );
-		$usces->set_member_meta_value( '_verifying', $time, $member['ID'] );
+		$usces->set_member_meta_value( '_verifying', wp_generate_password( 32, false ), $member['ID'] );
 		$member_regmode = wp_unslash( $_POST['member_regmode'] );
 
 		if ( 'newmemberform' === $member_regmode ) {
@@ -278,7 +277,7 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 		$remaining_hour    = $this->get_remaining_hour();
 		$res               = false;
 		$newmem_admin_mail = $usces->options['newmem_admin_mail'];
-		$name              = sprintf( _x( '%s', 'honorific', 'usces' ), usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) );
+		$name              = sprintf( _x( '%s', 'honorific', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) );
 		$mailaddress1      = trim( $user['mailaddress1'] );
 
 		$subject  = apply_filters( 'usces_filter_send_verifymembermail_subject', __( 'Request email confirmation', 'usces' ), $user );
@@ -293,7 +292,7 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 		$message .= '--------------------------------' . "\r\n\r\n";
 		$message .= html_entity_decode( get_option( 'blogname' ) ) . "\r\n";
 		if ( 1 === (int) $usces->options['put_customer_name'] ) {
-			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) );
+			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) );
 			$message   = $dear_name . "\r\n\r\n" . $message;
 		}
 		$message = apply_filters( 'usces_filter_send_verifymembermail_message', $message, $user );
@@ -345,10 +344,12 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 	 * @return array
 	 */
 	public function encrypt_value( $user ) {
+		global $usces;
+
 		if ( isset( $user['auth_code'] ) ) {
 			$datatext = $user['auth_code'];
 		} else {
-			$datatext = $user['regmode'] . ',' . $user['ID'];
+			$datatext = $user['regmode'] . ',' . $usces->get_member_meta_value( '_verifying', $user['ID'] );
 		}
 		$key           = get_option( 'usces_wcid' );
 		$encrypt_value = openssl_encrypt( $datatext, self::$algo, $key, OPENSSL_RAW_DATA, self::$verify_key );
@@ -394,7 +395,7 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 	 * Modified:30 Sep.2019
 	 */
 	public function allow_email() {
-		global $usces;
+		global $usces, $wpdb;
 
 		if ( ! $usces->is_cart_or_member_page( $_SERVER['REQUEST_URI'] ) || ! isset( $_GET['verify'] ) ) {
 			return;
@@ -402,15 +403,20 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 
 		$value    = wp_unslash( $_GET['verify'] );
 		$datatext = $this->decrypt_value( $value );
-		$data     = explode( ',', $datatext );
+		$data     = explode( ',', (string) $datatext );
 		$regmode  = $data[0];
-		$mem_id   = (int) $data[1];
-		$member   = $usces->get_member_info( $mem_id );
-		$flag     = $usces->get_member_meta_value( '_verifying', $mem_id );
-		if ( empty( $member ) || empty( $flag ) ) {
+		$token    = isset( $data[1] ) ? $data[1] : '';
+		$mem_id   = 0;
+		if ( 32 === strlen( $token ) ) {
+			$table  = usces_get_tablename( 'usces_member_meta' );
+			$mem_id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT `member_id` FROM {$table} WHERE `meta_key` = %s AND `meta_value` = %s LIMIT 1", '_verifying', $token ) );
+		}
+		$member = ( 0 < $mem_id ) ? $usces->get_member_info( $mem_id ) : array();
+		if ( empty( $member ) ) {
 			wp_redirect( USCES_MEMBER_URL );
 			exit;
 		}
+		$data = array( $regmode, $mem_id );
 
 		$user = array();
 		foreach ( $member as $key => $value ) {
@@ -755,7 +761,7 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 	public function send_verify_edit_email( $member, $time ) {
 		global $usces;
 
-		$name         = usces_localized_name( trim( $member['name1'] ), trim( $member['name2'] ), 'return' );
+		$name         = usces_mail_text_value( usces_localized_name( trim( $member['name1'] ), trim( $member['name2'] ), 'return' ) );
 		$mailaddress1 = trim( $member['mailaddress1'] );
 
 		$subject = apply_filters( 'usces_filter_send_verifyeditmail_subject', __( 'Identity Verification Email', 'usces' ), $member );
@@ -830,7 +836,10 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 	public function require_edit_auth_before_update() {
 		global $usces;
 
-		if ( ! $usces->is_member_page( $_SERVER['REQUEST_URI'] ) ) {
+		if ( isset( $_POST['member_regmode'], $_SESSION['usces_entry']['member_regmode'] )
+			&& 'editmemberfromcart' === $_POST['member_regmode']
+			&& 'editmemberfromcart' === $_SESSION['usces_entry']['member_regmode']
+		) {
 			return;
 		}
 		$member = $usces->get_member();
@@ -864,7 +873,7 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 		<div id="memberedit">
 
 		<div class="header_explanation">
-			<?php echo apply_filters( 'usces_filter_memberverifying_page_header', '' ); ?>
+			<?php echo apply_filters( 'usces_filter_memberverifying_page_header', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 		</div>
 
 		<h2><?php esc_html_e( 'Authentication email sent.', 'usces' ); ?></h2>
@@ -874,7 +883,7 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 		<p><?php esc_html_e( 'If the expiration date has passed, please click the menu again to send the authentication email.', 'usces' ); ?></p>
 
 		<div class="footer_explanation">
-			<?php echo apply_filters( 'usces_filter_memberverifying_page_footer', '' ); ?>
+			<?php echo apply_filters( 'usces_filter_memberverifying_page_footer', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 		</div>
 
 		<div class="send">
@@ -893,7 +902,7 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 		$contents = ob_get_contents();
 		ob_end_clean();
 		$contents = apply_filters( 'usces_filter_member_edit_verifying_form', $contents );
-		echo $contents; // no escape.
+		echo $contents; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 		get_footer();
 	}
 
@@ -920,7 +929,7 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 		<div id="memberedit">
 
 		<div class="header_explanation">
-			<?php echo apply_filters( 'usces_filter_memberverifying_error_page_header', '' ); ?>
+			<?php echo apply_filters( 'usces_filter_memberverifying_error_page_header', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 		</div>
 
 		<h2><?php esc_html_e( 'Email Authentication Error', 'usces' ); ?></h2>
@@ -930,7 +939,7 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 		<p><?php esc_html_e( 'Authentication URL has expired or invalid access.', 'usces' ); ?></p>
 
 		<div class="footer_explanation">
-			<?php echo apply_filters( 'usces_filter_memberverifying_error_page_footer', '' ); ?>
+			<?php echo apply_filters( 'usces_filter_memberverifying_error_page_footer', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 		</div>
 
 		<div class="send">
@@ -949,7 +958,7 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 		$contents = ob_get_contents();
 		ob_end_clean();
 		$contents = apply_filters( 'usces_filter_member_verifying_error_form', $contents, $auth_error );
-		echo $contents; // no escape.
+		echo $contents; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 		get_footer();
 	}
 
@@ -1038,7 +1047,7 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 		$contents = ob_get_contents();
 		ob_end_clean();
 		$contents = apply_filters( 'usces_filter_member_edit_form', $contents, $member, $update );
-		echo $contents; // no escape.
+		echo $contents; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 		get_footer();
 	}
 
@@ -1231,7 +1240,7 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 		global $usces;
 
 		$member       = $usces->get_member();
-		$name         = usces_localized_name( trim( $member['name1'] ), trim( $member['name2'] ), 'return' );
+		$name         = usces_mail_text_value( usces_localized_name( trim( $member['name1'] ), trim( $member['name2'] ), 'return' ) );
 		$mailaddress1 = trim( $member['mailaddress1'] );
 
 		// translators: %s: name of shop.

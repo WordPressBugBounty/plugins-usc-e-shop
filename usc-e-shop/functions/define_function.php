@@ -126,7 +126,7 @@ function usces_define_functions() {
 					return;
 				}
 
-				if ( ! move_uploaded_file( $tmp_filename, $upload_folder . $new_filename ) ) {
+				if ( ! move_uploaded_file( $tmp_filename, $upload_folder . $new_filename ) ) { // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found -- Stores the uploaded item CSV in the Welcart temporary folder for the import that follows.
 					$progress = array(
 						'info'     => $file_info,
 						'status'   => __( 'forced termination', 'usces' ) . $check_label,
@@ -234,7 +234,7 @@ function usces_define_functions() {
 
 			/* read data */
 			$file_path = $upload_folder . $file_name;
-			$fpo       = fopen( $file_path, 'r' );
+			$fpo       = fopen( $file_path, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Reads the uploaded item CSV line by line.
 			if ( false === $fpo ) {
 				$progress = array(
 					'info'     => $file_info,
@@ -273,7 +273,7 @@ function usces_define_functions() {
 					$buf        = '';
 				}
 			}
-			fclose( $fpo );
+			fclose( $fpo ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the uploaded item CSV.
 
 			// Data generation and checking.
 			$total_num = 0;
@@ -2796,7 +2796,7 @@ function record_item_up_progress( $arr_content ) {
 	if ( $mkdir ) {
 		if ( isset( $arr_content['status'] ) || isset( $arr_content['progress'] ) ) {
 			$progress_file = $upload_folder . 'progress.txt';
-			file_put_contents( $progress_file, wp_json_encode( $arr_content ) );
+			file_put_contents( $progress_file, wp_json_encode( $arr_content ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, PluginCheck.CodeAnalysis.WriteFile.PluginDirectoryWrite -- Writes the import progress to wp-content/uploads/welcart-uptemp, not to the plugin folder.
 		}
 		if ( isset( $arr_content['log'] ) ) {
 			$file_path = $upload_folder . 'log.txt';
@@ -2807,7 +2807,7 @@ function record_item_up_progress( $arr_content ) {
 				}
 			} else {
 				$add_text = $arr_content['log'] . "\n";
-				file_put_contents( $file_path, $add_text, FILE_APPEND | LOCK_EX );
+				file_put_contents( $file_path, $add_text, FILE_APPEND | LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, PluginCheck.CodeAnalysis.WriteFile.PluginDirectoryWrite -- Appends the import log to wp-content/uploads/welcart-uptemp, not to the plugin folder.
 			}
 		}
 	}

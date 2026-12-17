@@ -9,6 +9,10 @@
  * @since   2.4.0
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * ゼウス決済モジュール
  */
@@ -1969,7 +1973,7 @@ jQuery(document).ready(function($) {
 <li>商品のお届け先住所が「運送業者の営業所留め」「郵便局留め」の場合や「学校」「病院」「ホテル」など一時滞在先の場合は、「あと払い決済」をご利用いただけません。また、商品の海外転送サービスもご利用いただけません。</li>
 <li>あと払い決済のサービス詳細・よくあるご質問は下記をご参照ください。<br><a href="https://www.sbi-finsol.co.jp/atobarai/purchaser/"target="_blank">https://www.sbi-finsol.co.jp/atobarai/purchaser/</a></li>
 </ul>
-<a href="https://www.sbi-finsol.co.jp/atobarai/purchaser/" target="_blank"><img src="https://www.cardservice.co.jp/zmc/manual/images/download_atobarai_01.png"></a>';
+<a href="https://www.sbi-finsol.co.jp/atobarai/purchaser/" target="_blank"><img src="https://www.cardservice.co.jp/zmc/manual/images/download_atobarai_01.png"></a>'; // phpcs:ignore PluginCheck.CodeAnalysis.EnqueuedResourceOffloading.OffloadedContent -- The deferred payment banner is provided by the payment provider and shown as is.
 			}
 		}
 		return $newvalue;
@@ -2015,7 +2019,7 @@ jQuery(document).ready(function($) {
 	 * @return void
 	 */
 	private function acting_notice_ip_guard() {
-		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? wp_unslash( $_SERVER['REMOTE_ADDR'] ) : '';
+		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 		if ( usces_acting_notice_ip_allowed( $remote_addr, self::ACTING_NOTICE_IPADDRS ) ) {
 			return;
 		}
@@ -4649,7 +4653,7 @@ jQuery(document).ready(function($) {
 			$entry      = $usces->cart->get_entry();
 			$acting_flg = $this->get_acting_flg( $entry['order']['payment_name'] );
 			if ( 'acting_zeus_bnpl' === $acting_flg ) :
-				?>
+				// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- The fraud detection script for deferred payment must be loaded from the provider. ?>
 <script type="text/javascript" src="//fraud-buster.appspot.com/js/fraudbuster.js" ></script>
 				<?php
 			endif;
@@ -5035,6 +5039,8 @@ jQuery(document).ready(function($) {
 			$interface = $this->get_interface( $acting_opts['conv_url'] );
 			// Use the amount from the session, not the posted value.
 			$entry = $usces->cart->get_entry();
+			// The member number is the logged-in member's ID ( empty for a guest ), not the posted value.
+			$member = $usces->get_member();
 
 			$params              = array();
 			$params['clientip']  = $acting_opts['clientip_conv'];
@@ -5044,7 +5050,7 @@ jQuery(document).ready(function($) {
 			$params['telno']     = str_replace( '-', '', $post_data['telno'] );
 			$params['email']     = $post_data['email'];
 			$params['pay_cvs']   = $post_data['pay_cvs'];
-			$params['sendid']    = $post_data['sendid'];
+			$params['sendid']    = ( $usces->is_member_logged_in() && isset( $member['ID'] ) ) ? (string) $member['ID'] : '';
 			$params['sendpoint'] = $post_data['sendpoint'];
 			if ( isset( $acting_opts['conv_ope'] ) && 'test' === $acting_opts['conv_ope'] ) {
 				$params['testid']    = $acting_opts['testid_conv'];
@@ -5087,7 +5093,7 @@ jQuery(document).ready(function($) {
 			if ( $fp ) {
 				$page = '';
 				$qstr = '';
-				fwrite( $fp, $header );
+				fwrite( $fp, $header ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes to the TLS socket opened by stream_socket_client(), not to a file.
 				while ( ! feof( $fp ) ) {
 					$scr   = fgets( $fp, 1024 );
 					$page .= $scr;
@@ -5114,7 +5120,7 @@ jQuery(document).ready(function($) {
 					}
 				}
 				$qstr .= 'pay_cvs=' . $post_data['pay_cvs'] . '&wctid=' . $post_data['sendpoint'];
-				fclose( $fp );
+				fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the TLS socket, not a file.
 
 				if ( false !== strpos( $page, 'Success_order' ) ) {
 					USCES_ACTING_RETURN_GUARD::issue_key( 'zeus_conv', $post_data['sendpoint'] );
@@ -6209,7 +6215,7 @@ jQuery.event.add(window,'load',function() {
 		$subject     = apply_filters( 'usces_filter_send_update_settlement_mail_subject', __( 'Confirmation of credit card update', 'usces' ), $member );
 		$mail_header = __( 'Your credit card information has been updated on the membership page.', 'usces' ) . "\r\n\r\n";
 		$mail_footer = get_option( 'blogname' ) . "\r\n";
-		$name        = usces_localized_name( $member['name1'], $member['name2'], 'return' );
+		$name        = usces_mail_text_value( usces_localized_name( $member['name1'], $member['name2'], 'return' ) );
 		$to_name     = sprintf( _x( '%s', 'honorific', 'usces' ), $name );
 
 		$message  = '--------------------------------' . "\r\n";
@@ -6249,7 +6255,7 @@ jQuery.event.add(window,'load',function() {
 		}
 		$admin_message .=
 			"\r\n----------------------------------------------------\r\n" .
-			'REMOTE_ADDR : ' . $_SERVER['REMOTE_ADDR'] .
+			'REMOTE_ADDR : ' . ( isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '' ) .
 			"\r\n----------------------------------------------------\r\n";
 
 		$admin_para = array(
@@ -6842,7 +6848,7 @@ jQuery.event.add(window,'load',function() {
 		if ( 'on' === $acting_opts['auto_settlement_mail'] ) {
 			$subject     = apply_filters( 'usces_filter_zeus_auto_settlement_mail_subject', __( 'Announcement of automatic continuing charging process', 'usces' ), $member_id, $order_id, $order_data, $response_data, $continue_data );
 			$member_info = $usces->get_member_info( $member_id );
-			$name        = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+			$name        = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 			$mail_data   = usces_mail_data();
 			$mail_header = '';
 			if ( isset( $usces->options['put_customer_name'] ) && 1 === (int) $usces->options['put_customer_name'] ) {
@@ -6892,7 +6898,7 @@ jQuery.event.add(window,'load',function() {
 		if ( 'on' === $acting_opts['auto_settlement_mail'] ) {
 			$subject     = apply_filters( 'usces_filter_zeus_auto_settlement_error_mail_subject', __( 'Announcement of automatic continuing charging process', 'usces' ), $member_id, $order_id, $order_data, $response_data, $continue_data );
 			$member_info = $usces->get_member_info( $member_id );
-			$name        = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+			$name        = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 			$mail_data   = usces_mail_data();
 			$mail_header = '';
 			if ( isset( $usces->options['put_customer_name'] ) && 1 === (int) $usces->options['put_customer_name'] ) {
@@ -6939,7 +6945,7 @@ jQuery.event.add(window,'load',function() {
 		global $usces;
 
 		$member_info     = $usces->get_member_info( $member_id );
-		$name            = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+		$name            = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 		$contracted_date = ( isset( $continue_data['contractedday'] ) ) ? $continue_data['contractedday'] : '';
 		$charged_date    = ( isset( $continue_data['chargedday'] ) ) ? $continue_data['chargedday'] : '';
 
@@ -6998,7 +7004,7 @@ jQuery.event.add(window,'load',function() {
 						}
 					}
 				}
-				$message .= $optstr;
+				$message .= usces_mail_text_value( $optstr );
 			}
 			$message .= '</td></tr>';
 
@@ -7080,7 +7086,7 @@ jQuery.event.add(window,'load',function() {
 						}
 					}
 				}
-				$message .= $optstr;
+				$message .= usces_mail_text_value( $optstr );
 			}
 
 			$message .= __( 'Settlement amount', 'usces' ) . ' : ' . usces_crform( $continue_data['price'], true, false, 'return' ) . "\r\n";
@@ -7906,11 +7912,11 @@ jQuery.event.add(window,'load',function() {
 
 		$xml = '';
 		if ( $fp ) {
-			fwrite( $fp, $header );
+			fwrite( $fp, $header ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes to the TLS socket opened by stream_socket_client(), not to a file.
 			while ( ! feof( $fp ) ) {
 				$xml .= fgets( $fp, 1024 );
 			}
-			fclose( $fp );
+			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the TLS socket, not a file.
 		}
 		return $xml;
 	}
@@ -7962,12 +7968,12 @@ jQuery.event.add(window,'load',function() {
 
 		$fp = @stream_socket_client( 'tlsv1.2://' . $interface['host'] . ':443', $errno, $errstr, 30 );
 		if ( $fp ) {
-			fwrite( $fp, $header );
+			fwrite( $fp, $header ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes to the TLS socket opened by stream_socket_client(), not to a file.
 			while ( ! feof( $fp ) ) {
 				$scr   = fgets( $fp, 1024 );
 				$page .= $scr;
 			}
-			fclose( $fp );
+			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the TLS socket, not a file.
 		}
 
 		return $page;
@@ -8115,7 +8121,6 @@ jQuery.event.add(window,'load',function() {
 			$member = $usces->get_member();
 			$sendid = ( isset( $member['ID'] ) ) ? (string) $member['ID'] : '';
 		}
-		$sendid = (string) apply_filters( 'usces_filter_zeus_sendid', $sendid, $usces->get_member() );
 
 		if ( (string) $posted !== $sendid ) {
 			$log = array(
@@ -8727,7 +8732,7 @@ jQuery.event.add(window,'load',function() {
 		} elseif ( ! empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
 			$client_ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
 		} else {
-			$client_ip = $_SERVER['REMOTE_ADDR'] ?? '';
+			$client_ip = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 		}
 		$header_info[] = $client_ip;
 
@@ -8794,14 +8799,14 @@ function wel_zeus_get_order_ref( $order_no ) {
 	$fp = @stream_socket_client( 'tlsv1.2://' . $interface['host'] . ':443', $errno, $errstr, 30 );
 	if ( $fp ) {
 		$xml = '';
-		fwrite( $fp, $header );
+		fwrite( $fp, $header ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes to the TLS socket opened by stream_socket_client(), not to a file.
 		while ( ! feof( $fp ) ) {
 			$scr = fgets( $fp, 1024 );
 			if ( false !== strpos( $scr, '<' ) ) {
 				$xml .= mb_convert_encoding( $scr, 'UTF-8', 'sjis-win' );
 			}
 		}
-		fclose( $fp );
+		fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the TLS socket, not a file.
 		$assoc = $zeus_settlement->xml2assoc( $xml );
 		if ( isset( $assoc['message']['response']['data'] ) ) {
 			$order_ref = $assoc['message']['response']['data'];

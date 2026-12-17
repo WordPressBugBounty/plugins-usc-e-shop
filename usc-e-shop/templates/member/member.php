@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 $usces_members        = $this->get_member();
 $usces_member_history = $this->get_member_history( $usces_members['ID'] );
 $colspan              = usces_is_membersystem_point() ? 9 : 7;

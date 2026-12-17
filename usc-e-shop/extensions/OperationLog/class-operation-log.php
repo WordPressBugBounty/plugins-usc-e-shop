@@ -111,7 +111,7 @@ class OPERATION_LOG {
 		if ( ! empty( $action ) ) {
 			check_admin_referer( 'admin_system', 'wc_nonce' );
 			if ( ! current_user_can( 'wel_manage_setting' ) ) {
-				wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
 			$status                     = filter_input( INPUT_POST, 'operation_log_status' );

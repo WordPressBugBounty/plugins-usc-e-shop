@@ -7,6 +7,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
 // phpcs:disable WordPress.PHP.DevelopmentFunctions, WordPress.PHP.NoSilencedErrors
 
@@ -249,7 +253,7 @@ function usces_action_structured_data_json() {
 	);
 	$script = json_encode( apply_filters( 'usces_filter_structured_data', $data, $post ) );
 
-	echo "\n" . '<script type="application/ld+json">' . $script . '</script>';
+	echo "\n" . '<script type="application/ld+json">' . $script . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-LD encoded by json_encode(), which escapes slashes.
 }
 
 /**
@@ -268,7 +272,7 @@ function usces_item_master_structured_data( $html, $post_ID ) {
 			<th><?php esc_html_e( 'SKUs Code used for structured data', 'usces' ); ?></th>
 			<td>
 				<input type="text" name="structuredDataSku" id="structuredDataSku" class="structuredDataSku" value="<?php echo esc_attr( $structuredDataSku ); ?>" />
-				<input type="hidden" name="structuredDataSku_nonce" id="structuredDataSku_nonce" value="<?php echo wp_create_nonce( 'structuredDataSku_nonce' ); ?>" />
+				<input type="hidden" name="structuredDataSku_nonce" id="structuredDataSku_nonce" value="<?php echo esc_attr( wp_create_nonce( 'structuredDataSku_nonce' ) ); ?>" />
 			</td>
 		</tr>
 		<?php
@@ -284,13 +288,13 @@ function wc_mkdir() {
 		$welcart_file_dir = $usces->options['logs_path'] . '/welcart';
 		$logs_dir         = $welcart_file_dir . '/logs';
 		if ( ! file_exists( $welcart_file_dir ) ) {
-			$res = @mkdir( $welcart_file_dir, 0700 );
+			$res = @mkdir( $welcart_file_dir, 0700 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Creates the log directory outside the document root with permission 0700.
 			if ( ! $res ) {
 				$msg = '<div class="error"><p>下記のディレクトリーを、所有者：' . get_current_user() . '、パーミッション：700 で作成してください。 <br />' . $welcart_file_dir . '</p></div>';
 				add_action(
 					'admin_notices',
 					function() {
-						echo addcslashes( $msg, '"' );
+						echo wp_kses_post( addcslashes( $msg, '"' ) );
 					}
 				);
 			}
@@ -1487,20 +1491,64 @@ function usces_update_tracking_number( $new_orderdata ) {
  * @param string $hook_suffix The current admin page.
  */
 function usces_admin_enqueue_scripts( $hook_suffix ) {
-	global $wp_scripts;
+	global $wp_scripts, $usces;
 	if ( false !== strpos( $hook_suffix, 'usc-e-shop' )
 		|| false !== strpos( $hook_suffix, 'welcart' )
 		|| false !== strpos( $hook_suffix, 'usces' )
 	) {
 		$ui        = $wp_scripts->query( 'jquery-ui-core' );
 		$ui_themes = apply_filters( 'usces_filter_jquery_ui_themes_welcart', 'smoothness' );
-		wp_enqueue_style( 'jquery-ui-welcart', "//code.jquery.com/ui/{$ui->ver}/themes/{$ui_themes}/jquery-ui.css" );
+		wp_enqueue_style( 'jquery-ui-welcart', "//code.jquery.com/ui/{$ui->ver}/themes/{$ui_themes}/jquery-ui.css" ); // phpcs:ignore PluginCheck.CodeAnalysis.EnqueuedResourceOffloading.OffloadedContent -- WordPress does not ship the jQuery UI theme CSS, so the theme matching the bundled jQuery UI version is loaded from the jQuery CDN.
 	}
 	if ( 'welcart-management_page_usces_memberlist' == $hook_suffix
 		|| 'toplevel_page_usces_orderlist' == $hook_suffix
 	) {
 		$path = USCES_FRONT_PLUGIN_URL . '/js/jquery/jquery-cookie.js';
 		wp_enqueue_script( 'usces_member_cookie', $path, array( 'jquery' ), USCES_VERSION, true );
+	}
+
+	$wcex_str = '';
+	$wcex     = usces_get_wcex();
+	foreach ( (array) $wcex as $key => $values ) {
+		$wcex_str .= "'" . esc_js( $key ) . '-' . esc_js( $values['version'] ) . "', ";
+	}
+	$wcex_str = rtrim( $wcex_str, ', ' );
+	$theme_ob = wp_get_theme();
+	if ( $theme_ob ) {
+		$theme = array(
+			'Name'    => esc_js( $theme_ob->get( 'Name' ) ),
+			'Version' => esc_js( $theme_ob->get( 'Version' ) ),
+		);
+	} else {
+		$theme = array(
+			'Name'    => '',
+			'Version' => '',
+		);
+	}
+	$message = usces_get_admin_script_message();
+
+	$l10n  = "uscesL10n = {\n";
+	$l10n .= apply_filters( 'usces_filter_admin_uscesL10n', null ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.NotLowercase
+	$l10n .= "\t'requestFile': \"" . site_url() . "/wp-admin/admin-ajax.php\",\n";
+	$l10n .= "\t'USCES_PLUGIN_URL': \"" . USCES_PLUGIN_URL . "\",\n";
+	$l10n .= "\t'version': \"" . USCES_VERSION . "\",\n";
+	$l10n .= "\t'locale': '" . get_locale() . "',\n";
+	$l10n .= "\t'cart_number': \"" . get_option( 'usces_cart_number' ) . "\",\n";
+	$l10n .= "\t'purchase_limit': \"" . esc_js( $usces->options['purchase_limit'] ) . "\",\n";
+	$l10n .= "\t'point_rate': \"" . esc_js( $usces->options['point_rate'] ) . "\",\n";
+	$l10n .= "\t'shipping_rule': \"" . esc_js( $usces->options['shipping_rule'] ) . "\",\n";
+	$l10n .= "\t'theme': \"" . esc_html( $theme['Name'] . '-' . $theme['Version'] ) . "\",\n";
+	$l10n .= "\t'wcex': new Array( " . wel_esc_script( $wcex_str ) . " ),\n";
+	$l10n .= "\t'message': new Array( " . wel_esc_script( $message ) . " ),\n";
+	$l10n .= "\t'now_loading': \"" . __( 'now loading', 'usces' ) . "\"\n";
+	$l10n .= '};';
+
+	wp_enqueue_style( 'usces_admin_style', USCES_PLUGIN_URL . '/css/admin_style.css', array(), USCES_VERSION );
+	wp_enqueue_script( 'usces_admin', USCES_PLUGIN_URL . '/js/usces_admin.js', array( 'jquery' ), USCES_VERSION, false );
+	wp_add_inline_script( 'usces_admin', $l10n, 'before' );
+
+	if ( 'edit' === $usces->action_status || 'editpost' === $usces->action_status ) {
+		add_thickbox();
 	}
 }
 
@@ -1542,8 +1590,7 @@ function usces_responce_wcsite() {
 		return;
 	}
 
-	// Compared verbatim against a literal address, so no sanitization applies.
-	$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? wp_unslash( $_SERVER['REMOTE_ADDR'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+	$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 	if ( USCES_WCSITE_ENDPOINT_IP !== $remote_addr ) {
 		return;
 	}
@@ -2311,8 +2358,9 @@ function wc_purchase_nonce_check() {
  * empty shipping address (which in turn produces a zero shipping fee because
  * the prefecture key is missing from the shipping charge table).
  *
- * This guard re-validates the stored entry at the purchase gate. It applies to
- * non-acting settlements only, so gateway payment flows are untouched.
+ * This guard re-validates the stored entry at the purchase gate. The country and
+ * the prefecture used for the shipping charge are checked for every settlement.
+ * The other address fields are checked for non-acting settlements only.
  *
  * @param bool $result Result passed down the filter chain.
  * @return bool
@@ -2349,6 +2397,19 @@ function wc_purchase_entry_recheck( $result ) {
 	$message = apply_filters( 'usces_filter_purchase_recheck', '', $entry, $cart );
 	if ( ! WCUtils::is_blank( $message ) ) {
 		wc_purchase_recheck_fail( 'filter' );
+	}
+
+	$area_error = wc_purchase_shipping_area_error( $entry );
+	if ( '' !== $area_error ) {
+		wc_purchase_recheck_fail( $area_error );
+	}
+
+	$method_error = wc_purchase_delivery_method_error( $entry );
+	if ( '' === $method_error ) {
+		$method_error = wc_purchase_payment_method_error( $entry );
+	}
+	if ( '' !== $method_error ) {
+		wc_purchase_recheck_fail( $method_error );
 	}
 
 	$payment_name          = isset( $entry['order']['payment_name'] ) ? $entry['order']['payment_name'] : '';
@@ -2475,6 +2536,180 @@ function wc_purchase_recheck_value_is_empty( $mark_key, $value ) {
 	}
 
 	return false;
+}
+
+/**
+ * Checks the country and the prefecture used for the shipping charge of the entry.
+ *
+ * @param array $entry Cart entry.
+ * @return string Empty string when they are accepted, 'country' or 'states' otherwise.
+ */
+function wc_purchase_shipping_area_error( $entry ) {
+	if ( ! wc_purchase_cart_needs_shipping() ) {
+		return '';
+	}
+
+	if ( ! empty( $entry['delivery']['country'] ) ) {
+		$country = $entry['delivery']['country'];
+	} else {
+		$country = isset( $entry['customer']['country'] ) ? $entry['customer']['country'] : '';
+	}
+	if ( ! is_string( $country ) ) {
+		return 'country';
+	}
+	if ( ! WCUtils::is_blank( $country ) && ! usces_is_valid_country( $country ) ) {
+		return 'country';
+	}
+
+	// The multiple shipping extension keeps its own destinations and calculates their shipping charges.
+	if ( defined( 'WCEX_MSA' ) && isset( $entry['delivery']['delivery_flag'] ) && 2 === (int) $entry['delivery']['delivery_flag'] ) {
+		return '';
+	}
+
+	$pref = isset( $entry['delivery']['pref'] ) ? $entry['delivery']['pref'] : '';
+	if ( wc_purchase_recheck_value_is_empty( 'states', $pref ) ) {
+		return usces_is_required_field( 'states' ) ? 'states' : '';
+	}
+	if ( ! usces_is_valid_pref( $pref, WCUtils::is_blank( $country ) ? usces_get_base_country() : $country ) ) {
+		return 'states';
+	}
+
+	return '';
+}
+
+/**
+ * Checks the delivery method of the entry in the same way as the delivery page.
+ *
+ * @param array $entry Cart entry.
+ * @return string Empty string when it is accepted, 'method', 'domestic' or 'international' otherwise.
+ */
+function wc_purchase_delivery_method_error( $entry ) {
+	global $usces, $usces_settings;
+
+	if ( ! wc_purchase_cart_needs_shipping() ) {
+		return '';
+	}
+
+	$delivery_method = isset( $entry['order']['delivery_method'] ) ? $entry['order']['delivery_method'] : '';
+	if ( ! is_scalar( $delivery_method ) || ( empty( $delivery_method ) && ! WCUtils::is_zero( $delivery_method ) ) ) {
+		return 'method';
+	}
+	$delivery_method = (int) $delivery_method;
+	$index           = $usces->get_delivery_method_index( $delivery_method );
+	if ( 0 > $index ) {
+		return 'method';
+	}
+
+	// The delivery methods offered on the delivery page.
+	$available_ids = array();
+	$available     = apply_filters( 'usces_filter_get_available_delivery_method', $usces->get_available_delivery_method() );
+	foreach ( (array) $available as $id ) {
+		if ( is_scalar( $id ) && ! WCUtils::is_blank( $id ) ) {
+			$available_ids[] = (int) $id;
+		}
+	}
+	if ( ! in_array( $delivery_method, $available_ids, true ) ) {
+		return 'method';
+	}
+
+	$country = ( isset( $entry['delivery']['country'] ) && is_string( $entry['delivery']['country'] ) ) ? $entry['delivery']['country'] : '';
+	if ( WCUtils::is_blank( $country ) ) {
+		return '';
+	}
+	if ( function_exists( 'dlseller_have_shipped' ) ) {
+		$local_country = usces_get_base_country();
+	} else {
+		$wplang        = get_option( 'WPLANG', get_locale() );
+		$local_country = isset( $usces_settings['lungage2country'][ $wplang ] ) ? $usces_settings['lungage2country'][ $wplang ] : '';
+	}
+	$intl = isset( $usces->options['delivery_method'][ $index ]['intl'] ) ? $usces->options['delivery_method'][ $index ]['intl'] : '';
+	if ( $country === $local_country ) {
+		if ( 1 === (int) $intl ) {
+			return 'domestic';
+		}
+	} elseif ( WCUtils::is_zero( $intl ) ) {
+		return 'international';
+	}
+
+	return '';
+}
+
+/**
+ * Checks the payment method of the entry in the same way as the delivery page.
+ *
+ * @param array $entry Cart entry.
+ * @return string Empty string when it is accepted, 'payment', 'cod_limit' or 'nocod' otherwise.
+ */
+function wc_purchase_payment_method_error( $entry ) {
+	global $usces;
+
+	$payment_name = isset( $entry['order']['payment_name'] ) ? $entry['order']['payment_name'] : '';
+	if ( ! is_string( $payment_name ) ) {
+		return 'payment';
+	}
+	$payment = usces_get_payments_by_name( $payment_name );
+	if ( null === $payment['id'] || 'deactivate' === $payment['use'] ) {
+		return 'payment';
+	}
+
+	if ( 'COD' !== $payment['settlement'] ) {
+		return '';
+	}
+	// WCEX DLSeller does not check these when nothing has to be shipped.
+	if ( function_exists( 'dlseller_have_shipped' ) && ! wc_purchase_cart_needs_shipping() ) {
+		return '';
+	}
+
+	$cod_limit_amount = ( isset( $usces->options['cod_limit_amount'] ) && 0 < (int) $usces->options['cod_limit_amount'] ) ? $usces->options['cod_limit_amount'] : 0;
+	if ( 0 < $cod_limit_amount ) {
+		$total_items_price = $usces->get_total_price();
+		$materials         = array(
+			'total_items_price' => isset( $entry['order']['total_items_price'] ) ? $entry['order']['total_items_price'] : 0,
+			'discount'          => isset( $entry['order']['discount'] ) ? $entry['order']['discount'] : 0,
+			'shipping_charge'   => isset( $entry['order']['shipping_charge'] ) ? $entry['order']['shipping_charge'] : 0,
+			'cod_fee'           => isset( $entry['order']['cod_fee'] ) ? $entry['order']['cod_fee'] : 0,
+			'use_point'         => isset( $entry['order']['use_point'] ) ? $entry['order']['use_point'] : 0,
+		);
+
+		$total_items_price += $usces->getTax( $total_items_price, $materials );
+		if ( $total_items_price > $cod_limit_amount ) {
+			return 'cod_limit';
+		}
+	}
+
+	$delivery_method = isset( $entry['order']['delivery_method'] ) && is_scalar( $entry['order']['delivery_method'] ) ? (int) $entry['order']['delivery_method'] : -1;
+	$index           = $usces->get_delivery_method_index( $delivery_method );
+	if ( 0 <= $index && isset( $usces->options['delivery_method'][ $index ]['nocod'] ) && 1 === (int) $usces->options['delivery_method'][ $index ]['nocod'] ) {
+		return 'nocod';
+	}
+
+	return '';
+}
+
+/**
+ * Returns the message for an error of wc_purchase_delivery_method_error() or wc_purchase_payment_method_error().
+ *
+ * @param string $error Error.
+ * @return string Escaped message.
+ */
+function wc_purchase_method_error_message( $error ) {
+	global $usces;
+
+	switch ( $error ) {
+		case 'domestic':
+			return esc_html__( 'Delivery method is incorrect. Can not specify an international flight.', 'usces' );
+		case 'international':
+			return esc_html__( 'Delivery method is incorrect. Specify the international flights.', 'usces' );
+		case 'payment':
+			return esc_html__( 'chose one from payment options.', 'usces' );
+		case 'cod_limit':
+			/* translators: %s: upper limit amount. */
+			return sprintf( esc_html__( 'A total products amount of money surpasses the upper limit(%s) that I can purchase in C.O.D.', 'usces' ), usces_crform( $usces->options['cod_limit_amount'], true, false, 'return' ) );
+		case 'nocod':
+			return esc_html__( 'COD is not available.', 'usces' );
+		default:
+			return esc_html__( 'chose one from delivery method.', 'usces' );
+	}
 }
 
 /**
@@ -2630,7 +2865,7 @@ function wel_save_extra_info_to_ordermeta( $order_id, $results ) {
 	}
 
 	$info = array(
-		'IP'         => ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? $_SERVER['REMOTE_ADDR'] : '',
+		'IP'         => ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '',
 		'USER_AGENT' => ( isset( $_SERVER['HTTP_USER_AGENT'] ) ) ? $_SERVER['HTTP_USER_AGENT'] : '',
 	);
 
@@ -2744,7 +2979,7 @@ function print_google_recaptcha_response( $action, $parent_element_id, $form_nam
 	$option = get_option( 'usces_ex', array() );
 	if ( isset( $option['system']['google_recaptcha']['status'] ) && $option['system']['google_recaptcha']['status'] && ! ( empty( $option['system']['google_recaptcha']['site_key'] ) ) && ! ( empty( $option['system']['google_recaptcha']['secret_key'] ) ) ) {
 		$site_key = isset( $option['system']['google_recaptcha']['site_key'] ) ? $option['system']['google_recaptcha']['site_key'] : '';
-		echo '<script src="https://www.google.com/recaptcha/api.js?render=' . esc_js( $site_key ) . '"></script>';
+		echo '<script src="https://www.google.com/recaptcha/api.js?render=' . esc_js( $site_key ) . '"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- Google reCAPTCHA v3 must be loaded from Google with the site key.
 		// The token expires in 2 minutes, and timers stop while the page is in the background.
 		// So the token is refreshed by the elapsed time and when the page is shown again.
 		echo '<script>';
@@ -2826,7 +3061,7 @@ function wel_item_progress_completed_ajax() {
 	if ( usces_is_reserved_file( $logfile ) ) {
 		// Get the content and echo it.
 		$text = file_get_contents( $logfile );
-		echo( $text );
+		echo esc_html( $text );
 	}
 	exit;
 }

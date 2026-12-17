@@ -69,7 +69,7 @@ class USCES_BRUTE_FORCE_COUNTER_MEASURES {
 		if ( isset( $_POST['usces_brute_force_option_update'] ) ) {
 			check_admin_referer( 'admin_system', 'wc_nonce' );
 			if ( ! current_user_can( 'wel_manage_setting' ) ) {
-				wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
 			self::$opts['status'] = ( isset( $_POST['brute_force_status'] ) ) ? (int) $_POST['brute_force_status'] : 0;
@@ -138,7 +138,7 @@ class USCES_BRUTE_FORCE_COUNTER_MEASURES {
 							<th class="system_th"><a style="cursor:pointer;" onclick="toggleVisibility('ex_monitoring_span');"><?php esc_html_e( 'Monitoring span', 'usces' ); ?></a></th>
 						<?php foreach ( self::$default_option['monitoring_span'] as $value ) : ?>
 							<td width="10"><input name="monitoring_span" type="radio" id="brute_force_monitoring_span_<?php echo esc_attr( $value ); ?>" value="<?php echo esc_attr( $value ); ?>"<?php checked( self::$opts['monitoring_span'], $value ); ?> /></td>
-							<td width="100"><label for="brute_force_monitoring_span_<?php echo esc_attr( $value ); ?>"><?php printf( __( '%s minutes', 'usces' ), esc_attr( $value ) ); ?></label></td>
+							<td width="100"><label for="brute_force_monitoring_span_<?php echo esc_attr( $value ); ?>"><?php /* translators: %s: Number of minutes. */ printf( esc_html__( '%s minutes', 'usces' ), esc_html( $value ) ); ?></label></td>
 						<?php endforeach; ?>
 							<td><div id="ex_monitoring_span" class="explanation"><?php esc_html_e( 'If it fails "number of errors" times during the specified time, it is considered a "brute-force attack".', 'usces' ); ?></div></td>
 						</tr>
@@ -146,7 +146,7 @@ class USCES_BRUTE_FORCE_COUNTER_MEASURES {
 							<th class="system_th"><a style="cursor:pointer;" onclick="toggleVisibility('ex_num_of_errors');"><?php esc_html_e( 'Number of errors', 'usces' ); ?></a></th>
 						<?php foreach ( self::$default_option['num_of_errors'] as $value ) : ?>
 							<td width="10"><input name="num_of_errors" type="radio" id="brute_force_num_of_errors_<?php echo esc_attr( $value ); ?>" value="<?php echo esc_attr( $value ); ?>"<?php checked( self::$opts['num_of_errors'], $value ); ?> /></td>
-							<td width="100"><label for="brute_force_num_of_errors_<?php echo esc_attr( $value ); ?>"><?php printf( __( '%s times', 'usces' ), esc_attr( $value ) ); ?></label></td>
+							<td width="100"><label for="brute_force_num_of_errors_<?php echo esc_attr( $value ); ?>"><?php /* translators: %s: Number of times. */ printf( esc_html__( '%s times', 'usces' ), esc_html( $value ) ); ?></label></td>
 						<?php endforeach; ?>
 							<td><div id="ex_num_of_errors" class="explanation"><?php esc_html_e( 'If it fails a specified number of times during the "monitoring span", it is considered a "brute-force attack".', 'usces' ); ?></div></td>
 						</tr>
@@ -154,7 +154,7 @@ class USCES_BRUTE_FORCE_COUNTER_MEASURES {
 							<th class="system_th"><a style="cursor:pointer;" onclick="toggleVisibility('ex_rejection_time');"><?php esc_html_e( 'Rejection time', 'usces' ); ?></a></th>
 						<?php foreach ( self::$default_option['rejection_time'] as $value ) : ?>
 							<td width="10"><input name="rejection_time" type="radio" id="brute_force_rejection_time_<?php echo esc_attr( $value ); ?>" value="<?php echo esc_attr( $value ); ?>"<?php checked( self::$opts['rejection_time'], $value ); ?> /></td>
-							<td width="100"><label for="brute_force_rejection_time_<?php echo esc_attr( $value ); ?>"><?php printf( __( '%s minutes', 'usces' ), esc_attr( $value ) ); ?></label></td>
+							<td width="100"><label for="brute_force_rejection_time_<?php echo esc_attr( $value ); ?>"><?php /* translators: %s: Number of minutes. */ printf( esc_html__( '%s minutes', 'usces' ), esc_html( $value ) ); ?></label></td>
 						<?php endforeach; ?>
 							<td><div id="ex_rejection_time" class="explanation"><?php esc_html_e( 'If it is considered a "brute-force attack", the login page will not be displayed for a specified period of time. (This will result in a 403 error.)', 'usces' ); ?></div></td>
 						</tr>

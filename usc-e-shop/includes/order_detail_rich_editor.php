@@ -1,3 +1,14 @@
+<?php
+/**
+ * Order detail rich editor.
+ *
+ * @package Welcart
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+?>
 <!DOCTYPE html>
 <html>
 	<head>
@@ -59,7 +70,7 @@
 	</div>
 	<script>
 		var settings ={
-			url: "<?php echo site_url(); ?>/wp-admin/admin-ajax.php",
+			url: "<?php echo esc_url( site_url() ); ?>/wp-admin/admin-ajax.php",
 			type: 'POST',
 			cache: false
 		};
@@ -68,7 +79,7 @@
 			var modeControl = '<?php echo esc_attr( $mode_str ); ?>';
 			var order_id = '<?php echo (int) $order_id; ?>';
 			var s = settings;
-			s.data = "action=order_item_ajax&mode=" + modeControl + "&order_id=" + order_id+ '&wc_nonce=' + '<?php echo wp_create_nonce( 'order_edit' ); ?>';
+			s.data = "action=order_item_ajax&mode=" + modeControl + "&order_id=" + order_id+ '&wc_nonce=' + '<?php echo esc_js( wp_create_nonce( 'order_edit' ) ); ?>';
 			var now_loading = "<?php esc_attr_e( 'now loading', 'usces' ); ?>";
 			if (typeof tinymce !== 'undefined') {
 				tinymce.get("sendmailmessage").setContent(now_loading);

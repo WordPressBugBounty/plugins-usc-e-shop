@@ -3,7 +3,7 @@
  * Plugin Name: Welcart e-Commerce
  * Plugin URI: https://www.welcart.com/
  * Description: Welcart builds the management system with a net shop on WordPress.
- * Version: 2.12.10
+ * Version: 2.12.11
  * Author: Welcart Inc.
  * Author URI: https://www.welcart.com/
  * License: GPLv2 or later
@@ -16,7 +16,11 @@
  * @package Welcart
  */
 
-define( 'USCES_VERSION', '2.12.10.2612081' );
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+define( 'USCES_VERSION', '2.12.11.2612171' );
 define( 'USCES_DB_ACCESS', '1.5' );
 define( 'USCES_DB_MEMBER', '1.1' );
 define( 'USCES_DB_MEMBER_META', '1.1' );

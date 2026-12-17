@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 global $usces_settings;
 
 $divide_item                = $this->options['divide_item'];
@@ -82,7 +86,7 @@ jQuery(function($){
 			$("#target_market_province").html(name_select);
 			$("#target_market_loading").html('<img src="<?php echo esc_url( USCES_PLUGIN_URL ); ?>/images/loading-publish.gif" />');
 			var s = operation.settings;
-			s.data = "action=target_market_ajax&target="+target_args+"&wc_nonce=<?php echo wp_create_nonce( 'target_market_ajax' ); ?>";
+			s.data = "action=target_market_ajax&target="+target_args+"&wc_nonce=<?php echo esc_js( wp_create_nonce( 'target_market_ajax' ) ); ?>";
 			$.ajax( s ).done(function( data ) {
 				$('#province_ajax').empty();
 				for(var i=0; i < data.length; i++) {
@@ -110,7 +114,7 @@ jQuery(function($){
 
 		backup : function() {
 			var s = operation.settings;
-			s.data = "action=usces_admin_ajax&mode=options_backup&wc_nonce=<?php echo wp_create_nonce( 'options_backup' ); ?>";
+			s.data = "action=usces_admin_ajax&mode=options_backup&wc_nonce=<?php echo esc_js( wp_create_nonce( 'options_backup' ) ); ?>";
 			$.ajax( s ).done(function( data ) {
 				if(data) {
 					alert("<?php esc_html_e( 'Has been saved.', 'usces' ); ?>");
@@ -127,7 +131,7 @@ jQuery(function($){
 
 		restore : function() {
 			var s = operation.settings;
-			s.data = "action=usces_admin_ajax&mode=options_restore&wc_nonce=<?php echo wp_create_nonce( 'options_restore' ); ?>";
+			s.data = "action=usces_admin_ajax&mode=options_restore&wc_nonce=<?php echo esc_js( wp_create_nonce( 'options_restore' ) ); ?>";
 			$.ajax( s ).done(function( data ) {
 				if(data) {
 					location.href = "<?php echo esc_url( USCES_ADMIN_URL ); ?>?page=usces_system";
@@ -394,14 +398,14 @@ jQuery(document).ready(function($) {
 	<tr height="35">
 		<th class="system_th"><a style="cursor:pointer;" onclick="toggleVisibility('ex_ssl_url_admin');"><?php esc_html_e( 'WordPress address (SSL)', 'usces' ); ?></a></th>
 		<td><input name="ssl_url_admin" type="text" id="ssl_url_admin" value="<?php echo esc_attr( $ssl_url_admin ); ?>" size="60" /></td>
-		<td><div id="ex_ssl_url_admin" class="explanation"><?php _e( 'https://*WordPress address*<br />You can use common use SSL.', 'usces' ); ?></div></td>
+		<td><div id="ex_ssl_url_admin" class="explanation"><?php echo wp_kses_post( __( 'https://*WordPress address*<br />You can use common use SSL.', 'usces' ) ); ?></div></td>
 	</tr>
 </table>
 <table class="form_table">
 	<tr height="35">
 		<th class="system_th"><a style="cursor:pointer;" onclick="toggleVisibility('ex_ssl_url');"><?php esc_html_e( 'Site address (SSL)', 'usces' ); ?></a></th>
 		<td><input name="ssl_url" type="text" id="ssl_url" value="<?php echo esc_attr( $ssl_url ); ?>" size="60" /></td>
-		<td><div id="ex_ssl_url" class="explanation"><?php _e( 'https://*Site address*<br />You can use common use SSL.', 'usces' ); ?></div></td>
+		<td><div id="ex_ssl_url" class="explanation"><?php echo wp_kses_post( __( 'https://*Site address*<br />You can use common use SSL.', 'usces' ) ); ?></div></td>
 	</tr>
 </table>
 <hr />
@@ -409,7 +413,7 @@ jQuery(document).ready(function($) {
 	<tr height="35">
 		<th class="system_th"><a style="cursor:pointer;" onclick="toggleVisibility('ex_inquiry_id');"><?php esc_html_e( 'The page_id of the inquiry-form', 'usces' ); ?></a></th>
 		<td><input name="inquiry_id" type="text" id="inquiry_id" value="<?php echo esc_attr( $inquiry_id ); ?>" size="7" /></td>
-		<td><div id="ex_inquiry_id" class="explanation"><?php _e( 'When you want to use the inquiry-form through SSL, please input the page_id.<br />When you use a permanent link, you have need to set the permanent link of this page in usces-inquiry.', 'usces' ); ?></div></td>
+		<td><div id="ex_inquiry_id" class="explanation"><?php echo wp_kses_post( __( 'When you want to use the inquiry-form through SSL, please input the page_id.<br />When you use a permanent link, you have need to set the permanent link of this page in usces-inquiry.', 'usces' ) ); ?></div></td>
 	</tr>
 </table>
 <hr />
@@ -450,7 +454,7 @@ jQuery(document).ready(function($) {
 	<tr height="30">
 		<th class="system_th" rowspan="2"><a style="cursor:pointer;" onclick="toggleVisibility('ex_subimage_rule');"><?php esc_html_e( 'Product sub-image rule', 'usces' ); ?></a></th>
 		<td width="10"><input name="subimage_rule" id="subimage_rule0" type="radio" value="0"<?php checked( $subimage_rule, 0 ); ?> /></td><td width="400"><label for="subimage_rule0"><?php esc_html_e( 'Product Code Forward Matching', 'usces' ); ?></label></td>
-		<td rowspan="2"><div id="ex_subimage_rule" class="explanation"><?php esc_html_e( 'Applies only when the extension "New product image registration" is disabled.', 'usces' ); ?><br><?php _e( 'If the sub-images are not applied correctly, please apply the underscore rule.<br />The file name of the sub-image should have two _ (underscores) between the product code and the sequential number.', 'usces' ); ?></div></td>
+		<td rowspan="2"><div id="ex_subimage_rule" class="explanation"><?php esc_html_e( 'Applies only when the extension "New product image registration" is disabled.', 'usces' ); ?><br><?php echo wp_kses_post( __( 'If the sub-images are not applied correctly, please apply the underscore rule.<br />The file name of the sub-image should have two _ (underscores) between the product code and the sequential number.', 'usces' ) ); ?></div></td>
 	</tr>
 	<tr height="30">
 		<td width="10"><input name="subimage_rule" id="subimage_rule1" type="radio" value="1"<?php checked( $subimage_rule, 1 ); ?> /></td><td width="400"><label for="subimage_rule1"><?php esc_html_e( 'Put two _ (underscores) between the product code and the sequential number', 'usces' ); ?></label></td>
@@ -462,7 +466,7 @@ jQuery(document).ready(function($) {
 	<tr height="30">
 		<th class="system_th" rowspan="2"><a style="cursor:pointer;" onclick="toggleVisibility('ex_pdf_delivery');"><?php esc_html_e( 'Described method of invoice', 'usces' ); ?></a></th>
 		<td width="10"><input name="pdf_delivery" id="pdf_delivery0" type="radio" value="0"<?php checked( $pdf_delivery, 0 ); ?> /></td><td width="300"><label for="pdf_delivery0"><?php esc_html_e( 'To address the purchaser information', 'usces' ); ?></label></td>
-		<td rowspan="2"><div id="ex_pdf_delivery" class="explanation"><?php _e( "If you select the 'to address the purchaser information', delivery will be described below address of (purchaser information) when the shipping address is different from the information of the purchaser.<br />Only the information of the destination as you want it to appear on your address if you choose to 'address and the destination'.", 'usces' ); ?></div></td>
+		<td rowspan="2"><div id="ex_pdf_delivery" class="explanation"><?php echo wp_kses_post( __( "If you select the 'to address the purchaser information', delivery will be described below address of (purchaser information) when the shipping address is different from the information of the purchaser.<br />Only the information of the destination as you want it to appear on your address if you choose to 'address and the destination'.", 'usces' ) ); ?></div></td>
 	</tr>
 	<tr height="30">
 		<td width="10"><input name="pdf_delivery" id="pdf_delivery1" type="radio" value="1"<?php checked( $pdf_delivery, 1 ); ?> /></td><td width="300"><label for="pdf_delivery1"><?php esc_html_e( 'To address the shipping information', 'usces' ); ?></label></td>
@@ -474,7 +478,7 @@ jQuery(document).ready(function($) {
 		<th class="system_th"><a style="cursor:pointer;" onclick="toggleVisibility('ex_member_pass_rule');"><?php esc_html_e( 'Character limit for membership password', 'usces' ); ?></a></th>
 		<td><input name="member_pass_rule_min" type="text" id="member_pass_rule_min" value="<?php echo esc_attr( $member_pass_rule_min ); ?>" size="3" />&nbsp;<?php esc_html_e( 'or more characters', 'usces' ); ?>&nbsp;&nbsp;</td>
 		<td><input name="member_pass_rule_max" type="text" id="member_pass_rule_max" value="<?php echo esc_attr( $member_pass_rule_max ); ?>" size="3" />&nbsp;<?php esc_html_e( 'characters or less', 'usces' ); ?></td>
-		<td><div id="ex_member_pass_rule" class="explanation"><?php _e( '[Numeric(one or more)] The password can be set to a length of between 1 and 30 characters.<br />The lower limit must not exceed the upper limit. (10 to 8, etc.)', 'usces' ); ?></div></td>
+		<td><div id="ex_member_pass_rule" class="explanation"><?php echo wp_kses_post( __( '[Numeric(one or more)] The password can be set to a length of between 1 and 30 characters.<br />The lower limit must not exceed the upper limit. (10 to 8, etc.)', 'usces' ) ); ?></div></td>
 	</tr>
 </table>
 <table class="form_table">
@@ -656,7 +660,7 @@ jQuery(document).ready(function($) {
 			<div><span id="target_market_loading"></span><span id="target_market_province"></span></div>
 		</th>
 		<td width="150"><textarea name="province" id="province" cols="30" rows="10"></textarea><div id="province_ajax"></div></td>
-		<td><div id="ex_province" class="explanation"><?php esc_html_e( 'The district where sale is possible', 'usces' ); ?>(<?php esc_html_e( 'Province', 'usces' ); ?>) <?php _e( 'One line one by one.', 'usces' ); ?></div></td>
+		<td><div id="ex_province" class="explanation"><?php esc_html_e( 'The district where sale is possible', 'usces' ); ?>(<?php esc_html_e( 'Province', 'usces' ); ?>) <?php echo wp_kses_post( __( 'One line one by one.', 'usces' ) ); ?></div></td>
 	</tr>
 </table>
 </div>

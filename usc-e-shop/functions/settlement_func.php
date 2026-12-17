@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * 決済直前ログ、決済エラーログ、受注データ復帰関連スクリプト
  */
@@ -478,7 +482,7 @@ function usces_save_order_acting_data( $key, $mobile = false ) {
 	$data['usces_cart']   = ( isset( $_SESSION['usces_cart'] ) ) ? $_SESSION['usces_cart'] : array();
 	$data['usces_entry']  = ( isset( $_SESSION['usces_entry'] ) ) ? $_SESSION['usces_entry'] : array();
 	$data['usces_member'] = ( isset( $_SESSION['usces_member'] ) ) ? $_SESSION['usces_member'] : array();
-	$data['remote_addr']  = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? $_SERVER['REMOTE_ADDR'] : '';
+	$data['remote_addr']  = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 	if ( $mobile ) {
 		$data['wcex_mobile'] = $mobile;
 	}
@@ -1107,7 +1111,7 @@ function usces_download_settlement_error_log() {
 	$filename = 'settlement_error_' . wp_date( 'YmdHis' ) . '.log';
 	header( 'Content-type: text/plain;charset=Shift_JIS' );
 	header( "Content-Disposition: attachment; filename=$filename" );
-	print( $line );
+	print( $line ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Plain text log for file download, not HTML.
 	exit();
 }
 
@@ -1342,7 +1346,7 @@ function wel_check_credit_security() {
 			}
 		}
 		if ( $check ) {
-			$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? $_SERVER['REMOTE_ADDR'] : '';
+			$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 			if ( empty( $remote_addr ) ) {
 				$check = false;
 			} else {

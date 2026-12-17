@@ -2,9 +2,9 @@
 Contributors: uscnanbu, welcart
 Tags: Welcart, e-Commerce, shopping, cart, store
 Requires at least: 5.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.12.10
+Stable tag: 2.12.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -72,12 +72,19 @@ Please see [Welcart Forum (Japanese)](https://www.welcart.com/community/forums).
 
 == Changelog ==
 
-8 Dec 2026
-= V2.12.10 =
+17 Dec 2026
+= V2.12.11 =
 -----------
-* Security - Fixed vulnerabilities in payment processing. Thanks to Priyanshu Kumar Thakur and Adik Velix for the report.
-* Changed - For credit card payments with Remise, Payment for and ROBOT PAYMENT, an order is now registered as "Pending" until the payment notification from the payment service provider is confirmed, and the status is released when the notification arrives.
-* Fixed - Fixed an issue where PayPay payment notifications from SBPS in the live environment were not processed.
-* Fixed - Fixed an issue where the card ID was not saved when using PayQuick with Remise.
+* Security - Fixed a vulnerability in member emails. Thanks to Khaled Abdelli (Patchstack) for the report.
+* Security - Fixed vulnerabilities in member pages, admin list screens and payment processing.
+* Update - Added a filter hook to change the client IP address used for the login attempt limit, the inquiry limit and email logs.
+* Update - Added a filter hook to change the total amount on the receipt PDF of order_print_ex.php.
+* Update - Improved protection of member login and password reset.
+* Update - Code improvements for WordPress Plugin Check (output escaping, translations, direct file access, loading of admin CSS and JavaScript).
+* Fixed - Fixed an issue where order data was not created after payment when "Switching SSL" was enabled.
+* Fixed - Fixed an issue where payment modules added by extensions disappeared from "Available settlement modules".
+* Fixed - Fixed an issue where the 3-D Secure authentication screen of ZEUS was cut off on smartphones and the code could not be entered.
+* Fixed - Fixed an issue where the Paidy payment screen did not open for guest purchases.
+* Fixed - Fixed an issue where the numeric check alert in the shipping settings appeared repeatedly, and non-numeric values could be entered with the bulk settings.
 
 For older versions, please see the [Changelog Archive (Japanese)](https://www.welcart.com/about/changelog/).

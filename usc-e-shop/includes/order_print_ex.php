@@ -6,6 +6,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 global $usces;
 
 require_once USCES_PLUGIN_DIR . '/pdf/tcpdf/tcpdf.php';
@@ -517,7 +521,8 @@ function usces_pdfSetHeader( $pdf, $data, $page, $font ) {
 		list( $fontsize, $lineheight, $linetop ) = usces_set_font_size( $fontsizes['total_price'] );
 		$pdf->SetFont( $font, '', $fontsize );
 		$pdf->SetXY( $leftside + 2, $y );
-		$pdf->MultiCell( $width, $lineheight + 2, usces_conv_euc( $usces->get_currency( $data->order['total_full_price'], true, false ) . apply_filters( 'usces_filters_pdf_currency_post', $currency_post ) ), 1, 'C' );
+		$receipt_total_full_price = apply_filters( 'usces_filter_pdf_receipt_total_full_price_value', $usces->get_currency( $data->order['total_full_price'], true, false ), $data );
+		$pdf->MultiCell( $width, $lineheight + 2, usces_conv_euc( $receipt_total_full_price . apply_filters( 'usces_filters_pdf_currency_post', $currency_post ) ), 1, 'C' );
 
 		/* Message */
 		$y                                       = $pdf->GetY() + $lineheight;

@@ -37,6 +37,8 @@ class usces_settlement {
 	 * Init.
 	 */
 	public function init() {
+		// Read the option again, so that settlements added by extensions before init are not overwritten.
+		$this->available_settlement = get_option( 'usces_available_settlement', array() );
 
 		/**
 		 * 初期設定

@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 add_action( 'usces_construct', 'usces_action_acting_construct', 10 );
 add_action( 'usces_after_cart_instant', 'usces_action_acting_transaction', 10 );
 // Restore the shopper's cart/entry for settlement notifications
@@ -383,7 +387,7 @@ function usces_action_acting_transaction() {
 			);
 			usces_save_order_acting_error( $log );
 			$status = ( isset( $_POST['CARIER_TYPE'] ) ) ? '900' : '800';
-			die( '<SDBKDATA>STATUS=' . $status . '</SDBKDATA>' );
+			die( '<SDBKDATA>STATUS=' . esc_html( $status ) . '</SDBKDATA>' );
 		}
 		usces_log( 'remise acting_transaction : ' . print_r( $data, true ), 'acting_transaction.log' );
 
@@ -422,7 +426,7 @@ function usces_action_acting_transaction() {
 				usces_save_order_acting_error( $log );
 				// Answer as received, so that Remise does not send the notice again.
 				$status = ( isset( $_POST['CARIER_TYPE'] ) ) ? '900' : '800';
-				die( '<SDBKDATA>STATUS=' . $status . '</SDBKDATA>' );
+				die( '<SDBKDATA>STATUS=' . esc_html( $status ) . '</SDBKDATA>' );
 			}
 			if ( null !== $update_ac_no ) {
 				if ( isset( $_POST['X-EXPIRE'] ) ) {
@@ -449,7 +453,7 @@ function usces_action_acting_transaction() {
 			}
 
 			$status = ( isset( $_POST['CARIER_TYPE'] ) ) ? '900' : '800';
-			die( '<SDBKDATA>STATUS=' . $status . '</SDBKDATA>' );
+			die( '<SDBKDATA>STATUS=' . esc_html( $status ) . '</SDBKDATA>' );
 		}
 
 		$status      = ( isset( $_POST['CARIER_TYPE'] ) ) ? '900' : '800';
@@ -470,7 +474,7 @@ function usces_action_acting_transaction() {
 				usces_save_order_acting_error( $log );
 			}
 			if ( false === $amount_matched ) {
-				die( '<SDBKDATA>STATUS=' . $status . '</SDBKDATA>' );
+				die( '<SDBKDATA>STATUS=' . esc_html( $status ) . '</SDBKDATA>' );
 			}
 		}
 
@@ -502,7 +506,7 @@ function usces_action_acting_transaction() {
 		$order_id = usces_get_remise_card_order_id( $torihiki_no );
 		if ( $order_id ) {
 			USCES_ACTING_RETURN_GUARD::mark_order_settled( $order_id, $torihiki_no );
-			die( '<SDBKDATA>STATUS=' . $status . '</SDBKDATA>' );
+			die( '<SDBKDATA>STATUS=' . esc_html( $status ) . '</SDBKDATA>' );
 		}
 
 		$cart = $usces->cart->get_cart();
@@ -541,7 +545,7 @@ function usces_action_acting_transaction() {
 				usces_save_order_acting_error( $log );
 				usces_remise_card_keep_paid_notice( $torihiki_no, $data );
 			}
-			die( '<SDBKDATA>STATUS=' . $status . '</SDBKDATA>' );
+			die( '<SDBKDATA>STATUS=' . esc_html( $status ) . '</SDBKDATA>' );
 		}
 
 		/* remise_conv */
@@ -1224,8 +1228,7 @@ function usces_action_acting_transaction() {
 			} elseif ( isset( $data['purchase'] ) ) {
 
 			} else {
-				$permalink_structure = get_option( 'permalink_structure' );
-				$delim               = ( ! $usces->use_ssl && $permalink_structure ) ? '?' : '&';
+				$delim = $usces->delim;
 				header( 'location: ' . USCES_CART_URL . $delim . 'acting=digitalcheck_conv&acting_return=1&SID=' . $sid );
 				exit;
 			}
@@ -1234,12 +1237,11 @@ function usces_action_acting_transaction() {
 		/* mizuho card */
 	} elseif ( ( isset( $_GET['p_ver'] ) && '0200' == wp_unslash( $_GET['p_ver'] ) ) && ( isset( $_GET['bkcode'] ) && 'bg01' == wp_unslash( $_GET['bkcode'] ) ) ) {
 		usces_log( 'mizuho card : ' . print_r( wp_unslash( $_GET ), true ), 'acting_transaction.log' );
-		$stran               = ( array_key_exists( 'stran', $_REQUEST ) ) ? wp_unslash( $_REQUEST['stran'] ) : '';
-		$mbtran              = ( array_key_exists( 'mbtran', $_REQUEST ) ) ? wp_unslash( $_REQUEST['mbtran'] ) : '';
-		$rsltcd              = ( array_key_exists( 'rsltcd', $_REQUEST ) ) ? wp_unslash( $_REQUEST['rsltcd'] ) : '';
-		$rsltdcd             = ( array_key_exists( 'rsltdcd', $_REQUEST ) ) ? wp_unslash( $_REQUEST['rsltdcd'] ) : '';
-		$permalink_structure = get_option( 'permalink_structure' );
-		$delim               = ( ! $usces->use_ssl && $permalink_structure ) ? '?' : '&';
+		$stran   = ( array_key_exists( 'stran', $_REQUEST ) ) ? wp_unslash( $_REQUEST['stran'] ) : '';
+		$mbtran  = ( array_key_exists( 'mbtran', $_REQUEST ) ) ? wp_unslash( $_REQUEST['mbtran'] ) : '';
+		$rsltcd  = ( array_key_exists( 'rsltcd', $_REQUEST ) ) ? wp_unslash( $_REQUEST['rsltcd'] ) : '';
+		$rsltdcd = ( array_key_exists( 'rsltdcd', $_REQUEST ) ) ? wp_unslash( $_REQUEST['rsltdcd'] ) : '';
+		$delim   = $usces->delim;
 		if ( '108' == substr( $rsltcd, 0, 3 ) || '208' == substr( $rsltcd, 0, 3 ) || '308' == substr( $rsltcd, 0, 3 ) ) { /* キャンセル */
 			header( 'location: ' . USCES_CART_URL . $delim . 'confirm=1' );
 		} elseif ( '109' == substr( $rsltcd, 0, 3 ) || '209' == substr( $rsltcd, 0, 3 ) || '309' == substr( $rsltcd, 0, 3 ) ) { /* エラー */
@@ -1348,8 +1350,7 @@ function usces_action_acting_transaction() {
 
 		$acting_opts = $usces->options['acting_settings']['anotherlane'];
 		if ( ! isset( $_REQUEST['KickType'] ) && isset( $_REQUEST['TransactionId'] ) ) {
-			$permalink_structure = get_option( 'permalink_structure' );
-			$delim               = ( ! $usces->use_ssl && $permalink_structure ) ? '?' : '&';
+			$delim = $usces->delim;
 			if ( $acting_opts['siteid'] == wp_unslash( $_REQUEST['SiteId'] ) && 'NG' == wp_unslash( $_REQUEST['Result'] ) ) {
 				$log = array(
 					'acting' => 'anotherlane_card',

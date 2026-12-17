@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 // $opts                 = $this->options['acting_settings'];
 $openssl              = extension_loaded( 'openssl' );
 $curl                 = extension_loaded( 'curl' );
@@ -57,7 +61,7 @@ jQuery( function($) {
 		<div class="settlement-left">
 			<h2><?php esc_html_e( 'Available settlement modules', 'usces' ); ?></h2>
 			<div class="settlement-description">
-				<p class="description"><?php _e( 'Drag the settlement module you want to use to the right. <br />After dragging it, be sure to click the "Update the modules to use" button.', 'usces' ); ?></p>
+				<p class="description"><?php echo wp_kses_post( __( 'Drag the settlement module you want to use to the right. <br />After dragging it, be sure to click the "Update the modules to use" button.', 'usces' ) ); ?></p>
 			</div>
 			<ul class="settlement-ui-sortable" id="available-settlement">
 			<?php foreach ( (array) $available_settlement as $key => $name ) : ?>

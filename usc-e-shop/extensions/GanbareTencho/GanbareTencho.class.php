@@ -61,7 +61,7 @@ class USCES_GANBARE_TENCHO {
 
 			check_admin_referer( 'admin_system', 'wc_nonce' );
 			if ( ! current_user_can( 'wel_manage_setting' ) ) {
-				wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
 			self::$opts['activate_flag'] = isset( $_POST['ganbare_activate_flag'] ) ? (int) $_POST['ganbare_activate_flag'] : 0;
@@ -91,7 +91,7 @@ class USCES_GANBARE_TENCHO {
 				<th class="system_th"><a style="cursor:pointer;" onclick="toggleVisibility('ex_ganbare_activate_flag');"><?php esc_html_e( 'Activation', 'usces' ); ?></a></th>
 				<td width="10"><input name="ganbare_activate_flag" id="ganbare_activate_flag0" type="radio" value="0"<?php checked( self::$opts['activate_flag'], 0 ); ?> /></td><td width="100"><label for="ganbare_activate_flag0"><?php esc_html_e( 'disable', 'usces' ); ?></label></td>
 				<td width="10"><input name="ganbare_activate_flag" id="ganbare_activate_flag1" type="radio" value="1"<?php checked( self::$opts['activate_flag'], 1 ); ?> /></td><td width="100"><label for="ganbare_activate_flag1"><?php esc_html_e( 'enable', 'usces' ); ?></label></td>
-				<td><div id="ex_ganbare_activate_flag" class="explanation"><?php _e( "Activation the Ganbare-Tencho function.<br>It also can be used as data for the Tempo-Up.", 'usces' ); ?></div></td>
+				<td><div id="ex_ganbare_activate_flag" class="explanation"><?php echo wp_kses_post( __( 'Activation the Ganbare-Tencho function.<br>It also can be used as data for the Tempo-Up.', 'usces' ) ); ?></div></td>
 			</tr>
 		</table>
 		<hr />
@@ -340,7 +340,7 @@ class USCES_GANBARE_TENCHO {
 		$line = mb_convert_encoding( $line, 'SJIS-win', 'UTF-8' );
 		header( 'Content-Type: application/octet-stream' );
 		header( "Content-Disposition: attachment; filename=\"$filename\"" );
-		print( $line );
+		print( $line ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV data for file download, not HTML.
 		exit();
 	}
 

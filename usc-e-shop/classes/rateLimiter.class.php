@@ -48,7 +48,7 @@ class RateLimiter {
 	public function checkBlockIP() {
 		if ( $this->status ) {
 			try {
-				$ip = $_SERVER['REMOTE_ADDR'];
+				$ip = usces_get_remote_addr( 'login_limit' );
 				if ( in_array( $ip, $this->excluded_ip, true ) ) {
 					return false;
 				}
@@ -77,7 +77,7 @@ class RateLimiter {
 
 		try {
 			if ( $this->status ) {
-				$ip = $_SERVER['REMOTE_ADDR'];
+				$ip = usces_get_remote_addr( 'login_limit' );
 				if ( in_array( $ip, $this->excluded_ip, true ) ) {
 					return;
 				}
@@ -106,7 +106,7 @@ class RateLimiter {
 
 		try {
 			if ( $this->status ) {
-				$ip = $_SERVER['REMOTE_ADDR'];
+				$ip = usces_get_remote_addr( 'login_limit' );
 				$wpdb->query(
 					$wpdb->prepare(
 						"DELETE FROM {$wpdb->prefix}usces_log WHERE `log_type` = %s AND `log_key` = %s",

@@ -779,15 +779,15 @@ function wel_record_progress( $arr_content ) {
 	if ( $mkdir ) {
 
 		if ( ( isset( $arr_content['status'] ) || isset( $arr_content['progress'] ) ) ) {
-			file_put_contents( $progress_file, wp_json_encode( $arr_content ), LOCK_EX );
+			file_put_contents( $progress_file, wp_json_encode( $arr_content ), LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, PluginCheck.CodeAnalysis.WriteFile.PluginDirectoryWrite -- Writes the database update progress to wp-content/uploads/welcart-uptemp, not to the plugin folder.
 		}
 
 		if ( isset( $arr_content['log'] ) ) {
 			if ( 'clear' === $arr_content['log'] ) {
-				file_put_contents( $log_file, '', LOCK_EX );
+				file_put_contents( $log_file, '', LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, PluginCheck.CodeAnalysis.WriteFile.PluginDirectoryWrite -- Clears the database update log in wp-content/uploads/welcart-uptemp, not in the plugin folder.
 			} elseif ( isset( $arr_content['flag'] ) && 'complete' === $arr_content['flag'] ) {
 				$add_text = $arr_content['log'];
-				file_put_contents( $log_file, $add_text, LOCK_EX );
+				file_put_contents( $log_file, $add_text, LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, PluginCheck.CodeAnalysis.WriteFile.PluginDirectoryWrite -- Writes the database update log to wp-content/uploads/welcart-uptemp, not to the plugin folder.
 			}
 		}
 	}
@@ -812,9 +812,9 @@ function wel_backup_remove_data( $db_data, $flag = null ) {
 	if ( $mkdir ) {
 
 		if ( 'clear' === $flag ) {
-			file_put_contents( $backup_file, '', LOCK_EX );
+			file_put_contents( $backup_file, '', LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, PluginCheck.CodeAnalysis.WriteFile.PluginDirectoryWrite -- Clears the backup of the migrated item data in wp-content/uploads/welcart-uptemp, not in the plugin folder.
 		} else {
-			file_put_contents( $backup_file, $data, FILE_APPEND );
+			file_put_contents( $backup_file, $data, FILE_APPEND ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, PluginCheck.CodeAnalysis.WriteFile.PluginDirectoryWrite -- Appends the migrated item data to the backup in wp-content/uploads/welcart-uptemp, not in the plugin folder.
 		}
 
 	} else {

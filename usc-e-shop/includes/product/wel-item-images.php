@@ -7,6 +7,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 add_action( 'admin_enqueue_scripts', 'usces_item_image_enqueue_scripts' );
 add_action( 'wp_ajax_wel_item_image_ajax', 'wel_item_image_ajax' );
 
@@ -119,13 +123,13 @@ function wel_post_item_pict_box_html( $post ) {
 			<li class="wel-tab-item-apply"><input type='button' class="custom-show-modal" value="<?php echo( esc_attr_x( 'Apply', 'image file', 'usces' ) ); ?>" id="wel_item_img_media_manager"/></li>
 		</ul>
 		<div id="uscestabs_item_img">
-			<?php echo wel_sub_item_pict_box_img_html( $post_id ); ?>
+			<?php echo wel_sub_item_pict_box_img_html( $post_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns HTML with escaped values. ?>
 		</div>
 		<div id="uscestabs_item_file">
-			<?php echo wel_sub_item_pict_box_file_html( $post_id ); ?>
+			<?php echo wel_sub_item_pict_box_file_html( $post_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns HTML with escaped values. ?>
 		</div>
 		<div id="uscestabs_item_upload">
-			<?php echo wel_sub_item_pict_box_upload_html( $post_id ); ?>
+			<?php echo wel_sub_item_pict_box_upload_html( $post_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns HTML with escaped values. ?>
 		</div>
 		<input type="hidden" name="wel_image_post_id" id="wel_image_post_id" value="<?php echo esc_attr( $post_id ); ?>" />
 		<div class="wel_item_image_dialog_wrap" id="wel_item_image_dialog_wrap" title="<?php esc_attr_e( 'Error', 'usces' ); ?>">
@@ -161,16 +165,16 @@ function wel_sub_item_pict_box_img_html( $post_id ) {
 	<div class="item-main-pict">
 		<div class="wel_wrap_img">
 			<div id="item-select-pict">
-				<?php echo isset( $main_item_pict['main_img'] ) ? $main_item_pict['main_img'] : ''; ?>
+				<?php echo isset( $main_item_pict['main_img'] ) ? $main_item_pict['main_img'] : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The value is the HTML returned by wp_get_attachment_image(). ?>
 			</div>
 			<?php if ( isset( $item_picts[0] ) ) { ?>
 			<div class="mask">
 				<div class="wel-img-item-edit wel-img-alt-text" data-setting="alt">
-					<label for="wel-img-alt-text" class="name"><?php _e( 'Alt Text' ); ?></label>
+					<label for="wel-img-alt-text" class="name"><?php esc_html_e( 'Alt Text' ); ?></label>
 					<input type="text" onblur="wel_item_images.save_pict_info('alt' )" id="wel-img-alt" value="<?php echo esc_attr( $main_item_pict['alt'] ); ?>" >
 				</div>
 				<div class="wel-img-item-edit wel-img-caption-text" data-setting="caption">
-					<label for="wel-img-caption" class="name"><?php _e( 'Caption' ); ?></label>
+					<label for="wel-img-caption" class="name"><?php esc_html_e( 'Caption' ); ?></label>
 					<textarea rows="1" id="wel-img-caption" onblur="wel_item_images.save_pict_info('caption')" ><?php echo esc_attr( $main_item_pict['caption'] ); ?></textarea>
 				</div>
 				<input type="hidden" id="wel-img-pict-id" value="<?php echo (int) $main_item_pict['pict_id']; ?>"/>
@@ -201,7 +205,7 @@ function wel_sub_item_pict_box_file_html( $post_id ) {
 	ob_start();
 	?>
 	<div id="wrapper_tab_file_item_pict">
-		<?php echo wel_build_list_detail_tab_file( $post_id ); ?>
+		<?php echo wel_build_list_detail_tab_file( $post_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns HTML with escaped values. ?>
 	</div>
 	<div class="file_action">
 		<input class="button-primary" type="button" value="<?php esc_attr_e( 'Exclude', 'usces' ); ?>" name="wel_file_exclude" onclick="wel_item_images.exclude_item_image()" id="wel_file_exclude">

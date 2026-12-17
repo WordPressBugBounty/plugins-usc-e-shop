@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 require_once( USCES_PLUGIN_DIR . "/classes/dataList.class.php" );
 global $wpdb;
 
@@ -39,7 +43,7 @@ $member_list_delete_link = ( isset( $this->options['system']['member_list_delete
 ?>
 <script type="text/javascript">
 function deleteconfirm(member_id){
-	if(confirm(<?php _e("'Are you sure of deleting your membership number ' + member_id + ' ?'", 'usces'); ?>)){
+	if(confirm('<?php /* translators: %s: Member ID. */ echo esc_js( __( 'Are you sure of deleting your membership number %s ?', 'usces' ) ); ?>'.replace( '%s', member_id ))){
 		return true;
 	}else{
 		return false;
@@ -58,10 +62,10 @@ jQuery(document).ready(function($){
 	$(document).on( "click", "#searchVisiLink", function() {
 		if( $("#searchBox").css("display") == "block" ) {
 			$("#searchBox").css("display", "none");
-			$("#searchVisiLink").html('<?php _e('Show the Operation field', 'usces'); ?>');
+			$("#searchVisiLink").html('<?php echo esc_js( __( 'Show the Operation field', 'usces' ) ); ?>');
 		} else {
 			$("#searchBox").css("display", "block");
-			$("#searchVisiLink").html('<?php _e('Hide the Operation field', 'usces'); ?>');
+			$("#searchVisiLink").html('<?php echo esc_js( __( 'Hide the Operation field', 'usces' ) ); ?>');
 		}
 	});
 
@@ -84,7 +88,7 @@ jQuery(document).ready(function($){
         $data_cookie['searchSwitchStatus'] = $DT->searchSwitchStatus;
         ?>
         $.cookie('<?php echo esc_attr( "{$DT->table}_path" ); ?>', '<?php echo esc_attr( $usces_admin_path ); ?>', { path: "<?php echo esc_attr( $usces_admin_path ); ?>", domain: ""});
-        $.cookie('<?php echo esc_attr( "{$DT->table}" );?>', '<?php echo str_replace( "'", "\'", json_encode( $data_cookie ) ); ?>', { path: "<?php echo esc_attr( $usces_admin_path ); ?>", domain: ""});
+		$.cookie('<?php echo esc_attr( "{$DT->table}" ); ?>', '<?php echo str_replace( "'", "\'", json_encode( $data_cookie ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON in a JavaScript string literal. esc_js() would break the JSON. ?>', { path: "<?php echo esc_attr( $usces_admin_path ); ?>", domain: ""});
     })();
 
 	$("#dlMemberListDialog").dialog({
@@ -95,7 +99,7 @@ jQuery(document).ready(function($){
 		resizable: true,
 		modal: true,
 		buttons: {
-			'<?php _e('close', 'usces'); ?>': function() {
+			'<?php echo esc_js( __( 'close', 'usces' ) ); ?>': function() {
 				$(this).dialog('close');
 			}
 		},
@@ -117,14 +121,14 @@ jQuery(document).ready(function($){
 		});
 
 		var form = $('<form>', {
-			action: "<?php echo USCES_ADMIN_URL; ?>?page=usces_memberlist&member_action=dlmemberlist&noheader=true",
+			action: "<?php echo esc_url( USCES_ADMIN_URL ); ?>?page=usces_memberlist&member_action=dlmemberlist&noheader=true",
 			method: 'post'
 		});
 		form.append($('<input>', { type: 'hidden', name: 'search[column]', value: $(':input[name="search[column]"]').val() }));
 		form.append($('<input>', { type: 'hidden', name: 'search[word]', value: $(':input[name="search[word]"]').val() }));
 		form.append($('<input>', { type: 'hidden', name: 'searchSwitchStatus', value: $(':input[name="searchSwitchStatus"]').val() }));
 		form.append($('<input>', { type: 'hidden', name: 'ftype', value: 'csv' }));
-		form.append($('<input>', { type: 'hidden', name: 'wc_nonce', value: '<?php echo wp_create_nonce( "post_member" ); ?>' }));
+		form.append($('<input>', { type: 'hidden', name: 'wc_nonce', value: '<?php echo esc_js( wp_create_nonce( 'post_member' ) ); ?>' }));
 
 		$('*[class=check_member]').each(function() {
 			if($(this).prop('checked')) {
@@ -148,7 +152,7 @@ jQuery(document).ready(function($){
 </script>
 <div class="wrap">
 <div class="usces_admin">
-<h1>Welcart Management <?php _e('List of Members','usces'); ?></h1>
+<h1>Welcart Management <?php esc_html_e( 'List of Members', 'usces' ); ?></h1>
 <p class="version_info">Version <?php echo esc_html( USCES_VERSION ); ?></p>
 <?php usces_admin_action_status(); ?>
 
@@ -157,10 +161,10 @@ jQuery(document).ready(function($){
 
 <div id="tablesearch">
 <div id="searchBox">
-	<form action="<?php echo USCES_ADMIN_URL . '?page=usces_memberlist'; ?>" method="post" name="tablesearch">
+	<form action="<?php echo esc_url( USCES_ADMIN_URL . '?page=usces_memberlist' ); ?>" method="post" name="tablesearch">
 		<table id="search_table">
 		<tr>
-		<td><?php _e('search fields', 'usces'); ?></td>
+		<td><?php esc_html_e( 'search fields', 'usces' ); ?></td>
 		<td><select name="search[column]" class="searchselect">
 		    <option value="none"> </option>
 <?php foreach ((array)$arr_column as $key => $value):
@@ -185,10 +189,10 @@ jQuery(document).ready(function($){
 <?php endforeach; ?>
 
     	</select></td>
-		<td><?php _e('key words', 'usces'); ?></td>
+		<td><?php esc_html_e( 'key words', 'usces' ); ?></td>
 		<td><input name="search[word]" type="text" value="<?php echo esc_attr($arr_search['word']); ?>" class="searchword" maxlength="50" /></td>
-		<td><input name="searchIn" type="submit" class="searchbutton button" value="<?php _e('Search', 'usces'); ?>" />
-		<input name="searchOut" type="submit" class="searchbutton button" value="<?php _e('Cancellation', 'usces'); ?>" />
+		<td><input name="searchIn" type="submit" class="searchbutton button" value="<?php esc_attr_e( 'Search', 'usces' ); ?>" />
+		<input name="searchOut" type="submit" class="searchbutton button" value="<?php esc_attr_e( 'Cancellation', 'usces' ); ?>" />
 		<input name="searchSwitchStatus" id="searchSwitchStatus" type="hidden" value="<?php echo esc_attr($DT->searchSwitchStatus); ?>" />
 		</td>
 		</tr>
@@ -196,7 +200,7 @@ jQuery(document).ready(function($){
 		<table id="dl_list_table">
 		<tr>
 		<?php do_action( 'usces_action_dl_member_list_table' ); ?>
-		<td><input type="button" id="dl_memberlist" class="searchbutton button" value="<?php _e('Download Member List', 'usces'); ?>" /></td>
+		<td><input type="button" id="dl_memberlist" class="searchbutton button" value="<?php esc_attr_e( 'Download Member List', 'usces' ); ?>" /></td>
 		</tr>
 		</table>
 	</form>
@@ -243,7 +247,7 @@ jQuery(document).ready(function($){
 <?php endforeach; ?>
 
 <?php if ( $member_list_delete_link ) : ?>
-	<td><a href="<?php echo esc_url( USCES_ADMIN_URL ); ?>?page=usces_memberlist&member_action=delete&member_id=<?php echo esc_html( $array['ID'] ); ?>&wc_nonce=<?php echo wp_create_nonce( 'delete_member' ); ?>" onclick="return deleteconfirm('<?php echo esc_js( $array['ID'] ); ?>');"><span style="color:#FF0000; font-size:9px;"><?php _e( 'Delete', 'usces' ); ?></span></a></td>
+	<td><a href="<?php echo esc_url( USCES_ADMIN_URL ); ?>?page=usces_memberlist&member_action=delete&member_id=<?php echo esc_html( $array['ID'] ); ?>&wc_nonce=<?php echo esc_attr( wp_create_nonce( 'delete_member' ) ); ?>" onclick="return deleteconfirm('<?php echo esc_js( $array['ID'] ); ?>');"><span style="color:#FF0000; font-size:9px;"><?php esc_html_e( 'Delete', 'usces' ); ?></span></a></td>
 <?php endif; ?>
 
 </tr>
@@ -251,14 +255,14 @@ jQuery(document).ready(function($){
 </table>
 
 </div>
-<div id="dlMemberListDialog" title="<?php _e('Download Member List', 'usces'); ?>">
-	<p><?php _e('Select the item you want, please press the download.', 'usces'); ?></p>
+<div id="dlMemberListDialog" title="<?php esc_attr_e( 'Download Member List', 'usces' ); ?>">
+	<p><?php esc_html_e( 'Select the item you want, please press the download.', 'usces' ); ?></p>
 	<fieldset>
-		<input type="button" class="button" id="dl_mem" value="<?php _e('Download', 'usces'); ?>" />
+		<input type="button" class="button" id="dl_mem" value="<?php esc_attr_e( 'Download', 'usces' ); ?>" />
 	</fieldset>
-	<fieldset><legend><?php _e('Membership information', 'usces'); ?></legend>
-		<label for="chk_mem[ID]"><input type="checkbox" class="check_member" id="chk_mem[ID]" value="ID" checked disabled /><?php _e('membership number', 'usces'); ?></label>
-		<label for="chk_mem[email]"><input type="checkbox" class="check_member" id="chk_mem[email]" value="email"<?php usces_checked($chk_mem, 'email'); ?> /><?php _e('e-mail', 'usces'); ?></label>
+	<fieldset><legend><?php esc_html_e( 'Membership information', 'usces' ); ?></legend>
+		<label for="chk_mem[ID]"><input type="checkbox" class="check_member" id="chk_mem[ID]" value="ID" checked disabled /><?php esc_html_e( 'membership number', 'usces' ); ?></label>
+		<label for="chk_mem[email]"><input type="checkbox" class="check_member" id="chk_mem[email]" value="email"<?php usces_checked( $chk_mem, 'email' ); ?> /><?php esc_html_e( 'e-mail', 'usces' ); ?></label>
 <?php
 	if(!empty($csmb_meta)) {
 		foreach($csmb_meta as $key => $entry) {
@@ -266,17 +270,17 @@ jQuery(document).ready(function($){
 				$csmb_key = 'csmb_'.$key;
 				$checked = usces_checked( $chk_mem, $csmb_key, 'return' );
 				$name = $entry['name'];
-				echo '<label for="chk_mem['.$csmb_key.']"><input type="checkbox" class="check_member" id="chk_mem['.esc_attr($csmb_key).']" value="'.esc_attr($csmb_key).'"'.$checked.' />'.esc_html($name).'</label>'."\n";
+				echo '<label for="chk_mem[' . esc_attr( $csmb_key ) . ']"><input type="checkbox" class="check_member" id="chk_mem[' . esc_attr( $csmb_key ) . ']" value="' . esc_attr( $csmb_key ) . '"' . $checked . ' />' . esc_html( $name ) . '</label>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $checked is the return value of checked().
 			}
 		}
 	}
 ?>
-		<label for="chk_mem[name]"><input type="checkbox" class="check_member" id="chk_mem[name]" value="name" checked disabled /><?php _e('name', 'usces'); ?></label>
+		<label for="chk_mem[name]"><input type="checkbox" class="check_member" id="chk_mem[name]" value="name" checked disabled /><?php esc_html_e( 'name', 'usces' ); ?></label>
 <?php
 	switch($applyform) {
 	case 'JP':
 ?>
-		<label for="chk_mem[kana]"><input type="checkbox" class="check_member" id="chk_mem[kana]" value="kana"<?php usces_checked($chk_mem, 'kana'); ?> /><?php _e('furigana','usces'); ?></label>
+		<label for="chk_mem[kana]"><input type="checkbox" class="check_member" id="chk_mem[kana]" value="kana"<?php usces_checked( $chk_mem, 'kana' ); ?> /><?php esc_html_e( 'furigana', 'usces' ); ?></label>
 <?php
 		break;
 	}
@@ -287,7 +291,7 @@ jQuery(document).ready(function($){
 				$csmb_key = 'csmb_'.$key;
 				$checked = usces_checked( $chk_mem, $csmb_key, 'return' );
 				$name = $entry['name'];
-				echo '<label for="chk_mem['.esc_attr($csmb_key).']"><input type="checkbox" class="check_member" id="chk_mem['.esc_attr($csmb_key).']" value="'.esc_attr($csmb_key).'"'.$checked.' />'.esc_html($name).'</label>'."\n";
+				echo '<label for="chk_mem[' . esc_attr( $csmb_key ) . ']"><input type="checkbox" class="check_member" id="chk_mem[' . esc_attr( $csmb_key ) . ']" value="' . esc_attr( $csmb_key ) . '"' . $checked . ' />' . esc_html( $name ) . '</label>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $checked is the return value of checked().
 			}
 		}
 	}
@@ -295,27 +299,27 @@ jQuery(document).ready(function($){
 	switch($applyform) {
 	case 'JP':
 ?>
-		<label for="chk_mem[zip]"><input type="checkbox" class="check_member" id="chk_mem[zip]" value="zip"<?php usces_checked($chk_mem, 'zip'); ?> /><?php _e('Zip/Postal Code', 'usces'); ?></label>
-		<label for="chk_mem[country]"><input type="checkbox" class="check_member" id="chk_mem[country]" value="country" checked disabled /><?php _e('Country', 'usces'); ?></label>
-		<label for="chk_mem[pref]"><input type="checkbox" class="check_member" id="chk_mem[pref]" value="pref" checked disabled /><?php _e('Province', 'usces'); ?></label>
-		<label for="chk_mem[address1]"><input type="checkbox" class="check_member" id="chk_mem[address1]" value="address1" checked disabled /><?php _e('city', 'usces'); ?></label>
-		<label for="chk_mem[address2]"><input type="checkbox" class="check_member" id="chk_mem[address2]" value="address2" checked disabled /><?php _e('numbers', 'usces'); ?></label>
-		<label for="chk_mem[address3]"><input type="checkbox" class="check_member" id="chk_mem[address3]" value="address3" checked disabled /><?php _e('building name', 'usces'); ?></label>
-		<label for="chk_mem[tel]"><input type="checkbox" class="check_member" id="chk_mem[tel]" value="tel"<?php usces_checked($chk_mem, 'tel'); ?> /><?php _e('Phone number', 'usces'); ?></label>
-		<label for="chk_mem[fax]"><input type="checkbox" class="check_member" id="chk_mem[fax]" value="fax"<?php usces_checked($chk_mem, 'fax'); ?> /><?php _e('FAX number', 'usces'); ?></label>
+		<label for="chk_mem[zip]"><input type="checkbox" class="check_member" id="chk_mem[zip]" value="zip"<?php usces_checked( $chk_mem, 'zip' ); ?> /><?php esc_html_e( 'Zip/Postal Code', 'usces' ); ?></label>
+		<label for="chk_mem[country]"><input type="checkbox" class="check_member" id="chk_mem[country]" value="country" checked disabled /><?php esc_html_e( 'Country', 'usces' ); ?></label>
+		<label for="chk_mem[pref]"><input type="checkbox" class="check_member" id="chk_mem[pref]" value="pref" checked disabled /><?php esc_html_e( 'Province', 'usces' ); ?></label>
+		<label for="chk_mem[address1]"><input type="checkbox" class="check_member" id="chk_mem[address1]" value="address1" checked disabled /><?php esc_html_e( 'city', 'usces' ); ?></label>
+		<label for="chk_mem[address2]"><input type="checkbox" class="check_member" id="chk_mem[address2]" value="address2" checked disabled /><?php esc_html_e( 'numbers', 'usces' ); ?></label>
+		<label for="chk_mem[address3]"><input type="checkbox" class="check_member" id="chk_mem[address3]" value="address3" checked disabled /><?php esc_html_e( 'building name', 'usces' ); ?></label>
+		<label for="chk_mem[tel]"><input type="checkbox" class="check_member" id="chk_mem[tel]" value="tel"<?php usces_checked( $chk_mem, 'tel' ); ?> /><?php esc_html_e( 'Phone number', 'usces' ); ?></label>
+		<label for="chk_mem[fax]"><input type="checkbox" class="check_member" id="chk_mem[fax]" value="fax"<?php usces_checked( $chk_mem, 'fax' ); ?> /><?php esc_html_e( 'FAX number', 'usces' ); ?></label>
 <?php
 		break;
 	case 'US':
 	default:
 ?>
-		<label for="chk_mem[address2]"><input type="checkbox" class="check_member" id="chk_mem[address2]" value="address2" checked disabled /><?php _e('Address Line1', 'usces'); ?></label>
-		<label for="chk_mem[address3]"><input type="checkbox" class="check_member" id="chk_mem[address3]" value="address3" checked disabled /><?php _e('Address Line2', 'usces'); ?></label>
-		<label for="chk_mem[address1]"><input type="checkbox" class="check_member" id="chk_mem[address1]" value="address1" checked disabled /><?php _e('city', 'usces'); ?></label>
-		<label for="chk_mem[pref]"><input type="checkbox" class="check_member" id="chk_mem[pref]" value="pref" checked disabled /><?php _e('State', 'usces'); ?></label>
-		<label for="chk_mem[country]"><input type="checkbox" class="check_member" id="chk_mem[country]" value="country" checked disabled /><?php _e('Country', 'usces'); ?></label>
-		<label for="chk_mem[zip]"><input type="checkbox" class="check_member" id="chk_mem[zip]" value="zip"<?php usces_checked($chk_mem, 'zip'); ?> /><?php _e('Zip', 'usces'); ?></label>
-		<label for="chk_mem[tel]"><input type="checkbox" class="check_member" id="chk_mem[tel]" value="tel"<?php usces_checked($chk_mem, 'tel'); ?> /><?php _e('Phone number', 'usces'); ?></label>
-		<label for="chk_mem[fax]"><input type="checkbox" class="check_member" id="chk_mem[fax]" value="fax"<?php usces_checked($chk_mem, 'fax'); ?> /><?php _e('FAX number', 'usces'); ?></label>
+		<label for="chk_mem[address2]"><input type="checkbox" class="check_member" id="chk_mem[address2]" value="address2" checked disabled /><?php esc_html_e( 'Address Line1', 'usces' ); ?></label>
+		<label for="chk_mem[address3]"><input type="checkbox" class="check_member" id="chk_mem[address3]" value="address3" checked disabled /><?php esc_html_e( 'Address Line2', 'usces' ); ?></label>
+		<label for="chk_mem[address1]"><input type="checkbox" class="check_member" id="chk_mem[address1]" value="address1" checked disabled /><?php esc_html_e( 'city', 'usces' ); ?></label>
+		<label for="chk_mem[pref]"><input type="checkbox" class="check_member" id="chk_mem[pref]" value="pref" checked disabled /><?php esc_html_e( 'State', 'usces' ); ?></label>
+		<label for="chk_mem[country]"><input type="checkbox" class="check_member" id="chk_mem[country]" value="country" checked disabled /><?php esc_html_e( 'Country', 'usces' ); ?></label>
+		<label for="chk_mem[zip]"><input type="checkbox" class="check_member" id="chk_mem[zip]" value="zip"<?php usces_checked( $chk_mem, 'zip' ); ?> /><?php esc_html_e( 'Zip', 'usces' ); ?></label>
+		<label for="chk_mem[tel]"><input type="checkbox" class="check_member" id="chk_mem[tel]" value="tel"<?php usces_checked( $chk_mem, 'tel' ); ?> /><?php esc_html_e( 'Phone number', 'usces' ); ?></label>
+		<label for="chk_mem[fax]"><input type="checkbox" class="check_member" id="chk_mem[fax]" value="fax"<?php usces_checked( $chk_mem, 'fax' ); ?> /><?php esc_html_e( 'FAX number', 'usces' ); ?></label>
 <?php
 		break;
 	}
@@ -326,14 +330,14 @@ jQuery(document).ready(function($){
 				$csmb_key = 'csmb_'.$key;
 				$checked = usces_checked( $chk_mem, $csmb_key, 'return' );
 				$name = $entry['name'];
-				echo '<label for="chk_mem['.esc_attr($csmb_key).']"><input type="checkbox" class="check_member" id="chk_mem['.esc_attr($csmb_key).']" value="'.esc_attr($csmb_key).'"'.$checked.' />'.esc_html($name).'</label>'."\n";
+				echo '<label for="chk_mem[' . esc_attr( $csmb_key ) . ']"><input type="checkbox" class="check_member" id="chk_mem[' . esc_attr( $csmb_key ) . ']" value="' . esc_attr( $csmb_key ) . '"' . $checked . ' />' . esc_html( $name ) . '</label>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $checked is the return value of checked().
 			}
 		}
 	}
 ?>
-		<label for="chk_mem[date]"><input type="checkbox" class="check_member" id="chk_mem[date]" value="date"<?php usces_checked($chk_mem, 'date'); ?> /><?php _e('Strated date','usces'); ?></label>
-		<label for="chk_mem[point]"><input type="checkbox" class="check_member" id="chk_mem[point]" value="point"<?php usces_checked($chk_mem, 'point'); ?> /><?php _e('current point','usces'); ?></label>
-		<label for="chk_mem[rank]"><input type="checkbox" class="check_member" id="chk_mem[rank]" value="rank"<?php usces_checked($chk_mem, 'rank'); ?> /><?php _e('Rank', 'usces'); ?></label>
+		<label for="chk_mem[date]"><input type="checkbox" class="check_member" id="chk_mem[date]" value="date"<?php usces_checked( $chk_mem, 'date' ); ?> /><?php esc_html_e( 'Strated date', 'usces' ); ?></label>
+		<label for="chk_mem[point]"><input type="checkbox" class="check_member" id="chk_mem[point]" value="point"<?php usces_checked( $chk_mem, 'point' ); ?> /><?php esc_html_e( 'current point', 'usces' ); ?></label>
+		<label for="chk_mem[rank]"><input type="checkbox" class="check_member" id="chk_mem[rank]" value="rank"<?php usces_checked( $chk_mem, 'rank' ); ?> /><?php esc_html_e( 'Rank', 'usces' ); ?></label>
 		<?php do_action( 'usces_action_chk_mem', $chk_mem ); ?>
 	</fieldset>
 </div>

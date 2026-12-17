@@ -272,10 +272,10 @@ function list_item_sku_meta( $skus ) {
 			<tr>
 				<th class="hanldh" rowspan="2">&emsp;</th>
 				<th><?php esc_html_e( 'SKU code', 'usces' ); ?></th>
-				<th><?php echo apply_filters( 'usces_filter_listprice_label', __( 'normal price', 'usces' ), null, null ); ?>(<?php usces_crcode(); ?>)</th>
-				<th><?php echo apply_filters( 'usces_filter_sellingprice_label', __( 'Sale price', 'usces' ), null, null ); ?>(<?php usces_crcode(); ?>)</th>
+				<th><?php echo apply_filters( 'usces_filter_listprice_label', esc_html__( 'normal price', 'usces' ), null, null ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered label may contain markup added by customizations. ?>(<?php usces_crcode(); ?>)</th>
+				<th><?php echo apply_filters( 'usces_filter_sellingprice_label', esc_html__( 'Sale price', 'usces' ), null, null ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered label may contain markup added by customizations. ?>(<?php usces_crcode(); ?>)</th>
 				<th><?php esc_html_e( 'stock', 'usces' ); ?></th>
-				<th><?php esc_html_e( 'stock status', 'usces' ); ?></th><?php echo apply_filters( 'usces_filter_sku_meta_title1', '' ); ?>
+				<th><?php esc_html_e( 'stock status', 'usces' ); ?></th><?php echo apply_filters( 'usces_filter_sku_meta_title1', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 			</tr>
 			</thead>
 			<tbody id="item-sku-list">
@@ -290,25 +290,25 @@ function list_item_sku_meta( $skus ) {
 			<tr>
 				<th class="hanldh" rowspan="2">&emsp;</th>
 				<th class="item-sku-key"><?php esc_html_e( 'SKU code', 'usces' ); ?></th>
-				<th class="item-sku-cprice"><?php echo apply_filters( 'usces_filter_listprice_label', __( 'normal price', 'usces' ), null, null ); ?>(<?php usces_crcode(); ?>)</th>
-				<th class="item-sku-price"><?php echo apply_filters( 'usces_filter_sellingprice_label', __( 'Sale price', 'usces' ), null, null ); ?>(<?php usces_crcode(); ?>)</th>
+				<th class="item-sku-cprice"><?php echo apply_filters( 'usces_filter_listprice_label', esc_html__( 'normal price', 'usces' ), null, null ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered label may contain markup added by customizations. ?>(<?php usces_crcode(); ?>)</th>
+				<th class="item-sku-price"><?php echo apply_filters( 'usces_filter_sellingprice_label', esc_html__( 'Sale price', 'usces' ), null, null ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered label may contain markup added by customizations. ?>(<?php usces_crcode(); ?>)</th>
 				<th class="item-sku-zaikonum"><?php esc_html_e( 'stock', 'usces' ); ?></th>
-				<th class="item-sku-zaiko"><?php esc_html_e( 'stock status', 'usces' ); ?></th><?php echo apply_filters( 'usces_filter_sku_meta_title1', '' ); ?>
+				<th class="item-sku-zaiko"><?php esc_html_e( 'stock status', 'usces' ); ?></th><?php echo apply_filters( 'usces_filter_sku_meta_title1', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 			</tr>
 			<tr>
 				<th><?php esc_html_e( 'SKU display name ', 'usces' ); ?></th>
 				<th><?php esc_html_e( 'unit', 'usces' ); ?></th>
 				<?php
 				$advance_title = '<th colspan="2">&nbsp;</th>';
-				echo apply_filters( 'usces_filter_sku_meta_form_advance_title', $advance_title );
+				echo apply_filters( 'usces_filter_sku_meta_form_advance_title', $advance_title ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 				?>
-				<th><?php esc_html_e( 'Apply business package', 'usces' ); ?></th><?php echo apply_filters( 'usces_filter_sku_meta_title2', '' ); ?>
+				<th><?php esc_html_e( 'Apply business package', 'usces' ); ?></th><?php echo apply_filters( 'usces_filter_sku_meta_title2', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 			</tr>
 			</thead>
 			<tbody id="item-sku-list">
 			<?php
 			foreach ( $skus as $sku ) {
-				echo _list_item_sku_meta_row( $sku );
+				echo _list_item_sku_meta_row( $sku ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns row HTML with escaped values.
 			}
 			?>
 			</tbody>
@@ -348,7 +348,7 @@ function _list_item_sku_meta_row( $sku ) {
 	<tr class="metastuffrow"><td colspan="<?php echo esc_attr( $sku_colspan ); ?>">
 		<table id="itemsku-<?php echo esc_attr( $id ); ?>" class="metastufftable">
 			<tr>
-				<th class="handlb" rowspan="<?php echo apply_filters( 'usces_filter_sku_meta_rowspan', '3' ); ?>">&emsp;</th>
+				<th class="handlb" rowspan="<?php echo esc_attr( apply_filters( 'usces_filter_sku_meta_rowspan', '3' ) ); ?>">&emsp;</th>
 				<td class="item-sku-key"><input name="itemsku[<?php echo esc_attr( $id ); ?>][key]" id="itemsku[<?php echo esc_attr( $id ); ?>][key]" class="skuname metaboxfield" type="text" value="<?php echo esc_attr( $key ); ?>" /></td>
 				<td class="item-sku-cprice"><input name="itemsku[<?php echo esc_attr( $id ); ?>][cprice]" id="itemsku[<?php echo esc_attr( $id ); ?>][cprice]" class="skuprice metaboxfield" type="text" value="<?php echo esc_attr( $cprice ); ?>" /></td>
 				<td class="item-sku-price"><input name="itemsku[<?php echo esc_attr( $id ); ?>][price]" id="itemsku[<?php echo esc_attr( $id ); ?>][price]" class="skuprice metaboxfield" type="text" value="<?php echo esc_attr( $price ); ?>" /></td>
@@ -363,7 +363,7 @@ function _list_item_sku_meta_row( $sku ) {
 					}
 					?>
 					</select>
-				</td><?php echo apply_filters( 'usces_filter_sku_meta_field1', '', $sku ); ?>
+				</td><?php echo apply_filters( 'usces_filter_sku_meta_field1', '', $sku ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 			</tr>
 			<tr>
 				<td class="item-sku-key"><input name="itemsku[<?php echo esc_attr( $id ); ?>][skudisp]" id="itemsku[<?php echo esc_attr( $id ); ?>][skudisp]" class="skudisp metaboxfield" type="text" value="<?php echo esc_attr( $skudisp ); ?>" />
@@ -371,16 +371,16 @@ function _list_item_sku_meta_row( $sku ) {
 				<td class="item-sku-cprice"><input name="itemsku[<?php echo esc_attr( $id ); ?>][skuunit]" id="itemsku[<?php echo esc_attr( $id ); ?>][skuunit]" class="skuunit metaboxfield" type="text" value="<?php echo esc_attr( $skuunit ); ?>" /></td>
 				<?php
 				$default_field = "\n\t\t" . '<td colspan="2">&nbsp;</td>';
-				echo apply_filters( 'usces_filter_sku_meta_row_advance', $default_field, $sku );
+				echo apply_filters( 'usces_filter_sku_meta_row_advance', $default_field, $sku ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 				?>
 				<td class="item-sku-zaiko">
 					<select id="itemsku[<?php echo esc_attr( $id ); ?>][skugptekiyo]" name="itemsku[<?php echo esc_attr( $id ); ?>][skugptekiyo]" class="skugptekiyo metaboxfield">
 						<option value="0"<?php selected( $skugptekiyo, 0 ); ?>><?php esc_html_e( 'Not apply', 'usces' ); ?></option>
 						<option value="1"<?php selected( $skugptekiyo, 1 ); ?>><?php esc_html_e( 'Apply', 'usces' ); ?></option>
 					</select>
-				</td><?php echo apply_filters( 'usces_filter_sku_meta_field2', '', $sku ); ?>
+				</td><?php echo apply_filters( 'usces_filter_sku_meta_field2', '', $sku ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 			</tr>
-			<?php echo apply_filters( 'usces_filter_sku_meta_row', '', $sku ); ?>
+			<?php echo apply_filters( 'usces_filter_sku_meta_row', '', $sku ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 			<tr>
 				<td colspan="<?php echo esc_attr( $sku_colspan - 1 ); ?>" class="submittd">
 					<div id="skusubmit-<?php echo esc_attr( $id ); ?>" class="submit">
@@ -415,19 +415,19 @@ function item_sku_meta_form() {
 		<thead>
 		<tr>
 			<th class="left"><?php esc_html_e( 'SKU code', 'usces' ); ?></th>
-			<th><?php echo apply_filters( 'usces_filter_listprice_label', __( 'normal price', 'usces' ), null, null ); ?>(<?php usces_crcode(); ?>)</th>
-			<th><?php echo apply_filters( 'usces_filter_sellingprice_label', __( 'Sale price', 'usces' ), null, null ); ?>(<?php usces_crcode(); ?>)</th>
+			<th><?php echo apply_filters( 'usces_filter_listprice_label', esc_html__( 'normal price', 'usces' ), null, null ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered label may contain markup added by customizations. ?>(<?php usces_crcode(); ?>)</th>
+			<th><?php echo apply_filters( 'usces_filter_sellingprice_label', esc_html__( 'Sale price', 'usces' ), null, null ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered label may contain markup added by customizations. ?>(<?php usces_crcode(); ?>)</th>
 			<th><?php esc_html_e( 'stock', 'usces' ); ?></th>
-			<th><?php esc_html_e( 'stock status', 'usces' ); ?></th><?php echo apply_filters( 'usces_filter_sku_meta_title1', '' ); ?>
+			<th><?php esc_html_e( 'stock status', 'usces' ); ?></th><?php echo apply_filters( 'usces_filter_sku_meta_title1', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 		</tr>
 		<tr>
 			<th><?php esc_html_e( 'SKU display name ', 'usces' ); ?></th>
 			<th><?php esc_html_e( 'unit', 'usces' ); ?></th>
 			<?php
 			$advance_title = '<th colspan="2">&nbsp;</th>';
-			echo apply_filters( 'usces_filter_sku_meta_form_advance_title', $advance_title );
+			echo apply_filters( 'usces_filter_sku_meta_form_advance_title', $advance_title ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 			?>
-			<th><?php esc_html_e( 'Apply business package', 'usces' ); ?></th><?php echo apply_filters( 'usces_filter_sku_meta_title2', '' ); ?>
+			<th><?php esc_html_e( 'Apply business package', 'usces' ); ?></th><?php echo apply_filters( 'usces_filter_sku_meta_title2', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 		</tr>
 		</thead>
 		<tbody>
@@ -445,29 +445,29 @@ function item_sku_meta_form() {
 			}
 			?>
 				</select>
-			</td><?php echo apply_filters( 'usces_filter_newsku_meta_field1', '' ); ?>
+			</td><?php echo apply_filters( 'usces_filter_newsku_meta_field1', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 		</tr>
 		<tr>
 			<td class="item-sku-key"><input type="text" id="newskudisp" name="newskudisp" class="newskudisp metaboxfield" /></td>
 			<td class="item-sku-cprice"><input type="text" id="newskuunit" name="newskuunit" class="newskuunit metaboxfield" /></td>
 			<?php
 			$advance_field = '<td class="item-sku-price">&nbsp;</td><td class="item-sku-zaikonum">&nbsp;</td>';
-			echo apply_filters( 'usces_filter_sku_meta_form_advance_field', $advance_field );
+			echo apply_filters( 'usces_filter_sku_meta_form_advance_field', $advance_field ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 			?>
 			<td class="item-sku-zaiko">
 				<select id="newskugptekiyo" name="newskugptekiyo" class="newskugptekiyo metaboxfield">
 					<option value="0"><?php esc_html_e( 'Not apply', 'usces' ); ?></option>
 					<option value="1"><?php esc_html_e( 'Apply', 'usces' ); ?></option>
 				</select>
-			</td><?php echo apply_filters( 'usces_filter_newsku_meta_field2', '' ); ?>
+			</td><?php echo apply_filters( 'usces_filter_newsku_meta_field2', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 		</tr>
-		<?php echo apply_filters( 'usces_filter_newsku_meta_row', '' ); ?>
+		<?php echo apply_filters( 'usces_filter_newsku_meta_row', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 		<tr>
 			<td colspan="<?php echo esc_attr( $sku_colspan - 1 ); ?>" class="submittd">
 				<div id="newskusubmit" class="submit">
 					<?php
 					$add_itemsku_button = '<input name="add_itemsku" type="button" class="button" id="add_itemsku" tabindex="9" value="' . esc_html__( 'Add SKU', 'usces' ) . '" onclick="if( jQuery(\'#post_ID\').val() < 0 ) return; itemSku.post(\'additemsku\', 0);" />';
-					echo apply_filters( 'usces_filter_newsku_meta_add_button', $add_itemsku_button );
+					echo apply_filters( 'usces_filter_newsku_meta_add_button', $add_itemsku_button ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 					?>
 					<?php usces_newsku_meta_row_reduced_taxrate(); ?>
 				</div>
@@ -708,7 +708,7 @@ function list_item_option_meta( $opts ) {
 			<tbody id="item-opt-list">
 		<?php
 		foreach ( $opts as $opt ) {
-			echo _list_item_option_meta_row( $opt );
+			echo _list_item_option_meta_row( $opt ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns row HTML with escaped values.
 		}
 		?>
 			</tbody>
@@ -1076,7 +1076,7 @@ function order_item2cart_ajax() {
 	$cart   = usces_get_ordercartdata( $order_id );
 	$return = usces_get_ordercart_row( $order_id, $cart );
 	$logger->flush();
-	die( $return );
+	die( $return ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns row HTML with escaped values.
 }
 
 /**
@@ -1086,7 +1086,7 @@ function order_item_ajax() {
 	global $usces;
 
 	if ( ! current_user_can( 'wel_manage_order' ) ) {
-		wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+		wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
 	}
 
 	if ( 'order_item_ajax' !== wp_unslash( $_POST['action'] ) ) {
@@ -1208,7 +1208,7 @@ function order_item_ajax() {
 		die(0);
 	}
 
-	die( $res );
+	die( $res ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Passed through wel_esc_script().
 }
 
 /**
@@ -1608,7 +1608,7 @@ function item_option_ajax() {
 
 	check_admin_referer( 'admin_setup', 'wc_nonce' );
 	if ( ! current_user_can( 'edit_posts' ) ) {
-		wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+		wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 	}
 
 	if ( 'item_option_ajax' !== $inputs['action'] || null === $inputs['ID'] ) {
@@ -2247,7 +2247,7 @@ function usces_getinfo_ajax() {
 	}
 	$res .= '</ul>';
 
-	die( $res );
+	die( wp_kses_post( $res ) );
 }
 
 /**
@@ -2258,7 +2258,7 @@ function custom_field_ajax() {
 
 	check_admin_referer( 'custom_field_ajax', 'wc_nonce' );
 	if ( ! current_user_can( 'wel_manage_setting' ) ) {
-		wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+		wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 	}
 
 	$_POST = $usces->stripslashes_deep_post( $_POST );
@@ -2599,12 +2599,12 @@ function change_states_ajax() {
 	$prefs = get_usces_states( $c );
 	if ( is_array( $prefs ) && 0 < count( $prefs ) ) {
 		foreach ( (array) $prefs as $state ) {
-			$res .= '<option value="' . $state . '">' . $state . '</option>';
+			$res .= '<option value="' . esc_attr( $state ) . '">' . esc_html( $state ) . '</option>';
 		}
 	} else {
 		die( 'error' );
 	}
-	die( $res );
+	die( $res ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML built above with escaped values.
 }
 
 /**
@@ -2688,7 +2688,7 @@ function usces_admin_ajax() {
 			} else {
 				$res = false;
 			}
-			die( $res );
+			die( esc_html( $res ) );
 			break;
 		case 'options_restore':
 			check_admin_referer( 'options_restore', 'wc_nonce' );
@@ -2699,7 +2699,7 @@ function usces_admin_ajax() {
 			} else {
 				$res = false;
 			}
-			die( $res );
+			die( esc_html( $res ) );
 			break;
 	}
 	if ( ! current_user_can( 'wel_manage_order' ) ) {

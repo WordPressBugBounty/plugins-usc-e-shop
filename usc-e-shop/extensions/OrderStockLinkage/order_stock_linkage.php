@@ -64,7 +64,7 @@ class USCES_STOCK_LINKAGE {
 
 			check_admin_referer( 'admin_system', 'wc_nonce' );
 			if ( ! current_user_can( 'wel_manage_setting' ) ) {
-				wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
 			self::$opts['orderedit_flag']  = isset( $_POST['stocklink_orderedit_flag'] ) ? (int) $_POST['stocklink_orderedit_flag'] : 1;

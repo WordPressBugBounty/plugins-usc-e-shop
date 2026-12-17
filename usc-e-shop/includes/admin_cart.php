@@ -5,6 +5,10 @@
  * @package  Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 if ( ! empty( $this->options['cart_page_data'] ) ) {
 	$cart_page_datas = stripslashes_deep( $this->options['cart_page_data'] );
 } else {
@@ -84,7 +88,7 @@ jQuery(function($) {
 				newvalue: value,
 				newmeans: means,
 				newessential: essential,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax( s ).done(function( data ) {
@@ -149,7 +153,7 @@ jQuery(function($) {
 				value: value,
 				means: means,
 				essential: essential,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax( s ).done(function( data ) {
@@ -178,7 +182,7 @@ jQuery(function($) {
 				field: 'order',
 				delete: 1,
 				key: key,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax( s ).done(function( data ) {
@@ -234,7 +238,7 @@ jQuery(function($) {
 				newmeans: means,
 				newessential: essential,
 				newposition: position,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax( s ).done(function( data ) {
@@ -301,7 +305,7 @@ jQuery(function($) {
 				means: means,
 				essential: essential,
 				position: position,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax( s ).done(function( data ) {
@@ -330,7 +334,7 @@ jQuery(function($) {
 				field: 'customer',
 				delete: 1,
 				key: key,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax(s).done(function( data ) {
@@ -386,7 +390,7 @@ jQuery(function($) {
 				newmeans: means,
 				newessential: essential,
 				newposition: position,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax( s ).done(function( data ) {
@@ -453,7 +457,7 @@ jQuery(function($) {
 				means: means,
 				essential: essential,
 				position: position,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax( s ).done(function( data ) {
@@ -482,7 +486,7 @@ jQuery(function($) {
 				field: 'delivery',
 				delete: 1,
 				key: key,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax( s ).done(function( data ) {
@@ -550,7 +554,7 @@ jQuery(function($) {
 		</tr>
 	</table>
 	<hr size="1" color="#CCCCCC" />
-	<div id="ex_item_indication" class="explanation"><?php _e( 'You can appoint indication, non-indication, sort of the item name to show the cart.<br />This rule is applied as brand names such as a cart page, contents confirmation page, a member information purchase history, an email, a written estimate, the statement of delivery.', 'usces' ); ?></div>
+	<div id="ex_item_indication" class="explanation"><?php echo wp_kses_post( __( 'You can appoint indication, non-indication, sort of the item name to show the cart.<br />This rule is applied as brand names such as a cart page, contents confirmation page, a member information purchase history, an email, a written estimate, the statement of delivery.', 'usces' ) ); ?></div>
 	</div>
 	</div><!--postbox-->
 </div><!--cart_page_setting_1-->
@@ -695,7 +699,7 @@ foreach ( $csod_means as $meankey => $meanvalue ) {
 <?php
 if ( is_array( $csod_meta ) ) {
 	foreach ( $csod_meta as $key => $entry ) {
-		echo _list_custom_order_meta_row( $key, $entry );
+		echo _list_custom_order_meta_row( $key, $entry ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns row HTML with escaped values.
 	}
 }
 ?>
@@ -771,7 +775,7 @@ foreach ( $positions as $poskey => $posvalue ) {
 <?php
 if ( is_array( $cscs_meta ) ) {
 	foreach ( $cscs_meta as $key => $entry ) {
-		echo _list_custom_customer_meta_row( $key, $entry );
+		echo _list_custom_customer_meta_row( $key, $entry ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns row HTML with escaped values.
 	}
 }
 ?>
@@ -843,7 +847,7 @@ foreach ( $csde_means as $meankey => $meanvalue ) {
 <?php
 if ( is_array( $csde_meta ) ) {
 	foreach ( $csde_meta as $key => $entry ) {
-		echo _list_custom_delivery_meta_row( $key, $entry );
+		echo _list_custom_delivery_meta_row( $key, $entry ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns row HTML with escaped values.
 	}
 }
 ?>

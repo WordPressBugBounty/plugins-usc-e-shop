@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 $html  = '<div id="error-page">
 <h2>' . esc_html__( 'Your order has not been completed', 'usces' ) . '</h2>
 <div class="post">';

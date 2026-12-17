@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 global $usces;
 
 require_once USCES_PLUGIN_DIR . '/pdf/tcpdf/tcpdf.php';

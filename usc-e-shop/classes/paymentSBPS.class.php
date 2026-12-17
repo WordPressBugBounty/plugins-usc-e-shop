@@ -3277,7 +3277,7 @@ jQuery( document ).ready( function( $ ) {
 				$acting_opts = $this->get_acting_settings();
 				if ( isset( $acting_opts['card_activate'] ) ) :
 					$connection = $this->get_connection();
-					?>
+					// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- The SBPS token script must be loaded from the payment provider's URL. ?>
 <script type="text/javascript" src="<?php echo esc_url( $connection['token_url'] ); ?>"></script>
 					<?php
 				endif;
@@ -3777,7 +3777,7 @@ jQuery( document ).ready( function( $ ) {
 		$mail_header = __( 'Your credit card information has been updated on the membership page.', 'usces' ) . "\r\n\r\n";
 		// $mail_footer = $mail_data['footer']['thankyou'];
 		$mail_footer = get_option( 'blogname' ) . "\r\n";
-		$name        = usces_localized_name( $member['name1'], $member['name2'], 'return' );
+		$name        = usces_mail_text_value( usces_localized_name( $member['name1'], $member['name2'], 'return' ) );
 
 		$message  = '--------------------------------' . "\r\n";
 		$message .= __( 'Member ID', 'usces' ) . ' : ' . $member['ID'] . "\r\n";
@@ -3816,7 +3816,7 @@ jQuery( document ).ready( function( $ ) {
 		}
 		$admin_message .=
 			"\r\n----------------------------------------------------\r\n" .
-			'REMOTE_ADDR : ' . $_SERVER['REMOTE_ADDR'] .
+			'REMOTE_ADDR : ' . ( isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '' ) .
 			"\r\n----------------------------------------------------\r\n";
 
 		$admin_para = array(
@@ -4514,7 +4514,7 @@ jQuery( document ).ready( function( $ ) {
 		if ( 'on' === $acting_opts['auto_settlement_mail'] ) {
 			$subject     = apply_filters( 'usces_filter_sbps_auto_settlement_mail_subject', __( 'Announcement of automatic continuing charging process', 'usces' ), $member_id, $order_id, $order_data, $response_data, $continue_data );
 			$member_info = $usces->get_member_info( $member_id );
-			$name        = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+			$name        = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 			$mail_data   = usces_mail_data();
 			$mail_header = '';
 			if ( isset( $usces->options['put_customer_name'] ) && 1 === (int) $usces->options['put_customer_name'] ) {
@@ -4564,7 +4564,7 @@ jQuery( document ).ready( function( $ ) {
 		if ( 'on' === $acting_opts['auto_settlement_mail'] ) {
 			$subject     = apply_filters( 'usces_filter_sbps_auto_settlement_error_mail_subject', __( 'Announcement of automatic continuing charging process', 'usces' ), $member_id, $order_id, $order_data, $response_data, $continue_data );
 			$member_info = $usces->get_member_info( $member_id );
-			$name        = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+			$name        = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 			$mail_data   = usces_mail_data();
 			$mail_header = '';
 			if ( isset( $usces->options['put_customer_name'] ) && 1 === (int) $usces->options['put_customer_name'] ) {
@@ -4614,7 +4614,7 @@ jQuery( document ).ready( function( $ ) {
 			$message = $this->auto_settlement_message_htmlbody( $member_id, $order_id, $order_data, $response_data, $continue_data );
 		} else {
 			$member_info     = $usces->get_member_info( $member_id );
-			$name            = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+			$name            = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 			$contracted_date = ( isset( $continue_data['contractedday'] ) ) ? $continue_data['contractedday'] : '';
 			$charged_date    = ( isset( $continue_data['chargedday'] ) ) ? $continue_data['chargedday'] : '';
 
@@ -4648,7 +4648,7 @@ jQuery( document ).ready( function( $ ) {
 						}
 					}
 				}
-				$message .= $optstr;
+				$message .= usces_mail_text_value( $optstr );
 			}
 
 			$message .= __( 'Settlement amount', 'usces' ) . ' : ' . usces_crform( $continue_data['price'], true, false, 'return' ) . "\r\n";
@@ -4696,7 +4696,7 @@ jQuery( document ).ready( function( $ ) {
 		global $usces;
 
 		$member_info     = $usces->get_member_info( $member_id );
-		$name            = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+		$name            = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 		$contracted_date = ( isset( $continue_data['contractedday'] ) ) ? $continue_data['contractedday'] : '';
 		$charged_date    = ( isset( $continue_data['chargedday'] ) ) ? $continue_data['chargedday'] : '';
 
@@ -4752,7 +4752,7 @@ jQuery( document ).ready( function( $ ) {
 					}
 				}
 			}
-			$message .= $optstr;
+			$message .= usces_mail_text_value( $optstr );
 		}
 		$message .= '</td></tr>';
 

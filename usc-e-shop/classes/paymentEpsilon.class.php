@@ -656,7 +656,7 @@ class EPSILON_SETTLEMENT {
 	private function acting_notice_ip_guard( $data ) {
 		$acting_opts = $this->get_acting_settings();
 		$allowed_ips = ( isset( $acting_opts['ope'] ) && 'public' === $acting_opts['ope'] ) ? self::ACTING_NOTICE_IPADDRS_PUBLIC : self::ACTING_NOTICE_IPADDRS_TEST;
-		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? wp_unslash( $_SERVER['REMOTE_ADDR'] ) : '';
+		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 		if ( usces_acting_notice_ip_allowed( $remote_addr, $allowed_ips ) ) {
 			return;
 		}
@@ -1300,7 +1300,7 @@ class EPSILON_SETTLEMENT {
 			exit;
 		}
 
-		fwrite( $fp, $request );
+		fwrite( $fp, $request ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes to the TLS socket opened by stream_socket_client(), not to a file.
 		while ( ! feof( $fp ) ) {
 			$scr = fgets( $fp, 1024 );
 			preg_match_all( '/<result\s(.*)\s\/>/', $scr, $match, PREG_SET_ORDER );
@@ -1309,7 +1309,7 @@ class EPSILON_SETTLEMENT {
 				$datas[ $key ]       = urldecode( trim( $value, '"' ) );
 			}
 		}
-		fclose( $fp );
+		fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the TLS socket, not a file.
 		if ( 1 === (int) $datas['result'] ) {
 			// Remember the order number registered with the settlement company for this shopper, to match the browser return.
 			USCES_ACTING_RETURN_GUARD::issue_key( 'epsilon', $rand );

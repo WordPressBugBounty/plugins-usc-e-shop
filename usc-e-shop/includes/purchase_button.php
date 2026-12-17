@@ -5,8 +5,34 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 if ( isset( $this ) ) {
 	$usces = &$this;
+}
+
+$area_error = wc_purchase_shipping_area_error( $usces->cart->get_entry() );
+if ( '' !== $area_error ) {
+	$area_message = ( 'country' === $area_error ) ? __( 'Please select one of the country.', 'usces' ) : __( 'enter the prefecture', 'usces' );
+	$html        .= '<form action="' . esc_url( USCES_CART_URL ) . '" method="post"><div class="send">'
+		. '<p class="error_message">' . esc_html( $area_message ) . '</p>'
+		. '<input name="backDelivery" type="submit" id="back_button" class="back_to_delivery_button" value="' . esc_attr__( 'Back', 'usces' ) . '" />'
+		. '</div></form>';
+	return;
+}
+
+$method_error = wc_purchase_delivery_method_error( $usces->cart->get_entry() );
+if ( '' === $method_error ) {
+	$method_error = wc_purchase_payment_method_error( $usces->cart->get_entry() );
+}
+if ( '' !== $method_error ) {
+	$html .= '<form action="' . esc_url( USCES_CART_URL ) . '" method="post"><div class="send">'
+		. '<p class="error_message">' . wp_kses_post( wc_purchase_method_error_message( $method_error ) ) . '</p>'
+		. '<input name="backDelivery" type="submit" id="back_button" class="back_to_delivery_button" value="' . esc_attr__( 'Back', 'usces' ) . '" />'
+		. '</div></form>';
+	return;
 }
 
 $payments    = usces_get_payments_by_name( $usces_entries['order']['payment_name'] );
@@ -67,7 +93,7 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 				$pcid  = $usces->get_member_meta_value( 'remise_pcid', $member['ID'] );
 				$html .= '<input type="hidden" name="PAYQUICK" value="1">';
 				if ( null != $pcid ) {
-					$html .= '<input type="hidden" name="PAYQUICKID" value="' . $pcid . '">';
+					$html .= '<input type="hidden" name="PAYQUICKID" value="' . esc_attr( $pcid ) . '">';
 				}
 			}
 			if ( 'on' == $acting_opts['howpay'] && isset( $usces_entries['order']['div'] ) && '0' !== $usces_entries['order']['div'] && ! $have_continue_charge ) {

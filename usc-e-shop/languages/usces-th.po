@@ -3968,26 +3968,29 @@ msgid "enter the correct amount"
 msgstr "จำนวนไม่ถูกต้อง"
 
 #: classes/usceshop.class.php:1562
-msgid "'This article is limited by '+checknum+' at a time.'"
-msgstr "'สินค้ารายการนี้สามารดสั่งซื้อได้' + checknum + 'ชิ้นต่อคน'"
+#, php-format
+msgid "This article is limited by %s at a time."
+msgstr "สินค้ารายการนี้สามารดสั่งซื้อได้%sชิ้นต่อคน"
 
 #: classes/usceshop.class.php:1564
-msgid "'Stock is remainder '+checknum+'.'"
-msgstr "'สินค้าที่อยู่ในสต๊อกเหลือ' + checknum"
+#, php-format
+msgid "Stock is remainder %s."
+msgstr "สินค้าที่อยู่ในสต๊อกเหลือ%s"
 
 #: classes/usceshop.class.php:1655 classes/usceshop.class.php:1721
-msgid "'enter the correct amount for the No.' + (i+1) + ' item'"
-msgstr "'กรุณาใส่จำนวนถูกต้องในสินค้าเบอร์' + (i+1)"
+#, php-format
+msgid "enter the correct amount for the No.%s item"
+msgstr "กรุณาใส่จำนวนถูกต้องในสินค้าเบอร์%s"
 
 #: classes/usceshop.class.php:1674 classes/usceshop.class.php:1741
-msgid ""
-"'This article is limited by '+checknum+' at a time for the No.' + (i+1) + ' "
-"item.'"
-msgstr "'รหัสสินค้า' + (i+1) + 'สามารถซื้อได้' + checknum + 'ชิ้นต่อคน'"
+#, php-format
+msgid "This article is limited by %1$s at a time for the No.%2$s item."
+msgstr "รหัสสินค้า%2$sสามารถซื้อได้%1$sชิ้นต่อคน"
 
 #: classes/usceshop.class.php:1676 classes/usceshop.class.php:1743
-msgid "'Stock of No.' + (i+1) + ' item is remainder '+checknum+'.'"
-msgstr "'สินค้าหมายเลข' + (i+1) + 'เหลือ' + checknum"
+#, php-format
+msgid "Stock of No.%1$s item is remainder %2$s."
+msgstr "สินค้าหมายเลข%1$sเหลือ%2$s"
 
 #: classes/usceshop.class.php:1858
 msgid "now loading"
@@ -6234,8 +6237,9 @@ msgid "update"
 msgstr "อัพเดท"
 
 #: includes/admin_delivery.php:361
-msgid "'Are you sure of deleting the delivery method ' + delname + ' ?'"
-msgstr "'ยืนยังว่าลบวิธีการจัดส่งสินค้า「' + delname + '」'"
+#, php-format
+msgid "Are you sure of deleting the delivery method %s ?"
+msgstr "ยืนยังว่าลบวิธีการจัดส่งสินค้า「%s」"
 
 #: includes/admin_delivery.php:392 includes/admin_delivery.php:394
 msgid "Not fixing shipping."
@@ -6253,21 +6257,24 @@ msgstr ""
 
 # JavaScript
 #: includes/admin_delivery.php:687
-msgid "'Are you sure of deleting shipping [' + delname + ']?'"
-msgstr "'ยืนยังจะลบค่าขนส่ง「' + delname + '」'"
+#, php-format
+msgid "Are you sure of deleting shipping [%s]?"
+msgstr "ยืนยังจะลบค่าขนส่ง「%s」"
 
 # JavaScript
 #: includes/admin_delivery.php:718
-msgid ""
-"'Are you sure of setting shiping to %s' + charge + ' for all the prefecture?'"
-msgstr "'ตั้งค่าค่าขนส่งเป็น %s' + charge + 'สำหรับทุกทุกจังหวัด'"
+#, php-format
+msgid "Are you sure of setting shipping to %1$s%2$s for all the prefecture?"
+msgstr "ตั้งค่าค่าขนส่งเป็น %1$s%2$sสำหรับทุกทุกจังหวัด"
 
 #: includes/admin_delivery.php:906
-msgid "'Okay to Delete Delivery Days Setting ' + delname + '?'"
+#, php-format
+msgid "Okay to Delete Delivery Days Setting %s?"
 msgstr ""
 
 #: includes/admin_delivery.php:937
-msgid "'Okay to Change All Delivery Days to ' + days + '?'"
+#, php-format
+msgid "Okay to Change All Delivery Days to %s?"
 msgstr ""
 
 #: includes/admin_delivery.php:1008
@@ -8728,8 +8735,9 @@ msgid "Download"
 msgstr "โหลด"
 
 #: includes/memberlist_page.php:360 includes/member_list.php:32
-msgid "'Are you sure of deleting your membership number ' + member_id + ' ?'"
-msgstr "'ยืนยังลบหมายเลขสมาชิก ' + member_id + ' ?'"
+#, php-format
+msgid "Are you sure of deleting your membership number %s ?"
+msgstr "ยืนยังลบหมายเลขสมาชิก %s ?"
 
 #: includes/memberlist_page.php:395 includes/member_list.php:66
 #: includes/orderlist_page.php:1360 includes/orderlist_page.php:1388
@@ -9280,20 +9288,17 @@ msgid "no items are selected"
 msgstr "เลือกสินค้าหน่อย"
 
 #: includes/usces_item_master_list.php:69
-msgid ""
-"'Stock status of items which you have checked will be changed into ' + %s + "
-"' Stock status of each SKU will be all shown as ' + %s + ' Do you agree with "
-"this oparation?'"
-msgstr "'ยืนยังว่าแก้ไขข้อมูลสต๊อกเป็น' + %s"
+msgid "Stock status of items which you have checked will be changed into %1$s. Stock status of each SKU will be all shown as %2$s. Do you agree with this operation?"
+msgstr "ยืนยังว่าแก้ไขข้อมูลสต๊อกเป็น%1$s"
 
 #: includes/usces_item_master_list.php:73
-msgid ""
-"'Are you sure of changing all the items you have checked in to ' + %s + ' ?'"
-msgstr "'ยืนยังว่าแก้ไขข้อมูลที่เลือกทั้งหมดเป็น「' + %s + '」'"
+#, php-format
+msgid "Are you sure of changing all the items you have checked in to %s ?"
+msgstr "ยืนยังว่าแก้ไขข้อมูลที่เลือกทั้งหมดเป็น「%s」"
 
 #: includes/usces_item_master_list.php:76
-msgid "'Are you sure of deleting all the items you have checked in bulk?'"
-msgstr "'ยืนยังว่าลบสินค้าที่เลือกทั้งหมด'"
+msgid "Are you sure of deleting all the items you have checked in bulk?"
+msgstr "ยืนยังว่าลบสินค้าที่เลือกทั้งหมด"
 
 #: includes/usces_item_master_list.php:205
 #: includes/usces_item_master_list.php:328
@@ -9308,8 +9313,9 @@ msgid ""
 msgstr ""
 
 #: includes/usces_item_master_list.php:241
-msgid "'Are you sure of deleting the item, item code ' + item_id + ' ?'"
-msgstr "'ลบสินค้าที่รหัสสินค้า ' + item_id"
+#, php-format
+msgid "Are you sure of deleting the item, item code %s ?"
+msgstr "ลบสินค้าที่รหัสสินค้า %s"
 
 #: includes/usces_item_master_list.php:278
 #: includes/usces_item_master_upload_register.php:41
@@ -10353,3 +10359,7 @@ msgstr ""
 #: classes/paymentESCOTT.main.class.php:4002
 msgid "A session timeout occurred."
 msgstr ""
+
+#: extensions/DataListUpgrade/data_list_upgrade.php:186
+msgid "You do not have sufficient privileges to perform this operation."
+msgstr "คุณไม่มีสิทธิ์ดำเนินการนี้"

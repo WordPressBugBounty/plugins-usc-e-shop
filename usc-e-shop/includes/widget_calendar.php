@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 require_once USCES_PLUGIN_DIR . '/classes/calendar.class.php';
 
 /* This month */

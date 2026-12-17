@@ -109,7 +109,7 @@ class USCES_DATALIST_UPGRADE {
 
 			check_admin_referer( 'admin_system', 'wc_nonce' );
 			if ( ! current_user_can( 'wel_manage_setting' ) ) {
-				wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
 			self::$opts['orderlist_flag']  = ( isset( $_POST['datalistup_orderlist_flag'] ) ) ? (int) $_POST['datalistup_orderlist_flag'] : 1;
@@ -183,7 +183,7 @@ class USCES_DATALIST_UPGRADE {
 		global $wpdb, $usces, $usces_settings;
 
 		if ( ! current_user_can( 'wel_manage_order' ) ) {
-			wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+			wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
 		}
 		check_admin_referer( 'member_list', 'wc_nonce' );
 
@@ -277,7 +277,7 @@ class USCES_DATALIST_UPGRADE {
 				}
 				if ( isset( $_REQUEST['check'][ $key ] ) ) {
 					$data_value = apply_filters( 'usces_filter_mem_csv_data_value', $array[ $key ], $key, $array );
-					$line_row  .= $td_h . usces_entity_decode( $data_value, $ext ) . $td_f;
+					$line_row  .= $td_h . usces_entity_decode( usces_csv_text_value( $data_value ), $ext ) . $td_f;
 				}
 			}
 			$line_row = preg_replace( "/\n,/", "\n", ltrim( $line_row, ',' ) );
@@ -293,7 +293,7 @@ class USCES_DATALIST_UPGRADE {
 		header( 'Content-Type: application/octet-stream' );
 		header( 'Content-Disposition: attachment; filename=usces_member_list.' . $ext );
 		mb_http_output( 'pass' );
-		print( mb_convert_encoding( $line, apply_filters( 'usces_filter_output_csv_encode', 'SJIS-win' ), 'UTF-8' ) );
+		print( mb_convert_encoding( $line, apply_filters( 'usces_filter_output_csv_encode', 'SJIS-win' ), 'UTF-8' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV data for file download, not HTML.
 		exit();
 	}
 
@@ -304,7 +304,7 @@ class USCES_DATALIST_UPGRADE {
 		global $wpdb, $usces, $usces_settings;
 
 		if ( ! current_user_can( 'wel_manage_order' ) ) {
-			wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+			wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
 		}
 		check_admin_referer( 'order_list', 'wc_nonce' );
 
@@ -1466,7 +1466,7 @@ class USCES_DATALIST_UPGRADE {
 		header( 'Content-Type: application/octet-stream' );
 		header( 'Content-Disposition: attachment; filename=usces_product_list.' . $ext );
 		mb_http_output( 'pass' );
-		print( mb_convert_encoding( $line, apply_filters( 'usces_filter_output_csv_encode', 'SJIS-win' ), 'UTF-8' ) );
+		print( mb_convert_encoding( $line, apply_filters( 'usces_filter_output_csv_encode', 'SJIS-win' ), 'UTF-8' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV data for file download, not HTML.
 		exit();
 	}
 
@@ -1477,7 +1477,7 @@ class USCES_DATALIST_UPGRADE {
 		global $wpdb, $usces, $usces_settings;
 
 		if ( ! current_user_can( 'wel_manage_order' ) ) {
-			wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+			wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
 		}
 		check_admin_referer( 'order_list', 'wc_nonce' );
 
@@ -2554,7 +2554,7 @@ class USCES_DATALIST_UPGRADE {
 		header( 'Content-Type: application/octet-stream' );
 		header( 'Content-Disposition: attachment; filename=usces_order_list.' . $ext );
 		mb_http_output( 'pass' );
-		print( mb_convert_encoding( $line, apply_filters( 'usces_filter_output_csv_encode', 'SJIS-win' ), 'UTF-8' ) );
+		print( mb_convert_encoding( $line, apply_filters( 'usces_filter_output_csv_encode', 'SJIS-win' ), 'UTF-8' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV data for file download, not HTML.
 		exit();
 	}
 
@@ -2567,7 +2567,7 @@ class USCES_DATALIST_UPGRADE {
 		$arr_mail_print_fields = get_option( 'usces_order_mail_print_fields' );
 		foreach ( $arr_mail_print_fields as $key => $value ) {
 			$checked = usces_checked( $chk_pro, $key, 'return' );
-			echo '<label for="chk_pro[' . $key . ']"><input type="checkbox" class="check_pro" id="chk_pro[' . $key . ']" value="' . $key . '"' . $checked . ' />' . esc_attr( $value['label'] ) . '</label>' . "\n";
+			echo '<label for="chk_pro[' . esc_attr( $key ) . ']"><input type="checkbox" class="check_pro" id="chk_pro[' . esc_attr( $key ) . ']" value="' . esc_attr( $key ) . '"' . $checked . ' />' . esc_attr( $value['label'] ) . '</label>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $checked is the return value of checked().
 		}
 	}
 
@@ -2580,7 +2580,7 @@ class USCES_DATALIST_UPGRADE {
 		$arr_mail_print_fields = get_option( 'usces_order_mail_print_fields' );
 		foreach ( $arr_mail_print_fields as $key => $value ) {
 			$checked = usces_checked( $chk_ord, $key, 'return' );
-			echo '<label for="chk_ord[' . $key . ']"><input type="checkbox" class="check_order" id="chk_ord[' . $key . ']" value="' . $key . '"' . $checked . ' />' . esc_attr( $value['label'] ) . '</label>' . "\n";
+			echo '<label for="chk_ord[' . esc_attr( $key ) . ']"><input type="checkbox" class="check_order" id="chk_ord[' . esc_attr( $key ) . ']" value="' . esc_attr( $key ) . '"' . $checked . ' />' . esc_attr( $value['label'] ) . '</label>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $checked is the return value of checked().
 		}
 	}
 

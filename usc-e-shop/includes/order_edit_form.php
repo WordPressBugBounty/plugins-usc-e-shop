@@ -5,8 +5,12 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 if ( ! current_user_can( 'wel_manage_order' ) ) {
-	wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+	wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
 }
 if ( ! ( isset( $_GET['page'] ) && 'usces_ordernew' === $_GET['page'] ) ) {
 	check_admin_referer( 'order_edit', 'wc_nonce' );
@@ -255,11 +259,11 @@ if ( 'new' === $order_action ) {
 	$exopt = get_option( 'usces_ex', array() );
 	if ( isset( $exopt['system']['datalistup']['orderlist_flag'] ) && $exopt['system']['datalistup']['orderlist_flag'] ) {
 		$navibutton  = '';
-		$navibutton .= '<a href="javascript:;" class="prev-page" style="display:none"><span class="dashicons dashicons-arrow-left-alt2"></span>' . __( 'to prev page', 'usces' ) . '</a>';
-		$navibutton .= '<a href="' . admin_url( 'admin.php?page=usces_orderlist&returnList=1&wc_nonce=' . wp_create_nonce( 'order_list' ) ) . '" class="back-list"><span class="dashicons dashicons-list-view"></span>' . __( 'to order list', 'usces' ) . '</a>';
-		$navibutton .= '<a href="javascript:;" class="next-page"  style="display:none">' . __( 'to next page', 'usces' ) . '<span class="dashicons dashicons-arrow-right-alt2"></span></a>';
+		$navibutton .= '<a href="javascript:;" class="prev-page" style="display:none"><span class="dashicons dashicons-arrow-left-alt2"></span>' . esc_html__( 'to prev page', 'usces' ) . '</a>';
+		$navibutton .= '<a href="' . esc_url( admin_url( 'admin.php?page=usces_orderlist&returnList=1&wc_nonce=' . wp_create_nonce( 'order_list' ) ) ) . '" class="back-list"><span class="dashicons dashicons-list-view"></span>' . esc_html__( 'to order list', 'usces' ) . '</a>';
+		$navibutton .= '<a href="javascript:;" class="next-page"  style="display:none">' . esc_html__( 'to next page', 'usces' ) . '<span class="dashicons dashicons-arrow-right-alt2"></span></a>';
 	} else {
-		$navibutton = '<a href="' . admin_url( 'admin.php?page=usces_orderlist&returnList=1&wc_nonce=' . wp_create_nonce( 'order_list' ) ) . '" class="back-list"><span class="dashicons dashicons-list-view"></span>' . __( 'to order list', 'usces' ) . '</a>';
+		$navibutton = '<a href="' . esc_url( admin_url( 'admin.php?page=usces_orderlist&returnList=1&wc_nonce=' . wp_create_nonce( 'order_list' ) ) ) . '" class="back-list"><span class="dashicons dashicons-list-view"></span>' . esc_html__( 'to order list', 'usces' ) . '</a>';
 	}
 
 	$order_subtotal_standard = 0;
@@ -760,7 +764,7 @@ jQuery(function($){
 			var q = $("input[name*='quant']");
 			var t = $("p[id*='sub_total']");
 			var db = $("input[name*='delButton']");
-			var sub_total = <?php echo apply_filters( 'order_edit_form_sub_total', 0, $data ); ?>;
+			var sub_total = <?php echo apply_filters( 'order_edit_form_sub_total', 0, $data ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filter returns a JavaScript value. ?>;
 			var total_full = 0;
 			var n = <?php echo wp_kses_data( $this->get_currency_decimal() ); ?>;
 
@@ -925,7 +929,7 @@ jQuery(function($){
 				//alert( 'ERROR2' );
 			});
 			return false;";
-			echo apply_filters( 'order_edit_form_recalculation_reduced', $script, $data );
+			echo apply_filters( 'order_edit_form_recalculation_reduced', $script, $data ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filter returns JavaScript code.
 		else :
 			$script = "
 			var p = $( \"input[name*='skuPrice']\" );
@@ -990,7 +994,7 @@ jQuery(function($){
 				//alert( 'ERROR2' );
 			});
 			return false;";
-			echo apply_filters( 'order_edit_form_recalculation', $script, $data );
+			echo apply_filters( 'order_edit_form_recalculation', $script, $data ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filter returns JavaScript code.
 		endif;
 		?>
 		},
@@ -1059,7 +1063,7 @@ jQuery(function($){
 			var formData = new FormData();
 			formData.append('action', 'order_item_ajax');
 			formData.append('mode', 'sendmail');
-			formData.append('wc_nonce', '<?php echo wp_create_nonce( 'wc_send_mail_order_nonce' ); ?>');
+			formData.append('wc_nonce', '<?php echo esc_js( wp_create_nonce( 'wc_send_mail_order_nonce' ) ); ?>');
 			formData.append('mailaddress', address);
 			formData.append('message', message);
 			formData.append('name', name);
@@ -1076,7 +1080,7 @@ jQuery(function($){
 			}
 			s.data = formData;
 
-			<?php echo apply_filters( 'usces_filter_sendmail_js', '' ); ?>
+			<?php echo apply_filters( 'usces_filter_sendmail_js', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filter returns JavaScript code. ?>
 
 			// add loading gif
 			var img_loading = '<div id="wrap_icon_loading"><img src="' + uscesL10n.USCES_PLUGIN_URL + 'images/loading.gif" /></div>';
@@ -1102,7 +1106,7 @@ jQuery(function($){
 					}else if(checked == 'othermail'){
 						$("input[name='check\[othermail\]']").prop( "checked", true );
 					}
-					<?php echo apply_filters( 'usces_filter_order_check_mail_js', '' ); ?>
+					<?php echo apply_filters( 'usces_filter_order_check_mail_js', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filter returns JavaScript code. ?>
 
 					$('#mailSendAlert').dialog('option', 'buttons', [
 						{
@@ -1134,7 +1138,7 @@ jQuery(function($){
 						}
 					]);
 					$('#mailSendAlert').dialog('option', 'title', 'ERROR');
-					$('#mailSendAlert fieldset').html('<p><?php _e( 'Failure in sending e-mails.', 'usces' ); ?></p>');
+					$('#mailSendAlert fieldset').html('<p><?php echo esc_js( __( 'Failure in sending e-mails.', 'usces' ) ); ?></p>');
 					$('#mailSendAlert').dialog('option', 'close', function() {
 						$(this).dialog('close');
 					});
@@ -1197,7 +1201,7 @@ jQuery(function($){
 				}else if($.trim(data) == 'receiptprint'){
 					$("input[name='check\[receiptprint\]']").prop( "checked", true );
 				}
-				<?php echo apply_filters( 'usces_filter_order_check_print_js', '' ); ?>
+				<?php echo apply_filters( 'usces_filter_order_check_print_js', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filter returns JavaScript code. ?>
 			}).fail(function( data ){ });
 			return false;
 		},
@@ -1279,7 +1283,7 @@ jQuery(function($){
 			setting.data = {
 				'action': 'usces_filter_content_wp_editor_preview',
 				'mode': 'preview_email_order_detail',
-				'wc_nonce': '<?php echo wp_create_nonce( 'wc_preview_editor_nonce' ); ?>',
+				'wc_nonce': '<?php echo esc_js( wp_create_nonce( 'wc_preview_editor_nonce' ) ); ?>',
 				'content': content,
 			};
 			$.ajax(setting).done(function(res) {
@@ -1374,7 +1378,7 @@ jQuery(function($){
 	});
 	<?php
 	do_action( 'usces_action_order_edit_page_js', $order_id, $data );
-	echo apply_filters( 'usces_filter_order_edit_page_js', '', $order_id );
+	echo apply_filters( 'usces_filter_order_edit_page_js', '', $order_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filter returns JavaScript code.
 
 	$delivery_date_select_script = "
 	$( function() {
@@ -1388,7 +1392,7 @@ jQuery(function($){
 			minDate: new Date( " . $order_yy . ', ' . $order_mm . ', ' . $order_dd . " )
 		});
 	});\n";
-	echo apply_filters( 'usces_filter_order_edit_delivery_days_select_script', $delivery_date_select_script );
+	echo apply_filters( 'usces_filter_order_edit_delivery_days_select_script', $delivery_date_select_script ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filter returns JavaScript code.
 	?>
 });
 
@@ -1505,7 +1509,7 @@ jQuery(document).ready(function($){
 	<?php
 	$nonce_url = esc_url_raw( USCES_ADMIN_URL ) . '?page=usces_orderlist&order_action=edit&wc_nonce=' . wp_create_nonce( 'order_edit' ) . '&order_id=';
 	?>
-	var sub_uri_link = '<?php echo $nonce_url; ?>';
+	var sub_uri_link = '<?php echo esc_url_raw( $nonce_url ); ?>';
 
 	welPageNav.checkShowNextprevPage( 'wel_order_current_page_ids', sub_uri_link, <?php echo esc_attr( $order_id ); ?> );
 
@@ -1574,7 +1578,7 @@ jQuery(document).ready(function($){
 		orderfunc.sumPrice( $("#order_tax") );
 	});
 	$( document ).on( "click", "input[name*='update_order_edit']", function() {
-		if( ('completion' == $("#order_taio option:selected").val() || 'continuation' == $("#order_taio option:selected").val()) && '<?php echo substr( get_date_from_gmt( gmdate( 'Y-m-d H:i:s', time() ) ), 0, 10 ); ?>' != $('#modified').val() ){
+		if( ('completion' == $("#order_taio option:selected").val() || 'continuation' == $("#order_taio option:selected").val()) && '<?php echo esc_js( substr( get_date_from_gmt( gmdate( 'Y-m-d H:i:s', time() ) ), 0, 10 ) ); ?>' != $('#modified').val() ){
 			if( confirm("<?php esc_html_e( "Are you sure you want to change to today's date Date of renovation?", 'usces' ); ?>\n<?php esc_html_e( 'Please press the cancel If you want to update without changing the modified date.', 'usces' ); ?>") ){
 				$('#up_modified').val('update');
 			}else{
@@ -1679,7 +1683,7 @@ jQuery(document).ready(function($) {
 <?php
 usces_admin_action_status();
 if ( $navibutton ) {
-	echo '<div class="edit_pagenav">' . $navibutton . '</div>';
+	echo '<div class="edit_pagenav">' . $navibutton . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML built above with escaped values.
 }
 ?>
 <div class="usces_tablenav usces_tablenav_top">
@@ -1715,7 +1719,7 @@ $chk_receiptprint   = ( isset( $ordercheck['receiptprint'] ) ) ? ' checked="chec
 <td><input name="check[nohinprint]" type="checkbox" value="nohinprint"<?php echo esc_attr( $chk_nohinprint ); ?> /><a href="#" id="nohinprint"><?php esc_html_e( 'print out Delivery Statement', 'usces' ); ?></a></td>
 <td><input name="check[billprint]" type="checkbox" value="billprint"<?php echo esc_attr( $chk_billprint ); ?> /><a href="#" id="billprint"><?php esc_html_e( 'Print Invoice', 'usces' ); ?></a></td>
 <td><input name="check[receiptprint]" type="checkbox" value="receiptprint"<?php echo esc_attr( $chk_receiptprint ); ?> /><a href="#" id="receiptprint"><?php esc_html_e( 'Print Receipt', 'usces' ); ?></a></td>
-<?php echo apply_filters( 'usces_filter_admin_ordernavi', '<td colspan="2">&nbsp;</td>', $ordercheck ); ?>
+<?php echo apply_filters( 'usces_filter_admin_ordernavi', '<td colspan="2">&nbsp;</td>', $ordercheck ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 </tr>
 <tr>
 <td colspan="12"><span style="color:#CC3300"><?php esc_html_e( "When there is any change, please press the 'change decision' before you send or print.", 'usces' ); ?></span></td>
@@ -1747,7 +1751,7 @@ $usces_referer      = ( isset( $_REQUEST['usces_referer'] ) ) ? $_REQUEST['usces
 		<td class="col1 border"><div class="rod"><?php echo esc_html( $dsp_order_deco_id ); ?></div></td>
 		<td class="col3 label border"><?php esc_html_e( 'order date', 'usces' ); ?></td>
 		<td class="col2 border"><div class="rod long"><?php echo esc_html( $dsp_order_date ); ?></div></td>
-		<td class="label border"><?php echo apply_filters( 'usces_filter_admin_modified_label', __( 'shpping date', 'usces' ) ); ?></td>
+		<td class="label border"><?php echo apply_filters( 'usces_filter_admin_modified_label', esc_html__( 'shpping date', 'usces' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered label may contain markup added by customizations. ?></td>
 		<td class="border"><div id="order_modified" class="rod long"><?php echo esc_html( $dsp_order_modified ); ?></div></td>
 	</tr>
 
@@ -1813,7 +1817,7 @@ $usces_referer      = ( isset( $_REQUEST['usces_referer'] ) ) ? $_REQUEST['usces
 						<?php
 						foreach ( (array) $this->options['delivery_method'] as $dkey => $delivery ) {
 							$selected = ( $order_delivery_method == $delivery['id'] ) ? ' selected="selected"' : '';
-							echo "\t<option value='" . esc_attr( $delivery['id'] ) . "'{$selected}>" . esc_attr( $delivery['name'] ) . "</option>\n";
+							echo "\t<option value='" . esc_attr( $delivery['id'] ) . "'{$selected}>" . esc_attr( $delivery['name'] ) . "</option>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $selected is a fixed attribute string.
 						}
 						?>
 						</select>
@@ -1823,8 +1827,8 @@ $usces_referer      = ( isset( $_REQUEST['usces_referer'] ) ) ? $_REQUEST['usces
 					<td class="label"><?php esc_html_e( 'Delivery date', 'usces' ); ?></td>
 					<td class="col1">
 						<?php
-						$delivery_days_select = '<input type="text" name="offer[delivery_date]" id="delivery_date_select" style="width:100%;" value="' . $delivery_date . '" />';
-						echo apply_filters( 'usces_filter_order_edit_delivery_days_select', $delivery_days_select, $data, $delivery_after_days, $no_preference );
+						$delivery_days_select = '<input type="text" name="offer[delivery_date]" id="delivery_date_select" style="width:100%;" value="' . esc_attr( $delivery_date ) . '" />';
+						echo apply_filters( 'usces_filter_order_edit_delivery_days_select', $delivery_days_select, $data, $delivery_after_days, $no_preference ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 						?>
 					</td>
 				</tr>
@@ -1848,13 +1852,13 @@ $usces_referer      = ( isset( $_REQUEST['usces_referer'] ) ) ? $_REQUEST['usces
 
 		<td colspan="2" rowspan="2" class="wrap_td">
 			<table border="0" cellspacing="0" class="cus_info">
-				<?php echo uesces_get_admin_addressform( 'customer', $data, $cscs_meta ); ?>
+				<?php echo uesces_get_admin_addressform( 'customer', $data, $cscs_meta ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns form HTML. ?>
 			</table>
 		</td>
 
 		<td colspan="2" rowspan="2" class="wrap_td">
 			<table border="0" cellspacing="0" class="deli_info">
-			<?php echo uesces_get_admin_addressform( 'delivery', $deli, $csde_meta ); ?>
+			<?php echo uesces_get_admin_addressform( 'delivery', $deli, $csde_meta ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns form HTML. ?>
 			</table>
 		</td>
 	</tr>
@@ -1896,15 +1900,15 @@ $usces_referer      = ( isset( $_REQUEST['usces_referer'] ) ) ? $_REQUEST['usces
 					}
 					$receiptbox = '
 					<select name="offer[receipt]">
-						<option value="noreceipt"' . $selected['noreceipt'] . '>' . $management_status['noreceipt'] . '</option>
-						<option value="receipted"' . $selected['receipted'] . '>' . $management_status['receipted'] . '</option>
-						<option value="pending"' . $selected['pending'] . '>' . $management_status['pending'] . '</option>
+						<option value="noreceipt"' . $selected['noreceipt'] . '>' . esc_html( $management_status['noreceipt'] ) . '</option>
+						<option value="receipted"' . $selected['receipted'] . '>' . esc_html( $management_status['receipted'] ) . '</option>
+						<option value="pending"' . $selected['pending'] . '>' . esc_html( $management_status['pending'] ) . '</option>
 					</select>';
 				}
 				?>
 				<tr>
-					<td class="label status" id="receiptlabel"><?php echo $receiptlabel; ?></td>
-					<td class="col1 status" id="receiptbox"><?php echo $receiptbox; ?></td>
+					<td class="label status" id="receiptlabel"><?php echo esc_html( $receiptlabel ); ?></td>
+					<td class="col1 status" id="receiptbox"><?php echo $receiptbox; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML built above with escaped values. ?></td>
 				</tr>
 				<?php
 				if ( '' != $admin ) :
@@ -2024,13 +2028,13 @@ ob_start();
 	</tr>
 	</thead>
 	<tbody id="orderitemlist">
-		<?php echo usces_get_ordercart_row( $order_id, $cart ); ?>
+		<?php echo usces_get_ordercart_row( $order_id, $cart ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns table row HTML. ?>
 	</tbody>
 		<tfoot>
 		<tr>
 			<th colspan="5" class="aright"><?php esc_html_e( 'total items', 'usces' ); ?></th>
 			<th id="item_total" class="aright">&nbsp;</th>
-			<?php echo apply_filters( 'usces_filter_ordereditform_item_total_td', '<th colspan="2">&nbsp;</th>', $order_id, $cart ); ?>
+			<?php echo apply_filters( 'usces_filter_ordereditform_item_total_td', '<th colspan="2">&nbsp;</th>', $order_id, $cart ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 		</tr>
 	<?php
 	if ( $reduced_taxrate ) :
@@ -2039,12 +2043,12 @@ ob_start();
 			$dsp_subtotal_reduced  = ( ! empty( $order_subtotal_reduced ) ) ? usces_crform( $order_subtotal_reduced, false, false, 'return', false ) : '0';
 			?>
 		<tr>
-			<th colspan="5" class="aright"><?php printf( __( 'Applies to %s%%', 'usces' ), $usces_tax->tax_rate_standard ); ?></th>
+			<th colspan="5" class="aright"><?php /* translators: %s: Tax rate. */ echo esc_html( sprintf( __( 'Applies to %s%%', 'usces' ), $usces_tax->tax_rate_standard ) ); ?></th>
 			<th id="subtotal_standard" class="aright">&nbsp;</th>
 			<th colspan="2"><input type="hidden" name="order_subtotal_standard" id="order_subtotal_standard" value="<?php echo esc_attr( $dsp_subtotal_standard ); ?>">&nbsp;</th>
 		</tr>
 		<tr>
-			<th colspan="5" class="aright"></span><?php printf( __( 'Applies to %s%%', 'usces' ), $usces_tax->tax_rate_reduced ); ?></th>
+			<th colspan="5" class="aright"></span><?php /* translators: %s: Tax rate. */ echo esc_html( sprintf( __( 'Applies to %s%%', 'usces' ), $usces_tax->tax_rate_reduced ) ); ?></th>
 			<th id="subtotal_reduced" class="aright">&nbsp;</th>
 			<th colspan="2"><input type="hidden" name="order_subtotal_reduced" id="order_subtotal_reduced" value="<?php echo esc_attr( $dsp_subtotal_reduced ); ?>">&nbsp;</th>
 		</tr>
@@ -2055,17 +2059,17 @@ ob_start();
 		$dsp_discount          = ( isset( $data['order_discount'] ) && ! empty( $data['order_discount'] ) ) ? usces_crform( $data['order_discount'], false, false, 'return', false ) : '0';
 		?>
 		<tr>
-			<td colspan="5" class="aright"><?php printf( __( 'Discount from the subtotal applies to %s%%', 'usces' ), $usces_tax->tax_rate_standard ); ?></td>
+			<td colspan="5" class="aright"><?php /* translators: %s: Tax rate. */ echo esc_html( sprintf( __( 'Discount from the subtotal applies to %s%%', 'usces' ), $usces_tax->tax_rate_standard ) ); ?></td>
 			<td class="aright"><input name="order_discount_standard" id="order_discount_standard" type="text" class="text price" value="<?php echo esc_attr( $dsp_discount_standard ); ?>" /></td>
 			<td colspan="2"><?php esc_html_e( 'Discounted amount should be shown by -(Minus)', 'usces' ); ?>&nbsp;</td>
 		</tr>
 		<tr>
-			<td colspan="5" class="aright"><?php printf( __( 'Discount from the subtotal applies to %s%%', 'usces' ), $usces_tax->tax_rate_reduced ); ?></td>
+			<td colspan="5" class="aright"><?php /* translators: %s: Tax rate. */ echo esc_html( sprintf( __( 'Discount from the subtotal applies to %s%%', 'usces' ), $usces_tax->tax_rate_reduced ) ); ?></td>
 			<td class="aright"><input name="order_discount_reduced" id="order_discount_reduced" type="text" class="text price" value="<?php echo esc_attr( $dsp_discount_reduced ); ?>" /></td>
 			<td colspan="2"><?php esc_html_e( 'Discounted amount should be shown by -(Minus)', 'usces' ); ?>&nbsp;</td>
 		</tr>
 		<tr>
-			<td colspan="5" class="aright"><?php echo apply_filters( 'usces_confirm_discount_label', __( 'Discount', 'usces' ), $order_id ); ?></td>
+			<td colspan="5" class="aright"><?php echo apply_filters( 'usces_confirm_discount_label', esc_html__( 'Discount', 'usces' ), $order_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered label may contain markup added by customizations. ?></td>
 			<td class="aright"><input name="offer[discount]" id="order_discount" class="text price" type="text" value="<?php echo esc_attr( $dsp_discount ); ?>" readonly /></td>
 			<td colspan="2">&nbsp;</td>
 		</tr>
@@ -2074,7 +2078,7 @@ ob_start();
 		$dsp_discount = ( isset( $data['order_discount'] ) && ! empty( $data['order_discount'] ) ) ? usces_crform( $data['order_discount'], false, false, 'return', false ) : '0';
 		?>
 		<tr>
-			<td colspan="5" class="aright"><?php echo apply_filters( 'usces_confirm_discount_label', __( 'Campaign discount', 'usces' ), $order_id ); ?></td>
+			<td colspan="5" class="aright"><?php echo apply_filters( 'usces_confirm_discount_label', esc_html__( 'Campaign discount', 'usces' ), $order_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered label may contain markup added by customizations. ?></td>
 			<td class="aright"><input name="offer[discount]" id="order_discount" class="text price" type="text" value="<?php echo esc_attr( $dsp_discount ); ?>" /></td>
 			<td colspan="2"><?php esc_html_e( 'Discounted amount should be shown by -(Minus)', 'usces' ); ?>&nbsp;</td>
 		</tr>
@@ -2095,12 +2099,12 @@ ob_start();
 			$dsp_tax          = ( isset( $data['order_tax'] ) && ! empty( $data['order_tax'] ) ) ? usces_crform( $data['order_tax'], false, false, 'return', false ) : '0';
 			?>
 		<tr>
-			<td colspan="5" class="aright"><?php printf( __( '%s%% consumption tax', 'usces' ), $usces_tax->tax_rate_standard ); ?><span id="include_tax_standard"><?php echo esc_html( $include_tax_standard ); ?></span></td>
+			<td colspan="5" class="aright"><?php /* translators: %s: Tax rate. */ echo esc_html( sprintf( __( '%s%% consumption tax', 'usces' ), $usces_tax->tax_rate_standard ) ); ?><span id="include_tax_standard"><?php echo esc_html( $include_tax_standard ); ?></span></td>
 			<td class="aright"><input name="order_tax_standard" id="order_tax_standard" type="text" class="text price" value="<?php echo esc_attr( $dsp_tax_standard ); ?>"<?php echo esc_html( $tax_readonly ); ?> /></td>
 			<td colspan="2"><?php echo esc_html( $msg_notice ); ?>&nbsp;</td>
 		</tr>
 		<tr>
-			<td colspan="5" class="aright"><?php printf( __( '%s%% consumption tax', 'usces' ), $usces_tax->tax_rate_reduced ); ?><span id="include_tax_reduced"><?php echo esc_html( $include_tax_reduced ); ?></span></td>
+			<td colspan="5" class="aright"><?php /* translators: %s: Tax rate. */ echo esc_html( sprintf( __( '%s%% consumption tax', 'usces' ), $usces_tax->tax_rate_reduced ) ); ?><span id="include_tax_reduced"><?php echo esc_html( $include_tax_reduced ); ?></span></td>
 			<td class="aright"><input name="order_tax_reduced" id="order_tax_reduced" type="text" class="text price" value="<?php echo esc_attr( $dsp_tax_reduced ); ?>"<?php echo esc_html( $tax_readonly ); ?> /></td>
 			<td colspan="2"><?php echo esc_html( $msg_notice ); ?>&nbsp;</td>
 		</tr>
@@ -2132,7 +2136,7 @@ ob_start();
 			<td colspan="2"><?php esc_html_e( 'It will be not caluculated automatically.', 'usces' ); ?>&nbsp;</td>
 		</tr>
 		<tr>
-			<td colspan="5" class="aright"><?php echo apply_filters( 'usces_filter_cod_label', __( 'COD fee', 'usces' ), $order_id ); ?></td>
+			<td colspan="5" class="aright"><?php echo apply_filters( 'usces_filter_cod_label', esc_html__( 'COD fee', 'usces' ), $order_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered label may contain markup added by customizations. ?></td>
 			<td class="aright"><input name="offer[cod_fee]" id="order_cod_fee" class="text price" type="text" value="<?php echo esc_attr( $dsp_cod_fee ); ?>" /></td>
 			<td colspan="2"><?php esc_html_e( 'It will be not caluculated automatically.', 'usces' ); ?>&nbsp;</td>
 		</tr>
@@ -2152,12 +2156,12 @@ ob_start();
 			$dsp_tax          = ( isset( $data['order_tax'] ) && ! empty( $data['order_tax'] ) ) ? usces_crform( $data['order_tax'], false, false, 'return', false ) : '0';
 			?>
 		<tr>
-			<td colspan="5" class="aright"><?php printf( __( '%s%% consumption tax', 'usces' ), $usces_tax->tax_rate_standard ); ?><span id="include_tax_standard"><?php echo esc_html( $include_tax_standard ); ?></span></td>
+			<td colspan="5" class="aright"><?php /* translators: %s: Tax rate. */ echo esc_html( sprintf( __( '%s%% consumption tax', 'usces' ), $usces_tax->tax_rate_standard ) ); ?><span id="include_tax_standard"><?php echo esc_html( $include_tax_standard ); ?></span></td>
 			<td class="aright"><input name="order_tax_standard" id="order_tax_standard" type="text" class="text price" value="<?php echo esc_attr( $dsp_tax_standard ); ?>"<?php echo esc_html( $tax_readonly ); ?> /></td>
 			<td colspan="2"><?php echo esc_html( $msg_notice ); ?>&nbsp;</td>
 		</tr>
 		<tr>
-			<td colspan="5" class="aright"><?php printf( __( '%s%% consumption tax', 'usces' ), $usces_tax->tax_rate_reduced ); ?><span id="include_tax_reduced"><?php echo esc_html( $include_tax_reduced ); ?></span></td>
+			<td colspan="5" class="aright"><?php /* translators: %s: Tax rate. */ echo esc_html( sprintf( __( '%s%% consumption tax', 'usces' ), $usces_tax->tax_rate_reduced ) ); ?><span id="include_tax_reduced"><?php echo esc_html( $include_tax_reduced ); ?></span></td>
 			<td class="aright"><input name="order_tax_reduced" id="order_tax_reduced" type="text" class="text price" value="<?php echo esc_attr( $dsp_tax_reduced ); ?>"<?php echo esc_html( $tax_readonly ); ?> /></td>
 			<td colspan="2"><?php echo esc_html( $msg_notice ); ?>&nbsp;</td>
 		</tr>
@@ -2195,12 +2199,12 @@ ob_start();
 		$dsp_subtotal_reduced  = ( ! empty( $order_subtotal_reduced ) ) ? usces_crform( $order_subtotal_reduced, false, false, 'return', false ) : '0';
 		?>
 		<tr>
-			<th colspan="5" class="aright"><?php printf( __( 'Applies to %s%%', 'usces' ), $usces_tax->tax_rate_standard ); ?></th>
+			<th colspan="5" class="aright"><?php /* translators: %s: Tax rate. */ echo esc_html( sprintf( __( 'Applies to %s%%', 'usces' ), $usces_tax->tax_rate_standard ) ); ?></th>
 			<th id="subtotal_standard" class="aright">&nbsp;</th>
 			<th colspan="2"><input type="hidden" name="order_subtotal_standard" id="order_subtotal_standard" value="<?php echo esc_attr( $dsp_subtotal_standard ); ?>">&nbsp;</th>
 		</tr>
 		<tr>
-			<th colspan="5" class="aright"></span><?php printf( __( 'Applies to %s%%', 'usces' ), $usces_tax->tax_rate_reduced ); ?></th>
+			<th colspan="5" class="aright"></span><?php /* translators: %s: Tax rate. */ echo esc_html( sprintf( __( 'Applies to %s%%', 'usces' ), $usces_tax->tax_rate_reduced ) ); ?></th>
 			<th id="subtotal_reduced" class="aright">&nbsp;</th>
 			<th colspan="2"><input type="hidden" name="order_subtotal_reduced" id="order_subtotal_reduced" value="<?php echo esc_attr( $dsp_subtotal_reduced ); ?>">&nbsp;</th>
 		</tr>
@@ -2217,7 +2221,7 @@ ob_start();
 <?php
 $cart_table = ob_get_contents();
 ob_end_clean();
-echo apply_filters( 'usces_filter_ordereditform_carttable', $cart_table, $filter_args );
+echo apply_filters( 'usces_filter_ordereditform_carttable', $cart_table, $filter_args ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 ?>
 </div>
 <?php
@@ -2282,11 +2286,11 @@ endif;
 				<?php
 				if ( $this->options['email_attach_file_size'] > 0 ) {
 					esc_html_e( 'Maximum size of email attachment', 'usces' );
-					echo ': ' . $this->options['email_attach_file_size'] . 'MB. ';
+					echo ': ' . esc_html( $this->options['email_attach_file_size'] ) . 'MB. ';
 				}
 				if ( ! empty( $email_attach_file_extension ) ) {
 					esc_html_e( 'File extension support', 'usces' );
-					echo ' (' . implode( ',', $email_attach_file_extension ) . ')';
+					echo ' (' . esc_html( implode( ',', $email_attach_file_extension ) ) . ')';
 				}
 				?>
 			</div>

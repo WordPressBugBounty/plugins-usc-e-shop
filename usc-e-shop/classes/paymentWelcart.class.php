@@ -4411,7 +4411,7 @@ jQuery(document).ready( function( $ ) {
 				( $usces->is_member_page( $_SERVER['REQUEST_URI'] ) && ( 'member_register_settlement' === filter_input( INPUT_GET, 'usces_page', FILTER_DEFAULT ) || 'member_update_settlement' === filter_input( INPUT_GET, 'usces_page', FILTER_DEFAULT ) ) ) ) :
 				$acting_opts = $this->get_acting_settings();
 				if ( isset( $acting_opts['card_activate'] ) && 'token' === $acting_opts['card_activate'] ) :
-					?>
+					// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- The WelcartPay token script must be loaded from the payment provider's URL set in the settings. ?>
 <script type="text/javascript" src="<?php echo esc_attr( $acting_opts['api_token'] ); ?>?k_TokenNinsyoCode=<?php echo esc_attr( $acting_opts['token_code'] ); ?>" callBackFunc="setToken" class="spsvToken"></script>
 					<?php
 				endif;
@@ -4889,7 +4889,7 @@ jQuery.event.add( window, "load", function() {
 		$mail_header = __( 'Your credit card information has been updated on the membership page.', 'usces' ) . "\r\n\r\n";
 		// $mail_footer = $mail_data['footer']['thankyou'];
 		$mail_footer = get_option( 'blogname' ) . "\r\n";
-		$name        = usces_localized_name( $member['name1'], $member['name2'], 'return' );
+		$name        = usces_mail_text_value( usces_localized_name( $member['name1'], $member['name2'], 'return' ) );
 
 		$message  = '--------------------------------' . "\r\n";
 		$message .= __( 'Member ID', 'usces' ) . ' : ' . $member['ID'] . "\r\n";
@@ -4928,7 +4928,7 @@ jQuery.event.add( window, "load", function() {
 		}
 		$admin_message .=
 			"\r\n----------------------------------------------------\r\n" .
-			'REMOTE_ADDR : ' . $_SERVER['REMOTE_ADDR'] .
+			'REMOTE_ADDR : ' . ( isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '' ) .
 			"\r\n----------------------------------------------------\r\n";
 
 		$admin_para = array(
@@ -5564,7 +5564,7 @@ jQuery.event.add( window, "load", function() {
 
 				$exp   = mktime( 0, 0, 0, $expmm, 1, $expyy );
 				$limit = date_i18n( __( 'F, Y' ), $exp );
-				$name  = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+				$name  = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 
 				$message  = __( 'Member ID', 'dlseller' ) . ' : ' . $member_id . "\n";
 				$message .= __( 'Contractor name', 'dlseller' ) . ' : ' . sprintf( _x( '%s', 'honorific', 'usces' ), $name ) . "\n\n\n";
@@ -5758,7 +5758,7 @@ jQuery.event.add( window, "load", function() {
 		if ( 'on' === $acting_opts['auto_settlement_mail'] ) {
 			$subject     = apply_filters( 'usces_filter_escott_auto_settlement_mail_subject', __( 'Announcement of automatic continuing charging process', 'usces' ), $member_id, $order_id, $order_data, $response_data, $continue_data );
 			$member_info = $usces->get_member_info( $member_id );
-			$name        = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+			$name        = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 			$mail_data   = usces_mail_data();
 			$mail_header = '';
 			if ( isset( $usces->options['put_customer_name'] ) && 1 === (int) $usces->options['put_customer_name'] ) {
@@ -5808,7 +5808,7 @@ jQuery.event.add( window, "load", function() {
 		if ( 'on' === $acting_opts['auto_settlement_mail'] ) {
 			$subject     = apply_filters( 'usces_filter_escott_auto_settlement_error_mail_subject', __( 'Announcement of automatic continuing charging process', 'usces' ), $member_id, $order_id, $order_data, $response_data, $continue_data );
 			$member_info = $usces->get_member_info( $member_id );
-			$name        = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+			$name        = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 			$mail_data   = usces_mail_data();
 			$mail_header = '';
 			if ( isset( $usces->options['put_customer_name'] ) && 1 === (int) $usces->options['put_customer_name'] ) {
@@ -5858,7 +5858,7 @@ jQuery.event.add( window, "load", function() {
 			$message = $this->auto_settlement_message_htmlbody( $member_id, $order_id, $order_data, $response_data, $continue_data );
 		} else {
 			$member_info     = $usces->get_member_info( $member_id );
-			$name            = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+			$name            = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 			$contracted_date = ( isset( $continue_data['contractedday'] ) ) ? $continue_data['contractedday'] : '';
 			$charged_date    = ( isset( $continue_data['chargedday'] ) ) ? $continue_data['chargedday'] : '';
 
@@ -5892,7 +5892,7 @@ jQuery.event.add( window, "load", function() {
 						}
 					}
 				}
-				$message .= $optstr;
+				$message .= usces_mail_text_value( $optstr );
 			}
 
 			$message .= __( 'Settlement amount', 'usces' ) . ' : ' . usces_crform( $continue_data['price'], true, false, 'return' ) . "\r\n";
@@ -5951,7 +5951,7 @@ jQuery.event.add( window, "load", function() {
 		global $usces;
 
 		$member_info     = $usces->get_member_info( $member_id );
-		$name            = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+		$name            = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 		$contracted_date = ( isset( $continue_data['contractedday'] ) ) ? $continue_data['contractedday'] : '';
 		$charged_date    = ( isset( $continue_data['chargedday'] ) ) ? $continue_data['chargedday'] : '';
 
@@ -6007,7 +6007,7 @@ jQuery.event.add( window, "load", function() {
 					}
 				}
 			}
-			$message .= $optstr;
+			$message .= usces_mail_text_value( $optstr );
 		}
 		$message .= '</td></tr>';
 
@@ -6931,7 +6931,7 @@ jQuery.event.add( window, "load", function() {
 			}
 
 			$new_filename = base64_encode( $fname . '_' . time() . '.' . $fext );
-			if ( ! move_uploaded_file( $_FILES['atodene_upcsv']['tmp_name'], $path . $new_filename ) ) {
+			if ( ! move_uploaded_file( $_FILES['atodene_upcsv']['tmp_name'], $path . $new_filename ) ) { // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found -- Stores the uploaded ATODENE result CSV for the import that follows.
 				$message = __( 'The file was not stored.', 'usces' ) . $_FILES['atodene_upcsv']['name'];
 				wp_redirect(
 					add_query_arg(
@@ -7444,7 +7444,7 @@ jQuery.event.add( window, "load", function() {
 		define( 'COL_BILLING_METHOD', 4 ); /* 請求書送付方法(別送/同梱) */
 		define( 'COL_RESULTS', 5 ); /* 与信審査結果(OK/NG/保留/審査中) */
 
-		if ( ! ( $fpo = fopen( $path . $file_name, 'r' ) ) ) {
+		if ( ! ( $fpo = fopen( $path . $file_name, 'r' ) ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Reads the uploaded ATODENE result CSV line by line.
 			$res['status']  = 'error';
 			$res['message'] = __( 'A file does not open.', 'usces' ) . esc_html( $decode_filename );
 			return $res;
@@ -7468,7 +7468,7 @@ jQuery.event.add( window, "load", function() {
 			}
 			$orglines[] = str_replace( '"', '', $temp );
 		}
-		fclose( $fpo );
+		fclose( $fpo ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the uploaded ATODENE result CSV.
 
 		foreach ( $orglines as $sjisline ) {
 			$line = mb_convert_encoding( $sjisline, 'UTF-8', 'SJIS' );

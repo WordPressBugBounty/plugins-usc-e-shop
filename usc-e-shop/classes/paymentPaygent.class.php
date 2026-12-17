@@ -8,6 +8,10 @@
  * @since    2.2.6
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 require_once USCES_PLUGIN_DIR . '/classes/pageant.config.php';
 require_once USCES_PLUGIN_DIR . '/classes/paymentPaygent.module.class.php';
 
@@ -389,14 +393,14 @@ class PAYGENT_SETTLEMENT {
 			return true;
 		}
 
-		if ( ! is_writable( $dir ) || ! $this->has_certificate_file( $dir ) ) {
+		if ( ! is_writable( $dir ) || ! $this->has_certificate_file( $dir ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Checks the certificate directory set by the shop owner before writing the protection file.
 			return false;
 		}
 
 		$content  = "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n";
 		$content .= "<IfModule !mod_authz_core.c>\n\tOrder deny,allow\n\tDeny from all\n</IfModule>\n";
 
-		return ( false !== file_put_contents( $htaccess, $content ) );
+		return ( false !== file_put_contents( $htaccess, $content ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Writes a .htaccess that blocks web access to the certificate directory.
 	}
 
 	/**
@@ -1691,7 +1695,7 @@ jQuery( document ).ready( function( $ ) {
 					$data['file_exists'] = 1;
 				}
 			}
-			$data['status'] = ( is_writable( $certificate_path ) ) ? 'OK' : '証明書ファイルパスのディレクトリに書き込み権限がありません';
+			$data['status'] = ( is_writable( $certificate_path ) ) ? 'OK' : '証明書ファイルパスのディレクトリに書き込み権限がありません'; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Reports on the settings screen whether the certificate directory is writable.
 		}
 		wp_send_json( $data );
 	}
@@ -1732,7 +1736,7 @@ jQuery( document ).ready( function( $ ) {
 			} else {
 				$this->protect_certificate_dir( $acting_opts['certificate_path'] );
 				$filename = sanitize_file_name( $upfile['name'] );
-				$res      = move_uploaded_file( $upfile['tmp_name'], $acting_opts['certificate_path'] . '/' . $filename );
+				$res      = move_uploaded_file( $upfile['tmp_name'], $acting_opts['certificate_path'] . '/' . $filename ); // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found -- Stores the client certificate in the directory set by the shop owner; wp_handle_upload() can only store files in the uploads directory.
 				if ( $res ) {
 					$data['status'] = 'OK';
 				} else {
@@ -4709,7 +4713,7 @@ jQuery( document ).ready( function( $ ) {
 			if ( $fp ) {
 				$data     = array();
 				$response = array();
-				fwrite( $fp, $header );
+				fwrite( $fp, $header ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes to the TLS socket opened by stream_socket_client(), not to a file.
 				while ( ! feof( $fp ) ) {
 					$line = fgets( $fp, 1024 );
 					if ( false !== strpos( $line, 'result' ) ) {
@@ -4746,7 +4750,7 @@ jQuery( document ).ready( function( $ ) {
 					}
 					$response[] = $line;
 				}
-				fclose( $fp );
+				fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the TLS socket, not a file.
 
 				if ( 0 == $data['result'] && ! empty( $data['url'] ) ) {
 					wp_redirect( $data['url'] );
@@ -5625,7 +5629,7 @@ jQuery( document ).ready( function( $ ) {
 			( $usces->is_member_page( $_SERVER['REQUEST_URI'] ) && ( isset( $_GET['usces_page'] ) && ( 'member_register_settlement' == wp_unslash( $_GET['usces_page'] ) || 'member_update_settlement' == wp_unslash( $_GET['usces_page'] ) ) ) ) ) :
 			// if ( $this->is_activate_card( 'module' ) ) :
 				$acting_opts = $this->get_acting_settings();
-				?>
+				// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- The Paygent token script must be loaded from the payment provider's URL set in the settings. ?>
 <script type="text/javascript" src="<?php echo esc_url( $acting_opts['token_url'] ); ?>" charset="UTF-8"></script>
 				<?php
 			// endif;
@@ -5864,7 +5868,7 @@ jQuery( document ).ready( function( $ ) {
 				} else {
 					$tax = '0' . "\n";
 				}
-				?>
+				// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- The Paidy checkout script must be loaded from Paidy. ?>
 <script type="text/javascript" src="https://apps.paidy.com/"></script>
 <script type="text/javascript">
 var config = {
@@ -6738,7 +6742,7 @@ jQuery.event.add( window, "load", function() {
 		$subject     = apply_filters( 'usces_filter_send_update_settlement_mail_subject', __( 'Confirmation of credit card update', 'usces' ), $member );
 		$mail_header = __( 'Your credit card information has been updated on the membership page.', 'usces' ) . "\r\n\r\n";
 		$mail_footer = get_option( 'blogname' ) . "\r\n";
-		$name        = usces_localized_name( $member['name1'], $member['name2'], 'return' );
+		$name        = usces_mail_text_value( usces_localized_name( $member['name1'], $member['name2'], 'return' ) );
 
 		$message  = '--------------------------------' . "\r\n";
 		$message .= __( 'Member ID', 'usces' ) . ' : ' . $member['ID'] . "\r\n";
@@ -6777,7 +6781,7 @@ jQuery.event.add( window, "load", function() {
 		}
 		$admin_message .=
 			"\r\n----------------------------------------------------\r\n" .
-			'REMOTE_ADDR : ' . $_SERVER['REMOTE_ADDR'] .
+			'REMOTE_ADDR : ' . ( isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '' ) .
 			"\r\n----------------------------------------------------\r\n";
 
 		$admin_para = array(
@@ -7495,7 +7499,7 @@ jQuery.event.add( window, "load", function() {
 		if ( 'on' == $acting_opts['auto_settlement_mail'] ) {
 			$subject     = apply_filters( 'usces_filter_paygent_auto_settlement_mail_subject', __( 'Announcement of automatic continuing charging process', 'usces' ), $member_id, $order_id, $order_data, $data, $continue_data );
 			$member_info = $usces->get_member_info( $member_id );
-			$name        = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+			$name        = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 			$mail_data   = usces_mail_data();
 			$mail_header = '';
 			if ( isset( $usces->options['put_customer_name'] ) && 1 === (int) $usces->options['put_customer_name'] ) {
@@ -7545,7 +7549,7 @@ jQuery.event.add( window, "load", function() {
 		if ( 'on' == $acting_opts['auto_settlement_mail'] ) {
 			$subject     = apply_filters( 'usces_filter_paygent_auto_settlement_error_mail_subject', __( 'Announcement of automatic continuing charging process', 'usces' ), $member_id, $order_id, $order_data, $data, $continue_data );
 			$member_info = $usces->get_member_info( $member_id );
-			$name        = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+			$name        = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 			$mail_data   = usces_mail_data();
 			$mail_header = '';
 			if ( isset( $usces->options['put_customer_name'] ) && 1 === (int) $usces->options['put_customer_name'] ) {
@@ -7592,7 +7596,7 @@ jQuery.event.add( window, "load", function() {
 		global $usces;
 
 		$member_info     = $usces->get_member_info( $member_id );
-		$name            = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+		$name            = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 		$contracted_date = ( isset( $continue_data['contractedday'] ) ) ? $continue_data['contractedday'] : '';
 		$charged_date    = ( isset( $continue_data['chargedday'] ) ) ? $continue_data['chargedday'] : '';
 
@@ -7651,7 +7655,7 @@ jQuery.event.add( window, "load", function() {
 						}
 					}
 				}
-				$message .= $optstr;
+				$message .= usces_mail_text_value( $optstr );
 			}
 			$message .= '</td></tr>';
 
@@ -7734,7 +7738,7 @@ jQuery.event.add( window, "load", function() {
 						}
 					}
 				}
-				$message .= $optstr;
+				$message .= usces_mail_text_value( $optstr );
 			}
 
 			$message .= __( 'Settlement amount', 'usces' ) . ' : ' . usces_crform( $continue_data['price'], true, false, 'return' ) . "\r\n";

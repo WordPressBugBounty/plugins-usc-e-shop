@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Restore the order data saved on the confirmation page into the session, for a settlement return or notice without the shopper's session.
  *
@@ -2533,7 +2537,7 @@ function usces_check_acting_return_duplicate( $results = array(), &$trans_id = n
 	}
 	$order_id = usces_get_order_id_by_trans_id( $trans_id );
 	if ( isset( $_SERVER['REMOTE_ADDR'] ) ) {
-		$_REQUEST['remote_addr'] = $_SERVER['REMOTE_ADDR'];
+		$_REQUEST['remote_addr'] = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) );
 	}
 	if ( isset( $_SERVER['HTTP_USER_AGENT'] ) ) {
 		$_REQUEST['user_agent'] = $_SERVER['HTTP_USER_AGENT'];
@@ -2631,7 +2635,7 @@ function usces_setup_cod_ajax() {
 
 	// Check user capability.
 	if ( ! current_user_can( 'wel_manage_setting' ) ) {
-		wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'usces' ), 403 );
+		wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ), 403 );
 	}
 
 	$usces->options = get_option( 'usces' );
@@ -2693,9 +2697,9 @@ function usces_setup_cod_ajax() {
 		$r = 'success';
 		update_option( 'usces', $usces->options );
 	} else {
-		$r = '<span style="color:red;">' . $message . '</span>';
+		$r = '<span style="color:red;">' . esc_html( $message ) . '</span>';
 	}
-	die( $r );
+	die( $r ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The message is escaped above.
 }
 
 function usces_get_order_acting_data( $rand ) {
@@ -3269,7 +3273,7 @@ function uesces_get_admin_addressform( $type, $data, $customdata, $out = 'return
 	if ( 'return' === $out ) {
 		return $res;
 	} else {
-		echo $res; // no escape due to filter.
+		echo $res; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -3327,8 +3331,53 @@ function usces_pref_select( $type, $values, $out = 'return' ) {
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
+}
+
+/**
+ * Whether the country is one of the target markets.
+ *
+ * @param string $country Country code.
+ * @return bool
+ */
+function usces_is_valid_country( $country ) {
+	global $usces;
+
+	$target_market = isset( $usces->options['system']['target_market'] ) ? (array) $usces->options['system']['target_market'] : array();
+	return in_array( $country, $target_market, true );
+}
+
+/**
+ * Whether the prefecture is in the state list of the country.
+ * A country without a state list, or with a free-input state list ( 'whole' ), accepts any value.
+ *
+ * @param string $pref    Prefecture.
+ * @param string $country Country code.
+ * @return bool
+ */
+function usces_is_valid_pref( $pref, $country ) {
+	$states = get_usces_states( $country );
+	if ( ! is_array( $states ) || count( $states ) < 2 ) {
+		$valid = true;
+	} else {
+		$states = array_values( $states );
+		if ( 'whole' === strtolower( trim( $states[1] ) ) ) {
+			$valid = true;
+		} else {
+			array_shift( $states );
+			$valid = is_scalar( $pref ) && in_array( esc_html( trim( (string) $pref ) ), $states, true );
+		}
+	}
+
+	/**
+	 * Filters whether the prefecture is accepted for the country.
+	 *
+	 * @param bool   $valid   Whether the prefecture is in the state list of the country.
+	 * @param string $pref    Prefecture.
+	 * @param string $country Country code.
+	 */
+	return (bool) apply_filters( 'usces_filter_is_valid_pref', $valid, $pref, $country );
 }
 
 function usces_is_tax_display() {
@@ -3403,7 +3452,7 @@ function usces_get_cart_button( $out = '' ) {
 			$res .= '<input name="customerinfo" type="submit" class="to_customerinfo_button" value="' . __( ' Next ', 'usces' ) . '"' . apply_filters( 'usces_filter_cart_nextbutton', ' onclick="return uscesCart.cartNext();"' ) . ' />';
 		}
 	} else {
-		$res .= '<a href="' . get_home_url() . '" class="continue_shopping_button">' . __( 'continue shopping', 'usces' ) . '</a>&nbsp;&nbsp;';
+		$res .= '<a href="' . esc_url( get_home_url() ) . '" class="continue_shopping_button">' . __( 'continue shopping', 'usces' ) . '</a>&nbsp;&nbsp;';
 		if ( usces_is_cart() ) {
 			$res .= '<input name="customerinfo" type="submit" class="to_customerinfo_button" value="' . __( ' Next ', 'usces' ) . '"' . apply_filters( 'usces_filter_cart_nextbutton', NULL ) . ' />';
 		}
@@ -3413,7 +3462,7 @@ function usces_get_cart_button( $out = '' ) {
 	if ( 'return' === $out ) {
 		return $res;
 	} else {
-		echo $res; // no escape due to filter.
+		echo $res; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -3436,7 +3485,7 @@ function usces_get_customer_button( $out = '' ) {
 	if ( 'return' === $out ) {
 		return $res;
 	} else {
-		echo $res; // no escape due to filter.
+		echo $res; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -3449,7 +3498,7 @@ function usces_delivery_secure_form( $out = '' ) {
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -3476,7 +3525,7 @@ function usces_delivery_info_scripts() {
 			include USCES_PLUGIN_DIR . '/includes/delivery_info_script.php';
 		}
 	}
-	echo $html; // no escape due to filter.
+	echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 }
 
 function usces_get_entries() {
@@ -3561,7 +3610,7 @@ function usces_completion_settlement( $out ='' ) {
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -3574,7 +3623,7 @@ function usces_purchase_button( $out ='' ) {
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -3593,7 +3642,7 @@ function uesces_get_error_settlement( $out = '' ) {
 	if ( 'return' === $out ) {
 		return $res;
 	} else {
-		echo $res; // no escape due to filter.
+		echo $res; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -3978,7 +4027,7 @@ function usces_get_send_out_date() {
 }
 
 function usces_action_footer_comment() {
-	echo "<!-- Welcart version : v" . USCES_VERSION . " -->\n";
+	echo '<!-- Welcart version : v' . esc_html( USCES_VERSION ) . " -->\n";
 }
 
 function usces_set_acting_notification_time( $key ) {
@@ -4477,7 +4526,7 @@ function usces_make_option_field( $materials, $cart ) {
 	$field .= '</ul>' . "\n";
 	$field .= '</div>' . "\n";
 
-	echo apply_filters( 'usces_filter_order_edit_form_row', $field, $cart, $materials );
+	echo apply_filters( 'usces_filter_order_edit_form_row', $field, $cart, $materials ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 }
 
 function usces_get_itemOption( $field_data, $materials, $label = '#default#' ) {
@@ -4922,7 +4971,7 @@ function usces_get_ordercart_row( $order_id, $cart = array() ) {
 		<td><?php wel_esc_script_e( $cart_thumbnail ); ?></td>
 		<td class="aleft">
 		<?php if ( ! empty( $item_editpage ) ) : ?><a href="<?php echo esc_url( $item_editpage ); ?>" title="<?php esc_attr_e( 'To the edit screen for this product.', 'usces' ); ?>" ><?php endif; ?>
-		<?php echo apply_filters( 'usces_filter_admin_cart_item_name', esc_html( $cartItemName ), $materials ); ?>
+		<?php echo apply_filters( 'usces_filter_admin_cart_item_name', esc_html( $cartItemName ), $materials ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 		<?php if ( ! empty( $item_editpage ) ) : ?></a><?php endif; ?>
 		<?php wel_esc_script_e( $reduced_taxrate_mark ); ?><?php do_action( 'usces_admin_order_item_name', $order_id, $i ); ?><?php usces_make_option_field( $materials, $cart ); ?></td>
 		<td><input name="skuPrice[<?php echo esc_attr( $ordercart_id ); ?>]" class="text price" type="text" value="<?php echo esc_attr( usces_crform( $skuPrice, false, false, 'return', false ) ); ?>" /><?php do_action( 'usces_admin_order_cart_after_price', $materials ); ?></td>
@@ -5078,11 +5127,16 @@ function usces_get_admin_user_level() {
 }
 
 function usces_make_lost_key() {
-	return uniqid( 'wc' , true );
+	return wp_generate_password( 32, false, false );
 }
 
 function usces_store_lostmail_key( $lost_mail, $lost_key ) {
 	global $wpdb;
+
+	// The acc_key column holds up to 50 characters.
+	if ( 50 < strlen( $lost_mail ) ) {
+		return false;
+	}
 
 	$date  = substr( current_time( 'mysql' ), 0, 10 );
 	$table = $wpdb->prefix . 'usces_access';
@@ -5095,7 +5149,8 @@ function usces_remove_lostmail_key( $lost_mail, $lost_key ) {
 	global $wpdb;
 
 	$table = $wpdb->prefix . 'usces_access';
-	$query = $wpdb->prepare( "DELETE FROM {$table} WHERE acc_key = %s AND acc_type = %s AND acc_value = %s", $lost_mail, 'lostkey', $lost_key );
+	// All keys issued to the address are removed together.
+	$query = $wpdb->prepare( "DELETE FROM {$table} WHERE acc_key = %s AND acc_type = %s", $lost_mail, 'lostkey' );
 	$res   = $wpdb->query( $query );
 	return $res;
 }
@@ -5104,7 +5159,9 @@ function usces_check_lostkey( $lost_mail, $lost_key ) {
 	global $wpdb;
 
 	$table = $wpdb->prefix . 'usces_access';
-	$query = $wpdb->prepare( "SELECT ID FROM {$table} WHERE acc_key = %s AND acc_type = %s AND acc_value = %s", $lost_mail, 'lostkey', $lost_key );
+	// A key is valid on the day it was issued and the following day.
+	$since = wp_date( 'Y-m-d', time() - DAY_IN_SECONDS );
+	$query = $wpdb->prepare( "SELECT ID FROM {$table} WHERE acc_key = %s AND acc_type = %s AND acc_value = %s AND acc_date >= %s", $lost_mail, 'lostkey', $lost_key, $since );
 	$res   = $wpdb->get_col( $query );
 	return $res;
 }
@@ -6023,7 +6080,7 @@ function usces_download_system_information() {
 
 	check_ajax_referer( 'admin_system' );
 	if ( ! current_user_can( 'wel_manage_setting' ) ) {
-		wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+		wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 	}
 
 	$filename            = 'welcart_information_' . date_i18n( 'YmdHis' ) . '.txt';
@@ -6075,7 +6132,7 @@ function usces_filter_content_wp_editor_preview() {
 	$_POST = $usces->stripslashes_deep_post( $_POST );
 
 	if ( ! current_user_can( 'wel_manage_order' ) ) { // This preview is also used in order_edit_form.
-		wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+		wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 	}
 
 	$nonce = isset( $_POST['wc_nonce'] ) ? wp_unslash( $_POST['wc_nonce'] ) : '';
@@ -6115,4 +6172,29 @@ function usces_is_fee_subject() {
 	global $usces;
 	$fee_subject = ( ! empty( $usces->options['fee_subject'] ) ) ? $usces->options['fee_subject'] : 'all';
 	return $fee_subject;
+}
+
+/**
+ * Get the IP address of the client.
+ * The value is REMOTE_ADDR unless the filter changes it.
+ *
+ * @since 2.12.11
+ * @param string $context Where the address is used.
+ * @return string IP address, or an empty string when it is not available.
+ */
+function usces_get_remote_addr( $context = '' ) {
+	$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+
+	/**
+	 * Filters the IP address of the client.
+	 *
+	 * @since 2.12.11
+	 * @param string $remote_addr IP address taken from REMOTE_ADDR.
+	 * @param string $context     Where the address is used: 'login_limit', 'inquiry_limit' or 'log'.
+	 */
+	$filtered = apply_filters( 'usces_filter_remote_addr', $remote_addr, $context );
+	if ( is_string( $filtered ) && false !== filter_var( $filtered, FILTER_VALIDATE_IP ) ) {
+		return $filtered;
+	}
+	return $remote_addr;
 }

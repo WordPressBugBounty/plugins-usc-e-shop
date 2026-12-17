@@ -901,6 +901,7 @@ class InstantPaidyDashboard {
 	 * @return bool true|false
 	 */
 	public function submit_paidy_application( $application ) {
+		// phpcs:disable WordPress.WP.AlternativeFunctions -- Sends the application to the Paidy application management server with cURL, as the other payment API requests do.
 		$url = self::BASE_API_URL . '/wp-json/paidy-management/application';
 		$ch  = curl_init();
 		curl_setopt( $ch, CURLOPT_URL, $url );
@@ -909,6 +910,7 @@ class InstantPaidyDashboard {
 		curl_setopt( $ch, CURLOPT_POSTFIELDS, $application );
 		curl_setopt( $ch, CURLOPT_RETURNTRANSFER, 1 );
 		$result = curl_exec( $ch );
+		// phpcs:enable WordPress.WP.AlternativeFunctions
 		unset( $ch );
 		$result = json_decode( $result );
 

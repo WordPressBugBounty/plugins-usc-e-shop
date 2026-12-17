@@ -62,7 +62,7 @@ class Welcart_login extends WP_Widget {
 			<input type="submit" name="member_login" id="member_loginw" value="<?php esc_attr_e( 'Log-in', 'usces' ); ?>" />
 			</p>
 			<?php
-			echo apply_filters( 'usces_filter_login_inform', null );
+			echo apply_filters( 'usces_filter_login_inform', null ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 			$noncekey = $usces->member_nonce_key( 'post_member' );
 			wp_nonce_field( $noncekey, 'wel_nonce' );
 			?>
@@ -72,7 +72,7 @@ class Welcart_login extends WP_Widget {
 			<?php
 		else :
 			?>
-			<div><?php echo sprintf( _x( '%s', 'honorific', 'usces' ), usces_the_member_name( 'return' ) ); ?></div>
+			<div><?php /* translators: %s: Member name. */ printf( esc_html_x( '%s', 'honorific', 'usces' ), usces_the_member_name( 'return' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- usces_the_member_name() returns escaped text. ?></div>
 			<?php wel_esc_script_e( usces_loginout() ); ?><br />
 			<a href="<?php echo esc_url( USCES_MEMBER_URL ); ?>" class="login_widget_mem_info_a"><?php esc_html_e( 'Membership information', 'usces' ); ?></a>
 		<?php endif; ?>
@@ -81,7 +81,7 @@ class Welcart_login extends WP_Widget {
 		<?php
 		$loginbox = ob_get_contents();
 		ob_end_clean();
-		echo apply_filters( 'usces_filter_login_widget', $loginbox, $args, $instance );
+		echo apply_filters( 'usces_filter_login_widget', $loginbox, $args, $instance ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 		?>
 
 		</li></ul>

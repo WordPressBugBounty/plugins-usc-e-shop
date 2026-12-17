@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 require_once USCES_PLUGIN_DIR . '/classes/calendar.class.php';
 
 /* cur */
@@ -482,7 +486,7 @@ ob_start();
 ?>
 <table class="form_table">
 <tr>
-	<th><?php esc_html_e( 'This month', 'usces' ); ?><br /><?php echo sprintf( __( '%2$s/%1$s', 'usces' ), esc_html( $todayyy ), esc_html( $todaymm ) ); ?></th>
+	<th><?php esc_html_e( 'This month', 'usces' ); ?><br /><?php /* translators: 1: Year, 2: Month. */ printf( esc_html__( '%2$s/%1$s', 'usces' ), esc_html( $todayyy ), esc_html( $todaymm ) ); ?></th>
 	<td>
 	<table cellspacing="0" id="calendar1" class="business-day-calendar">
 		<tr>
@@ -519,7 +523,7 @@ for ( $i = 0; $i < $cal1_row; $i++ ) :
 	<td><span class="business_days_exp_box" style="background-color:#DFFFDD">&nbsp;&nbsp;&nbsp;</span><?php esc_html_e( 'Working day', 'usces' ); ?><br /><span class="business_days_exp_box" style="background-color:#FFAA55">&nbsp;&nbsp;&nbsp;</span><?php esc_html_e( 'Holiday for Shipping Operations', 'usces' ); ?></td>
 </tr>
 <tr>
-	<th><?php esc_html_e( 'Next month', 'usces' ); ?><br /><?php echo sprintf( __( '%2$s/%1$s', 'usces' ), esc_html( $nextyy ), esc_html( $nextmm ) ); ?></th>
+	<th><?php esc_html_e( 'Next month', 'usces' ); ?><br /><?php /* translators: 1: Year, 2: Month. */ printf( esc_html__( '%2$s/%1$s', 'usces' ), esc_html( $nextyy ), esc_html( $nextmm ) ); ?></th>
 	<td>
 	<table cellspacing="0" id="calendar2" class="business-day-calendar">
 		<tr>
@@ -556,7 +560,7 @@ for ( $i = 0; $i < $cal2_row; $i++ ) :
 	<td>&nbsp;</td>
 </tr>
 <tr>
-	<th><?php esc_html_e( 'Month after next month', 'usces' ); ?><br /><?php echo sprintf( __( '%2$s/%1$s', 'usces' ), esc_html( $lateryy ), esc_html( $latermm ) ); ?></th>
+	<th><?php esc_html_e( 'Month after next month', 'usces' ); ?><br /><?php /* translators: 1: Year, 2: Month. */ printf( esc_html__( '%2$s/%1$s', 'usces' ), esc_html( $lateryy ), esc_html( $latermm ) ); ?></th>
 	<td>
 	<table cellspacing="0" id="calendar3" class="business-day-calendar">
 		<tr>
@@ -594,7 +598,7 @@ for ( $i = 0; $i < $cal3_row; $i++ ) :
 </tr>
 <!--4th-->
 <tr>
-	<th><?php echo sprintf( __( '%2$s/%1$s', 'usces' ), esc_html( $the_4th_monthyy ), esc_html( $the_4th_monthmm ) ); ?></th>
+	<th><?php /* translators: 1: Year, 2: Month. */ printf( esc_html__( '%2$s/%1$s', 'usces' ), esc_html( $the_4th_monthyy ), esc_html( $the_4th_monthmm ) ); ?></th>
 	<td>
 	<table cellspacing="0" id="calendar4" class="business-day-calendar">
 		<tr>
@@ -632,7 +636,7 @@ for ( $i = 0; $i < $cal4_row; $i++ ) :
 </tr>
 <!--5th-->
 <tr>
-	<th><?php echo sprintf( __( '%2$s/%1$s', 'usces' ), esc_html( $the_5th_monthyy ), esc_html( $the_5th_monthmm ) ); ?></th>
+	<th><?php /* translators: 1: Year, 2: Month. */ printf( esc_html__( '%2$s/%1$s', 'usces' ), esc_html( $the_5th_monthyy ), esc_html( $the_5th_monthmm ) ); ?></th>
 	<td>
 	<table cellspacing="0" id="calendar5" class="business-day-calendar">
 		<tr>
@@ -670,7 +674,7 @@ for ( $i = 0; $i < $cal5_row; $i++ ) :
 </tr>
 <!--6th-->
 <tr>
-	<th><?php echo sprintf( __( '%2$s/%1$s', 'usces' ), esc_html( $the_6th_monthyy ), esc_html( $the_6th_monthmm ) ); ?></th>
+	<th><?php /* translators: 1: Year, 2: Month. */ printf( esc_html__( '%2$s/%1$s', 'usces' ), esc_html( $the_6th_monthyy ), esc_html( $the_6th_monthmm ) ); ?></th>
 	<td>
 	<table cellspacing="0" id="calendar6" class="business-day-calendar">
 		<tr>
@@ -708,7 +712,7 @@ for ( $i = 0; $i < $cal6_row; $i++ ) :
 </tr>
 <!--7th-->
 <tr>
-	<th><?php echo sprintf( __( '%2$s/%1$s', 'usces' ), esc_html( $the_7th_monthyy ), esc_html( $the_7th_monthmm ) ); ?></th>
+	<th><?php /* translators: 1: Year, 2: Month. */ printf( esc_html__( '%2$s/%1$s', 'usces' ), esc_html( $the_7th_monthyy ), esc_html( $the_7th_monthmm ) ); ?></th>
 	<td>
 	<table cellspacing="0" id="calendar7" class="business-day-calendar">
 		<tr>
@@ -746,7 +750,7 @@ for ( $i = 0; $i < $cal7_row; $i++ ) :
 </tr>
 <!--8th-->
 <tr>
-	<th><?php echo sprintf( __( '%2$s/%1$s', 'usces' ), esc_html( $the_8th_monthyy ), esc_html( $the_8th_monthmm ) ); ?></th>
+	<th><?php /* translators: 1: Year, 2: Month. */ printf( esc_html__( '%2$s/%1$s', 'usces' ), esc_html( $the_8th_monthyy ), esc_html( $the_8th_monthmm ) ); ?></th>
 	<td>
 	<table cellspacing="0" id="calendar8" class="business-day-calendar">
 		<tr>
@@ -784,7 +788,7 @@ for ( $i = 0; $i < $cal8_row; $i++ ) :
 </tr>
 <!--9th-->
 <tr>
-	<th><?php echo sprintf( __( '%2$s/%1$s', 'usces' ), esc_html( $the_9th_monthyy ), esc_html( $the_9th_monthmm ) ); ?></th>
+	<th><?php /* translators: 1: Year, 2: Month. */ printf( esc_html__( '%2$s/%1$s', 'usces' ), esc_html( $the_9th_monthyy ), esc_html( $the_9th_monthmm ) ); ?></th>
 	<td>
 	<table cellspacing="0" id="calendar9" class="business-day-calendar">
 		<tr>
@@ -822,7 +826,7 @@ for ( $i = 0; $i < $cal9_row; $i++ ) :
 </tr>
 <!--10th-->
 <tr>
-	<th><?php echo sprintf( __( '%2$s/%1$s', 'usces' ), esc_html( $the_10th_monthyy ), esc_html( $the_10th_monthmm ) ); ?></th>
+	<th><?php /* translators: 1: Year, 2: Month. */ printf( esc_html__( '%2$s/%1$s', 'usces' ), esc_html( $the_10th_monthyy ), esc_html( $the_10th_monthmm ) ); ?></th>
 	<td>
 	<table cellspacing="0" id="calendar10" class="business-day-calendar">
 		<tr>
@@ -860,7 +864,7 @@ for ( $i = 0; $i < $cal10_row; $i++ ) :
 </tr>
 <!--11th-->
 <tr>
-	<th><?php echo sprintf( __( '%2$s/%1$s', 'usces' ), esc_html( $the_11th_monthyy ), esc_html( $the_11th_monthmm ) ); ?></th>
+	<th><?php /* translators: 1: Year, 2: Month. */ printf( esc_html__( '%2$s/%1$s', 'usces' ), esc_html( $the_11th_monthyy ), esc_html( $the_11th_monthmm ) ); ?></th>
 	<td>
 	<table cellspacing="0" id="calendar11" class="business-day-calendar">
 		<tr>
@@ -898,7 +902,7 @@ for ( $i = 0; $i < $cal11_row; $i++ ) :
 </tr>
 <!--12th-->
 <tr>
-	<th><?php echo sprintf( __( '%2$s/%1$s', 'usces' ), esc_html( $the_12th_monthyy ), esc_html( $the_12th_monthmm ) ); ?></th>
+	<th><?php /* translators: 1: Year, 2: Month. */ printf( esc_html__( '%2$s/%1$s', 'usces' ), esc_html( $the_12th_monthyy ), esc_html( $the_12th_monthmm ) ); ?></th>
 	<td>
 	<table cellspacing="0" id="calendar12" class="business-day-calendar">
 		<tr>
@@ -939,7 +943,7 @@ for ( $i = 0; $i < $cal12_row; $i++ ) :
 $html = ob_get_contents();
 ob_end_clean();
 $html = apply_filters( 'usces_filter_admin_schedule_calendar_form', $html );
-echo $html;
+echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 ?>
 <hr size="1" color="#CCCCCC" />
 <div id="ex_shipping_charge" class="explanation"></div>

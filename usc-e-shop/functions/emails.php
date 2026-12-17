@@ -114,7 +114,7 @@ function usces_order_confirm_message( $order_id ) {
 			$m_header = $mail_data['header'][ $mail_mode ];
 			if ( 1 === (int) $usces->options['put_customer_name'] ) {
 				// translators: %s: name of user.
-				$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_localized_name( trim( $data['order_name1'] ), trim( $data['order_name2'] ), 'return' ) );
+				$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $data['order_name1'] ), trim( $data['order_name2'] ), 'return' ) ) );
 				if ( false !== strpos( $m_header, '{customer_name}' ) ) {
 					$m_header = str_replace( '{customer_name}', $dear_name, $m_header );
 				} else {
@@ -141,7 +141,7 @@ function usces_order_confirm_message( $order_id ) {
 		$m_header = $mail_data['header'][ $mail_mode ];
 		if ( 1 === (int) $usces->options['put_customer_name'] ) {
 			// translators: %s: name of user.
-			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_localized_name( trim( $data['order_name1'] ), trim( $data['order_name2'] ), 'return' ) );
+			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $data['order_name1'] ), trim( $data['order_name2'] ), 'return' ) ) );
 			if ( false !== strpos( $m_header, '{customer_name}' ) ) {
 				$m_header = str_replace( '{customer_name}', $dear_name, $m_header );
 			} else {
@@ -193,7 +193,7 @@ function usces_send_ordermail( $order_id ) {
 		$m_header = apply_filters( 'usces_filter_send_order_mail_header_thankyou', $mail_data['header']['thankyou'], $data );
 		if ( 1 === (int) $usces->options['put_customer_name'] ) {
 			// translators: %s: name of user.
-			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_localized_name( trim( $data['order_name1'] ), trim( $data['order_name2'] ), 'return' ) );
+			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $data['order_name1'] ), trim( $data['order_name2'] ), 'return' ) ) );
 			if ( false !== strpos( $m_header, '{customer_name}' ) ) {
 				$m_header = str_replace( '{customer_name}', $dear_name, $m_header );
 			} else {
@@ -219,7 +219,7 @@ function usces_send_ordermail( $order_id ) {
 		$m_header = apply_filters( 'usces_filter_send_order_mail_header_thankyou', $mail_data['header']['thankyou'], $data );
 		if ( 1 === (int) $usces->options['put_customer_name'] ) {
 			// translators: %s: name of user.
-			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_localized_name( trim( $data['order_name1'] ), trim( $data['order_name2'] ), 'return' ) );
+			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $data['order_name1'] ), trim( $data['order_name2'] ), 'return' ) ) );
 			if ( false !== strpos( $m_header, '{customer_name}' ) ) {
 				$m_header = str_replace( '{customer_name}', $dear_name, $m_header );
 			} else {
@@ -272,7 +272,7 @@ function usces_send_ordermail( $order_id ) {
 		$message .= do_shortcode( wpautop( $mail_data['footer']['order'] ) );
 		$message .= '<p>';
 		$message .= '----------------------------------------------------<br>';
-		$message .= 'REMOTE_ADDR : ' . $_SERVER['REMOTE_ADDR'] . '<br>';
+		$message .= 'REMOTE_ADDR : ' . usces_get_remote_addr( 'log' ) . '<br>';
 		$message .= '----------------------------------------------------<br>';
 		$message .= '</p>';
 		$message .= '</td></tr>';
@@ -281,7 +281,7 @@ function usces_send_ordermail( $order_id ) {
 		$message = do_shortcode( $mail_data['header']['order'] ) . $msg_body
 		. $mail_data['footer']['order']
 		. "\r\n----------------------------------------------------\r\n"
-		. 'REMOTE_ADDR : ' . $_SERVER['REMOTE_ADDR']
+		. 'REMOTE_ADDR : ' . usces_get_remote_addr( 'log' )
 		. "\r\n----------------------------------------------------\r\n";
 	}
 
@@ -1476,7 +1476,7 @@ function usces_upload_file_attach( $file, $folder_move ) {
 
 		$filename = wp_unique_filename( $user_dirname, $file['name'] );
 		$filepath = $user_dirname . '/' . $filename;
-		$is_move  = move_uploaded_file( $file['tmp_name'], $filepath );
+		$is_move  = move_uploaded_file( $file['tmp_name'], $filepath ); // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found -- Stores the mail attachment in the uploads directory with a unique file name.
 		if ( $is_move ) {
 			return $filepath;
 		}
@@ -1604,7 +1604,7 @@ function usces_send_inquirymail() {
 		$message = $body_reserve . $body_manager_contents . "\r\n"
 			. "\r\n" . __( "Sender's e-mail address", 'usces' ) . ' : ' . $body_mailaddress . "\r\n"
 			. "\r\n----------------------------------------------------\r\n"
-			. 'REMOTE_ADDR : ' . $_SERVER['REMOTE_ADDR']
+			. 'REMOTE_ADDR : ' . usces_get_remote_addr( 'log' )
 			. "\r\n----------------------------------------------------\r\n";
 		$para2   = array(
 			'to_name'      => __( 'An inquiry email', 'usces' ),
@@ -1641,7 +1641,7 @@ function usces_send_regmembermail( $user ) {
 
 	$user_id = isset( $user['ID'] ) ? $user['ID'] : 0;
 	// translators: %s: name of user.
-	$name         = sprintf( _x( '%s', 'honorific', 'usces' ), usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) );
+	$name         = sprintf( _x( '%s', 'honorific', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) );
 	$mailaddress1 = isset( $user['mailaddress1'] ) ? trim( $user['mailaddress1'] ) : '';
 
 	$subject   = $mail_data['title']['membercomp'];
@@ -1665,7 +1665,7 @@ function usces_send_regmembermail( $user ) {
 		$m_header = $mail_data['header']['membercomp'];
 		if ( 1 === (int) $usces->options['put_customer_name'] ) {
 			// translators: %s: name of user.
-			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) );
+			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) );
 			if ( false !== strpos( $m_header, '{customer_name}' ) ) {
 				$m_header = str_replace( '{customer_name}', $dear_name, $m_header );
 			} else {
@@ -1690,7 +1690,7 @@ function usces_send_regmembermail( $user ) {
 		$m_header = $mail_data['header']['membercomp'];
 		if ( 1 === (int) $usces->options['put_customer_name'] ) {
 			// translators: %s: name of user.
-			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) );
+			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) );
 			if ( false !== strpos( $m_header, '{customer_name}' ) ) {
 				$m_header = str_replace( '{customer_name}', $dear_name, $m_header );
 			} else {
@@ -1836,7 +1836,7 @@ function usces_send_updmembermail( $user ) {
 
 	// $mail_data    = usces_mail_data();
 	// translators: %s: name of user.
-	$name         = sprintf( _x( '%s', 'honorific', 'usces' ), usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) );
+	$name         = sprintf( _x( '%s', 'honorific', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) );
 	$mailaddress1 = trim( $user['mailaddress1'] );
 	$subject      = apply_filters( 'usces_filter_send_updmembermail_subject', __( 'Member update processing was completed.', 'usces' ), $user );
 
@@ -1853,7 +1853,7 @@ function usces_send_updmembermail( $user ) {
 		// $message .= $mail_data['footer']['membercomp'];
 		if ( 1 === (int) $usces->options['put_customer_name'] ) {
 			// translators: %s: name of user.
-			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) );
+			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) );
 			$message   = $dear_name . "\r\n\r\n" . $message;
 		}
 		$message = apply_filters( 'usces_filter_send_updmembermail_message', $message, $user );
@@ -1914,7 +1914,7 @@ function usces_send_delmembermail( $user ) {
 
 	// $mail_data    = usces_mail_data();
 	// translators: %s: name of user.
-	$name         = sprintf( _x( '%s', 'honorific', 'usces' ), usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) );
+	$name         = sprintf( _x( '%s', 'honorific', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) );
 	$mailaddress1 = trim( $user['mailaddress1'] );
 	$subject      = apply_filters( 'usces_filter_send_delmembermail_subject', __( 'Member removal processing was completed.', 'usces' ), $user );
 
@@ -1931,7 +1931,7 @@ function usces_send_delmembermail( $user ) {
 		// $message .= $mail_data['footer']['membercomp'];
 		if ( 1 === (int) $usces->options['put_customer_name'] ) {
 			// translators: %s: name of user.
-			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) );
+			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) );
 			$message   = $dear_name . "\r\n\r\n" . $message;
 		}
 		$message = apply_filters( 'usces_filter_send_delmembermail_message', $message, $user );

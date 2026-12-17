@@ -7,6 +7,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 global $wp_version;
 
 wp_reset_vars(
@@ -169,19 +173,19 @@ switch ( $action ) {
 		$p = $post_id;
 
 		if ( empty( $post->ID ) ) {
-			wp_die( __( 'You attempted to edit an item that doesn&#8217;t exist. Perhaps it was deleted?' ) );
+			wp_die( esc_html__( 'You attempted to edit an item that doesn&#8217;t exist. Perhaps it was deleted?' ) );
 		}
 
 		if ( ! current_user_can( $post_type_object->cap->edit_post, $post_id ) ) {
-			wp_die( __( 'You are not allowed to edit this item.' ) );
+			wp_die( esc_html__( 'You are not allowed to edit this item.' ) );
 		}
 
 		if ( 'trash' == $post->post_status ) {
-			wp_die( __( 'You can&#8217;t edit this item because it is in the Trash. Please restore it and try again.' ) );
+			wp_die( esc_html__( 'You can&#8217;t edit this item because it is in the Trash. Please restore it and try again.' ) );
 		}
 
 		if ( null == $post_type_object ) {
-			wp_die( __( 'Unknown post type.' ) );
+			wp_die( esc_html__( 'Unknown post type.' ) );
 		}
 
 		$post_type = $post->post_type;
@@ -254,7 +258,7 @@ switch ( $action ) {
 		} elseif ( in_array( $_GET['post_type'], get_post_types( array( 'public' => true ) ) ) ) {
 			$post_type = $_GET['post_type'];
 		} else {
-			wp_die( __( 'Invalid post type' ) );
+			wp_die( esc_html__( 'Invalid post type' ) );
 		}
 		$action  = 'post';
 		$post    = get_default_post_to_edit( $post_type, true );
@@ -270,16 +274,16 @@ switch ( $action ) {
 		$post = & get_post( $post_id );
 
 		if ( ! current_user_can( 'delete_post', $post_id ) ) {
-			wp_die( __( 'You are not allowed to delete this post.' ) );
+			wp_die( esc_html__( 'You are not allowed to delete this post.' ) );
 		}
 
 		if ( $post->post_type == 'attachment' ) {
 			if ( ! wp_delete_attachment( $post_id ) ) {
-				wp_die( __( 'Error in deleting...' ) );
+				wp_die( esc_html__( 'Error in deleting...' ) );
 			}
 		} else {
 			if ( ! wp_delete_post( $post_id ) ) {
-				wp_die( __( 'Error in deleting...' ) );
+				wp_die( esc_html__( 'Error in deleting...' ) );
 			}
 		}
 

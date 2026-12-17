@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 // member list download
 function usces_download_member_list() {
 
@@ -184,7 +188,7 @@ function usces_download_member_list() {
 
 		$line .= $tr_h;
 		$line .= $td_h1.$member_id.$td_f;
-		if( isset( $_REQUEST['check']['email'] ) ) $line .= $td_h.usces_entity_decode( $array['email'], $ext ).$td_f;
+		if( isset( $_REQUEST['check']['email'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $array['email'] ), $ext ).$td_f;
 		if( !empty( $csmb_meta ) ) {
 			foreach( $csmb_meta as $key => $entry ) {
 				if( $entry['position'] == 'name_pre' ) {
@@ -203,7 +207,7 @@ function usces_download_member_list() {
 							}
 							$value = $concatval;
 						}
-						$line .= $td_h.usces_entity_decode( $value, $ext ).$td_f;
+						$line .= $td_h.usces_entity_decode( usces_csv_text_value( $value ), $ext ).$td_f;
 					}
 				}
 			}
@@ -211,12 +215,12 @@ function usces_download_member_list() {
 
 		switch( $applyform ) {
 		case 'JP':
-			$line .= $td_h.usces_entity_decode( $data['mem_name1'].' '.$data['mem_name2'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['kana'] ) ) $line .= $td_h.usces_entity_decode( $data['mem_name3'].' '.$data['mem_name4'], $ext ).$td_f;
+			$line .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_name1'].' '.$data['mem_name2'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['kana'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_name3'].' '.$data['mem_name4'] ), $ext ).$td_f;
 			break;
 		case 'US':
 		default:
-			$line .= $td_h.usces_entity_decode( $data['mem_name2'].' '.$data['mem_name1'], $ext ).$td_f;
+			$line .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_name2'].' '.$data['mem_name1'] ), $ext ).$td_f;
 			break;
 		}
 
@@ -238,7 +242,7 @@ function usces_download_member_list() {
 							}
 							$value = $concatval;
 						}
-						$line .= $td_h.usces_entity_decode( $value, $ext ).$td_f;
+						$line .= $td_h.usces_entity_decode( usces_csv_text_value( $value ), $ext ).$td_f;
 					}
 				}
 			}
@@ -247,25 +251,25 @@ function usces_download_member_list() {
 		$address_info = '';
 		switch( $applyform ) {
 		case 'JP':
-			if( isset( $_REQUEST['check']['zip'] ) ) $address_info .= $td_h.usces_entity_decode( $data['mem_zip'], $ext ).$td_f;
+			if( isset( $_REQUEST['check']['zip'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_zip'] ), $ext ).$td_f;
 			if( isset( $_REQUEST['check']['country'] ) ) $address_info .= $td_h.$usces_settings['country'][$usces->get_member_meta_value( 'customer_country', $member_id )].$td_f;
-			if( isset( $_REQUEST['check']['pref'] ) ) $address_info .= $td_h.usces_entity_decode( $data['mem_pref'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['address1'] ) ) $address_info .= $td_h.usces_entity_decode( $data['mem_address1'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['address2'] ) ) $address_info .= $td_h.usces_entity_decode( $data['mem_address2'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['address3'] ) ) $address_info .= $td_h.usces_entity_decode( $data['mem_address3'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['tel'] ) ) $address_info .= $td_h.usces_entity_decode( $data['mem_tel'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['fax'] ) ) $address_info .= $td_h.usces_entity_decode( $data['mem_fax'], $ext ).$td_f;
+			if( isset( $_REQUEST['check']['pref'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_pref'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['address1'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_address1'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['address2'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_address2'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['address3'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_address3'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['tel'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_tel'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['fax'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_fax'] ), $ext ).$td_f;
 			break;
 		case 'US':
 		default:
-			if( isset( $_REQUEST['check']['address2'] ) ) $address_info .= $td_h.usces_entity_decode( $data['mem_address2'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['address3'] ) ) $address_info .= $td_h.usces_entity_decode( $data['mem_address3'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['address1'] ) ) $address_info .= $td_h.usces_entity_decode( $data['mem_address1'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['pref'] ) ) $address_info .= $td_h.usces_entity_decode( $data['mem_pref'], $ext ).$td_f;
+			if( isset( $_REQUEST['check']['address2'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_address2'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['address3'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_address3'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['address1'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_address1'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['pref'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_pref'] ), $ext ).$td_f;
 			if( isset( $_REQUEST['check']['country'] ) ) $address_info .= $td_h.$usces_settings['country'][$usces->get_member_meta_value( 'customer_country', $member_id )].$td_f;
-			if( isset( $_REQUEST['check']['zip'] ) ) $address_info .= $td_h.usces_entity_decode( $data['mem_zip'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['tel'] ) ) $address_info .= $td_h.usces_entity_decode( $data['mem_tel'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['fax'] ) ) $address_info .= $td_h.usces_entity_decode( $data['mem_fax'], $ext ).$td_f;
+			if( isset( $_REQUEST['check']['zip'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_zip'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['tel'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_tel'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['fax'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_fax'] ), $ext ).$td_f;
 			break;
 		}
 		$address_info_args = compact( 'td_h', 'td_f', 'ext', 'member_id', 'applyform' );
@@ -289,7 +293,7 @@ function usces_download_member_list() {
 							}
 							$value = $concatval;
 						}
-						$line .= $td_h.usces_entity_decode( $value, $ext ).$td_f;
+						$line .= $td_h.usces_entity_decode( usces_csv_text_value( $value ), $ext ).$td_f;
 					}
 				}
 			}
@@ -316,7 +320,7 @@ function usces_download_member_list() {
 	header( "Content-Type: application/octet-stream" );
 	header( "Content-Disposition: attachment; filename=usces_member_list.".$ext );
 	mb_http_output( 'pass' );
-	print( mb_convert_encoding( $line, apply_filters( 'usces_filter_output_csv_encode', 'SJIS-win' ), "UTF-8" ) );
+	print( mb_convert_encoding( $line, apply_filters( 'usces_filter_output_csv_encode', 'SJIS-win' ), 'UTF-8' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV data for file download, not HTML.
 	exit();
 }
 
@@ -498,7 +502,7 @@ function usces_download_product_list() {
 	header( "Content-Type: application/octet-stream" );
 	header( "Content-Disposition: attachment; filename=usces_product_list.".$ext );
 	mb_http_output( 'pass' );
-	print( mb_convert_encoding( $line, apply_filters( 'usces_filter_output_csv_encode', 'SJIS-win' ), "UTF-8" ) );
+	print( mb_convert_encoding( $line, apply_filters( 'usces_filter_output_csv_encode', 'SJIS-win' ), 'UTF-8' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV data for file download, not HTML.
 	exit();
 }
 
@@ -1155,6 +1159,6 @@ function usces_download_order_list() {
 	header( "Content-Type: application/octet-stream" );
 	header( "Content-Disposition: attachment; filename=usces_order_list.".$ext );
 	mb_http_output( 'pass' );
-	print( mb_convert_encoding( $line, apply_filters( 'usces_filter_output_csv_encode', 'SJIS-win' ), "UTF-8" ) );
+	print( mb_convert_encoding( $line, apply_filters( 'usces_filter_output_csv_encode', 'SJIS-win' ), 'UTF-8' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV data for file download, not HTML.
 	exit();
 }

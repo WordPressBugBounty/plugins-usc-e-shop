@@ -129,7 +129,7 @@ $usces_referer = ( isset( $_REQUEST['usces_referer'] ) ) ? $_REQUEST['usces_refe
 ?>
 
 <?php wp_nonce_field( $nonce_action ); ?>
-<input type="hidden" name="usces_nonce" id="usces_nonce" value="<?php echo wp_create_nonce( 'usc-e-shop' ); ?>" />
+<input type="hidden" name="usces_nonce" id="usces_nonce" value="<?php echo esc_attr( wp_create_nonce( 'usc-e-shop' ) ); ?>" />
 <input type="hidden" id="user-id" name="user_ID" value="<?php echo (int) $user_ID; ?>" />
 <input type="hidden" id="hiddenaction" name="action" value="<?php echo esc_attr( $form_action ); ?>" />
 <input type="hidden" id="originalaction" name="originalaction" value="<?php echo esc_attr( $form_action ); ?>" />
@@ -170,22 +170,22 @@ $nonce_url    = wp_nonce_url( $url, $nonce_action );
 <tr>
 <th><?php esc_html_e( 'item code', 'usces' ); ?></th>
 <td><input type="text" name="itemCode" id="itemCode" class="itemCode" value="<?php echo esc_attr( $itemCode ); ?>" onkeydown="if (event.keyCode == 13) {return false;}" />
-<input type="hidden" name="itemCode_nonce" id="itemCode_nonce" value="<?php echo wp_create_nonce( 'itemCode_nonce' ); ?>" /></td>
+<input type="hidden" name="itemCode_nonce" id="itemCode_nonce" value="<?php echo esc_attr( wp_create_nonce( 'itemCode_nonce' ) ); ?>" /></td>
 </tr>
 <tr>
 <th><?php esc_html_e( 'item name', 'usces' ); ?></th>
 <td><input type="text" name="itemName" id="itemName" class="itemName" value="<?php echo esc_attr( $itemName ); ?>" />
-<input type="hidden" name="itemName_nonce" id="itemName_nonce" value="<?php echo wp_create_nonce( 'itemName_nonce' ); ?>" /></td>
+<input type="hidden" name="itemName_nonce" id="itemName_nonce" value="<?php echo esc_attr( wp_create_nonce( 'itemName_nonce' ) ); ?>" /></td>
 </tr>
 <tr>
 <th><?php esc_html_e( 'Limited amount for purchase', 'usces' ); ?></th>
-<td><?php printf( __( 'limit by%s%s%s', 'usces' ), '<input type="text" name="itemRestriction" id="itemRestriction" class="itemRestriction" value="', esc_attr( $itemRestriction ), '" />' ); ?>
-<input type="hidden" name="itemRestriction_nonce" id="itemRestriction_nonce" value="<?php echo wp_create_nonce( 'itemRestriction_nonce' ); ?>" /></td>
+<td><?php /* translators: 1: Start of the input tag, 2: Limit, 3: End of the input tag. */ printf( esc_html__( 'limit by%s%s%s', 'usces' ), '<input type="text" name="itemRestriction" id="itemRestriction" class="itemRestriction" value="', esc_attr( $itemRestriction ), '" />' ); ?>
+<input type="hidden" name="itemRestriction_nonce" id="itemRestriction_nonce" value="<?php echo esc_attr( wp_create_nonce( 'itemRestriction_nonce' ) ); ?>" /></td>
 </tr>
 <tr>
 <th><?php esc_html_e( 'Percentage of points', 'usces' ); ?></th>
 <td><input type="text" name="itemPointrate" id="itemPointrate" class="itemPointrate" value="<?php echo esc_attr( $itemPointrate ); ?>" />%<em>(<?php esc_html_e( 'Integer', 'usces' ); ?>)</em>
-<input type="hidden" name="itemPointrate_nonce" id="itemPointrate_nonce" value="<?php echo wp_create_nonce( 'itemPointrate_nonce' ); ?>" /></td>
+<input type="hidden" name="itemPointrate_nonce" id="itemPointrate_nonce" value="<?php echo esc_attr( wp_create_nonce( 'itemPointrate_nonce' ) ); ?>" /></td>
 </tr>
 <tr>
 <?php
@@ -198,19 +198,19 @@ $gp_row = '<th rowspan="3">' . __( 'Business package discount', 'usces' ) . '</t
 <tr>
 <td>3.' . sprintf( __( 'in more than%s%s%s%s%s %s%s%s,', 'usces' ), '<input type="text" name="', 'itemGpNum3', '" id="', 'itemGpNum3', '" class="itemPointrate"', 'value="', esc_attr( $itemGpNum3 ), '" />') . '<input type="text" name="itemGpDis3" id="itemGpDis3" class="itemPointrate" value="' . esc_attr( $itemGpDis3 ) . '" />' . __( '%discount', 'usces' ) . '(' . __( 'Unit price', 'usces' ) . ')</td>
 </tr>';
-echo apply_filters( 'usces_item_master_gp_row', $gp_row, $post_ID );
+echo apply_filters( 'usces_item_master_gp_row', $gp_row, $post_ID ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 ?>
 <tr>
 <th><?php esc_html_e( 'Purchase restriction when sold out', 'usces' ); ?></th>
 <td><label type="itemOrderAcceptable"><input name="itemOrderAcceptable" type="checkbox" id="itemOrderAcceptable" class="itemOrderAcceptable" value="1"<?php echo esc_attr( $itemOrderAcceptable_checked ); ?>/><?php esc_html_e( 'Purchase is not restricted (not checked the stock) even when sold out.', 'usces' ); ?></label></td>
-<input type="hidden" name="itemOrderAcceptable_nonce" id="itemOrderAcceptable_nonce" value="<?php echo wp_create_nonce( 'itemOrderAcceptable_nonce' ); ?>" /></td>
+<input type="hidden" name="itemOrderAcceptable_nonce" id="itemOrderAcceptable_nonce" value="<?php echo esc_attr( wp_create_nonce( 'itemOrderAcceptable_nonce' ) ); ?>" /></td>
 </tr>
 <?php apply_filters( 'usces_item_master_first_section', null, $post_ID ); ?>
 <?php
 $first_section = ob_get_contents();
 ob_end_clean();
 $first_section = apply_filters( 'usces_item_master_first_section_full', $first_section, $post_ID );
-echo $first_section; // no escape due to filter.
+echo $first_section; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 ?>
 </table>
 </div>
@@ -267,7 +267,7 @@ if ( $itemIndividualSCharge ) {
 $second_section .= ' /></td>
 </tr>';
 $second_section  = apply_filters( 'usces_item_master_second_section', $second_section, $post_ID );
-echo $second_section; // no escape due to filter.
+echo $second_section; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 ?>
 </table>
 </div>
@@ -363,11 +363,11 @@ item_option_meta_form();
 		$last_user = get_userdata( get_post_meta( $post_ID, '_edit_last', true ) );
 		if ( $last_user ) {
 			/* translators: 1: Name of most recent post author, 2: Post edited date, 3: Post edited time. */
-			printf( __( 'Last edited by %1$s on %2$s at %3$s' ), esc_html( $last_user->display_name ), mysql2date( __( 'F j, Y' ), $post->post_modified ), mysql2date( __( 'g:i a' ), $post->post_modified ) );
+			echo esc_html( sprintf( __( 'Last edited by %1$s on %2$s at %3$s' ), $last_user->display_name, mysql2date( __( 'F j, Y' ), $post->post_modified ), mysql2date( __( 'g:i a' ), $post->post_modified ) ) );
 		} else {
 			if ( isset( $post->post_modified ) ) {
 				/* translators: 1: Post edited date, 2: Post edited time. */
-				printf( __( 'Last edited on %1$s at %2$s' ), mysql2date( __( 'F j, Y' ), $post->post_modified ), mysql2date( __( 'g:i a' ), $post->post_modified ) );
+				echo esc_html( sprintf( __( 'Last edited on %1$s at %2$s' ), mysql2date( __( 'F j, Y' ), $post->post_modified ), mysql2date( __( 'g:i a' ), $post->post_modified ) ) );
 			}
 		}
 		echo '</span>';

@@ -39,7 +39,7 @@ class Welcart_featured extends WP_Widget {
 		$num      = ( ! isset( $instance['num'] ) || WCUtils::is_blank( $instance['num'] ) ) ? 1 : (int) $instance['num'];
 		$img_path = file_exists( get_stylesheet_directory() . '/images/osusume.png' ) ? get_stylesheet_directory_uri() . '/images/osusume.png' : USCES_FRONT_PLUGIN_URL . '/images/osusume.png';
 		if ( 1 === $icon ) {
-			$before_title .= '<img src="' . $img_path . '" alt="' . $title . '" />';
+			$before_title .= '<img src="' . esc_url( $img_path ) . '" alt="' . esc_attr( $title ) . '" />';
 		}
 
 		wel_esc_script_e( $before_widget );
@@ -56,11 +56,11 @@ class Welcart_featured extends WP_Widget {
 		foreach ( $myposts as $post ) :
 			$post_id = $post->ID;
 			?>
-			<li class="featured_list<?php echo esc_attr( $class ); ?><?php echo apply_filters( 'usces_filter_featured_list_class', null, $list_index, $num ); ?>">
+			<li class="featured_list<?php echo esc_attr( $class ); ?><?php echo esc_attr( apply_filters( 'usces_filter_featured_list_class', null, $list_index, $num ) ); ?>">
 			<?php
-			$list  = '<div class="thumimg"><a href="' . get_permalink( $post_id ) . '">' . usces_the_itemImage( 0, 150, 150, $post, 'return' ) . '</a></div>';
-			$list .= '<div class="thumtitle"><a href="' . get_permalink( $post_id ) . '" rel="bookmark">' . esc_html( $usces->getItemName( $post_id ) ) . '&nbsp;(' . esc_html( $usces->getItemCode( $post_id ) ) . ')</a></div>';
-			echo apply_filters( 'usces_filter_featured_widget', $list, $post, $list_index, $instance );
+			$list  = '<div class="thumimg"><a href="' . esc_url( get_permalink( $post_id ) ) . '">' . usces_the_itemImage( 0, 150, 150, $post, 'return' ) . '</a></div>';
+			$list .= '<div class="thumtitle"><a href="' . esc_url( get_permalink( $post_id ) ) . '" rel="bookmark">' . esc_html( $usces->getItemName( $post_id ) ) . '&nbsp;(' . esc_html( $usces->getItemCode( $post_id ) ) . ')</a></div>';
+			echo apply_filters( 'usces_filter_featured_widget', $list, $post, $list_index, $instance ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 			?>
 			</li>
 			<?php

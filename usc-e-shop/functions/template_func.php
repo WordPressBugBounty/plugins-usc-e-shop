@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Tax guid
  *
@@ -599,7 +603,7 @@ function usces_crcode( $out = '' ) {
 	if ( 'return' === $out ) {
 		return $res;
 	} else {
-		echo __( $res, 'usces' );
+		echo esc_html( __( $res, 'usces' ) );
 	}
 }
 
@@ -1212,7 +1216,7 @@ function usces_the_itemGpExp( $out = '' ) {
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -1298,7 +1302,7 @@ function usces_the_itemQuant( $out = '' ) {
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -1341,7 +1345,7 @@ function usces_the_itemSkuButton( $value, $type = 0, $out = '' ) {
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -1375,7 +1379,7 @@ function usces_direct_intoCart( $post_id, $sku, $force = false, $value = null, $
 
 	$usces->itemsku = $skus[ $sku ];
 
-	$html  = "<form action=\"" . USCES_CART_URL . "\" method=\"post\" name=\"" . $post_id . '-' . $enc_sku . "\">\n";
+	$html  = '<form action="' . esc_url( USCES_CART_URL ) . '" method="post" name="' . $post_id . '-' . $enc_sku . '">' . "\n";
 	$html .= "<input name=\"zaikonum[{$post_id}][{$enc_sku}]\" type=\"hidden\" id=\"zaikonum[{$post_id}][{$enc_sku}]\" value=\"" . esc_attr( $zaikonum ) . "\" />\n";
 	$html .= "<input name=\"zaiko[{$post_id}][{$enc_sku}]\" type=\"hidden\" id=\"zaiko[{$post_id}][{$enc_sku}]\" value=\"" . esc_attr( $zaiko ) . "\" />\n";
 	$html .= "<input name=\"gptekiyo[{$post_id}][{$enc_sku}]\" type=\"hidden\" id=\"gptekiyo[{$post_id}][{$enc_sku}]\" value=\"" . esc_attr( $gptekiyo ) . "\" />\n";
@@ -1400,7 +1404,7 @@ function usces_direct_intoCart( $post_id, $sku, $force = false, $value = null, $
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -1879,7 +1883,7 @@ function usces_the_itemOption( $name, $label = '#default#', $out = '' ) {
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -2209,7 +2213,7 @@ function usces_the_payment_method( $value = '', $out = '' ) {
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -2272,7 +2276,7 @@ function usces_the_delivery_method( $value = '', $out = '' ) {
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -2292,7 +2296,7 @@ function usces_the_delivery_date( $value = '', $out = '' ) {
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -2313,7 +2317,7 @@ function usces_the_delivery_time( $value = '', $out = '' ) {
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -2748,7 +2752,7 @@ function usces_posts_random_offset( $posts ) {
  */
 function usces_get_category_link_by_slug( $slug ) {
 	$category = get_category_by_slug( $slug );
-	echo get_category_link( $category->term_id );
+	echo esc_url( get_category_link( $category->term_id ) );
 }
 
 /**
@@ -3128,7 +3132,7 @@ function usces_get_item_custom( $post_id, $type = 'list', $out = '' ) {
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -3359,7 +3363,7 @@ function usces_custom_field_input( $data, $custom_field, $position, $out = '' ) 
 
 				$e     = ( 1 === $essential ) ? '<em>' . __( '*', 'usces' ) . '</em>' : '';
 				$html .= '
-					<tr class="customkey_' . $key . '">
+					<tr class="customkey_' . esc_attr( $key ) . '">
 					<th scope="row">' . $e . esc_html( $name ) . apply_filters( 'usces_filter_custom_field_input_label', null, $key, $entry ) . '</th>';
 				$html .= apply_filters( 'usces_filter_custom_field_input_td', '<td colspan="2">', $key, $entry );
 				switch ( $means ) {
@@ -3422,7 +3426,7 @@ function usces_custom_field_input( $data, $custom_field, $position, $out = '' ) 
 	if ( 'return' === $out ) {
 		return stripslashes( $html );
 	} else {
-		echo stripslashes( $html );
+		echo stripslashes( $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -3506,7 +3510,7 @@ function usces_custom_field_info( $data, $custom_field, $position, $out = '' ) {
 	if ( 'return' === $out ) {
 		return stripslashes( $html );
 	} else {
-		echo stripslashes( $html );
+		echo stripslashes( $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -3634,7 +3638,7 @@ function usces_admin_custom_field_input( $meta, $custom_field, $position, $out =
 	if ( 'return' === $out ) {
 		return stripslashes( $html );
 	} else {
-		echo stripslashes( $html );
+		echo stripslashes( $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -3759,7 +3763,7 @@ function usces_crform( $float, $symbol_pre = true, $symbol_post = true, $out = '
 	if ( 'return' === $out ) {
 		return $res;
 	} else {
-		echo $res; // no escape due to filter.
+		echo $res; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -3924,7 +3928,7 @@ function usces_member_history( $out = '' ) {
 				<tbody>
 				<tr class="order_head_value">
 				<td class="order_number" data-label="' . __( 'Order number', 'usces' ) . '">' . usces_get_deco_order_id( $umhs['ID'] ) . '</td>
-				<td class="date purchase_date" data-label="' . __( 'Purchase date', 'usces' ) . '">' . $umhs['date'] . '</td>';
+				<td class="date purchase_date" data-label="' . __( 'Purchase date', 'usces' ) . '">' . esc_html( $umhs['date'] ) . '</td>';
 			if ( ! empty( $p_status ) ) {
 				$history_member_head .= '<td class="rightnum" data-label="' . __( 'Processing status', 'usces' ) . '">' . $p_status . '</td>';
 			}
@@ -4013,13 +4017,13 @@ function usces_member_history( $out = '' ) {
 				$optstr = apply_filters( 'usces_filter_option_info_history', $optstr, $umhs, $cart_row, $i );
 				$args   = compact( 'cart', 'i', 'cart_row', 'post_id', 'sku' );
 
-				$cart_item_name = '<a href="' . get_permalink( $post_id ) . '">' . apply_filters( 'usces_filter_cart_item_name', esc_html( $cartItemName ), $args ) . '<br />' . $optstr . '</a>' . apply_filters( 'usces_filter_history_item_name', null, $umhs, $cart_row, $i );
+				$cart_item_name = '<a href="' . esc_url( get_permalink( $post_id ) ) . '">' . apply_filters( 'usces_filter_cart_item_name', esc_html( $cartItemName ), $args ) . '<br />' . $optstr . '</a>' . apply_filters( 'usces_filter_history_item_name', null, $umhs, $cart_row, $i );
 				$cart_item_name = apply_filters( 'usces_filter_history_cart_item_name', $cart_item_name, $cartItemName, $optstr, $cart_row, $i, $umhs );
 
 				$history_cart_row  = '<tr>
 					<td class="cartrownum">' . ( $i + 1 ) . '</td>
 					<td class="thumbnail">';
-				$cart_thumbnail    = '<a href="' . get_permalink( $post_id ) . '">' . wp_get_attachment_image( $pictid, array( 60, 60 ), true ) . '</a>';
+				$cart_thumbnail    = '<a href="' . esc_url( get_permalink( $post_id ) ) . '">' . wp_get_attachment_image( $pictid, array( 60, 60 ), true ) . '</a>';
 				$history_cart_row .= apply_filters( 'usces_filter_cart_thumbnail', $cart_thumbnail, $post_id, $pictid, $i, $cart_row );
 				$history_cart_row .= '</td>
 					<td class="aleft productname" data-label="' . __( 'Items', 'usces' ) . '">' . $cart_item_name . '</td>
@@ -4040,7 +4044,7 @@ function usces_member_history( $out = '' ) {
 	if ( 'return' === $out ) {
 		return $html;
 	} else {
-		echo $html; // no escape due to filter.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -4148,11 +4152,11 @@ function usces_assistance_item( $post_id, $title ) {
 			<li>
 			<div class="listbox clearfix">
 				<div class="slit">
-					<a href="<?php the_permalink(); ?>" rel="bookmark" title="<?php echo wp_filter_nohtml_kses( get_the_title() ); ?>"><?php usces_the_itemImage( 0, $width, $height, $post ); ?></a>
+					<a href="<?php the_permalink(); ?>" rel="bookmark" title="<?php echo esc_attr( wp_filter_nohtml_kses( get_the_title() ) ); ?>"><?php usces_the_itemImage( 0, $width, $height, $post ); ?></a>
 				</div>
 				<div class="detail">
 					<div class="assist_excerpt">
-					<a href="<?php the_permalink(); ?>" rel="bookmark" title="<?php echo wp_filter_nohtml_kses( get_the_title() ); ?>"><h4><?php usces_the_itemName(); ?></h4></a>
+					<a href="<?php the_permalink(); ?>" rel="bookmark" title="<?php echo esc_attr( wp_filter_nohtml_kses( get_the_title() ) ); ?>"><h4><?php usces_the_itemName(); ?></h4></a>
 					<?php the_excerpt(); ?>
 					</div>
 				<?php if ( usces_is_skus() ) : ?>
@@ -4167,7 +4171,7 @@ function usces_assistance_item( $post_id, $title ) {
 				<?php
 				$list = ob_get_contents();
 				ob_end_clean();
-				echo apply_filters( 'usces_filter_assistance_item_list', $list, $post );
+				echo apply_filters( 'usces_filter_assistance_item_list', $list, $post ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 			endwhile;
 			?>
 		</ul>
@@ -4220,7 +4224,7 @@ function usces_get_cart_rows( $out = '' ) {
 		$row           .= '<tr>
 			<td class="num">' . ( $i + 1 ) . '</td>
 			<td class="thumbnail">';
-		$cart_thumbnail = '<a href="' . get_permalink( $post_id ) . '">' . wp_get_attachment_image( $pictid, array( 60, 60 ), true ) . '</a>';
+		$cart_thumbnail = '<a href="' . esc_url( get_permalink( $post_id ) ) . '">' . wp_get_attachment_image( $pictid, array( 60, 60 ), true ) . '</a>';
 		$row           .= apply_filters( 'usces_filter_cart_thumbnail', $cart_thumbnail, $post_id, $pictid, $i, $cart_row );
 		$row           .= '</td>
 		<td class="aleft productname" data-label="' . esc_html__( 'Items', 'usces' ) . '">' . apply_filters( 'usces_filter_cart_item_name', esc_html( $cartItemName ), $args ) . '<br />';
@@ -4250,7 +4254,7 @@ function usces_get_cart_rows( $out = '' ) {
 		if ( usces_is_gptekiyo( $post_id, $sku_code, $quantity ) ) {
 			$usces_gp           = 1;
 			$gp_src             = file_exists( get_template_directory() . '/images/gp.gif' ) ? get_template_directory_uri() . '/images/gp.gif' : USCES_PLUGIN_URL . '/images/gp.gif';
-			$Business_pack_mark = '<img src="' . $gp_src . '" alt="' . __( 'Business package discount', 'usces' ) . '" /><br />';
+			$Business_pack_mark = '<img src="' . esc_url( $gp_src ) . '" alt="' . __( 'Business package discount', 'usces' ) . '" /><br />';
 			$row               .= apply_filters( 'usces_filter_itemGpExp_cart_mark', $Business_pack_mark );
 		}
 		$row         .= usces_crform( $skuPrice, true, false, 'return' ) . '
@@ -4275,7 +4279,7 @@ function usces_get_cart_rows( $out = '' ) {
 			}
 		}
 		$row      .= '<input name="itemRestriction[' . $i . ']" type="hidden" value="' . esc_attr( $itemRestriction ) . '" />
-			<input name="itemOrderAcceptable[' . $i . ']" type="hidden" value="' . $itemOrderAcceptable . '" />
+			<input name="itemOrderAcceptable[' . $i . ']" type="hidden" value="' . esc_attr( $itemOrderAcceptable ) . '" />
 			<input name="stockid[' . $i . ']" type="hidden" value="' . esc_attr( $stockid ) . '" />
 			<input name="itempostid[' . $i . ']" type="hidden" value="' . esc_attr( $post_id ) . '" />
 			<input name="itemsku[' . $i . ']" type="hidden" value="' . esc_attr( $sku ) . '" />
@@ -4294,7 +4298,7 @@ function usces_get_cart_rows( $out = '' ) {
 	if ( 'return' === $out ) {
 		return $res;
 	} else {
-		echo $res; // no escape due to filter.
+		echo $res; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -4376,7 +4380,7 @@ function usces_get_confirm_rows( $out = '' ) {
 	if ( 'return' === $out ) {
 		return $res;
 	} else {
-		echo $res; // no escape due to filter.
+		echo $res; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -4593,7 +4597,7 @@ function uesces_addressform( $type, $data, $out = 'return' ) {
 					<td colspan="2">' . uesces_get_target_market_form( $type, $values['country'] ) . apply_filters( 'usces_filter_after_country', null, $applyform ) . '</td>
 					</tr>';
 				} else {
-					$formtag .= '<input type="hidden" name="' . $type . '[country]" id="' . $type . '_country" value="' . $options['system']['target_market'][0] . '">';
+					$formtag .= '<input type="hidden" name="' . $type . '[country]" id="' . $type . '_country" value="' . esc_attr( $options['system']['target_market'][0] ) . '">';
 				}
 				$formtag .= '<tr id="states_row">
 				<th scope="row">' . usces_get_essential_mark( 'states', $data ) . __( 'Province', 'usces' ) . '</th>
@@ -4641,7 +4645,7 @@ function uesces_addressform( $type, $data, $out = 'return' ) {
 					<td colspan="2">' . uesces_get_target_market_form( $type, $values['country'] ) . apply_filters( 'usces_filter_after_country', null, $applyform ) . '</td>
 					</tr>';
 				} else {
-					$formtag .= '<input type="hidden" name="' . $type . '[country]" id="' . $type . '_country" value="' . $options['system']['target_market'][0] . '">';
+					$formtag .= '<input type="hidden" name="' . $type . '[country]" id="' . $type . '_country" value="' . esc_attr( $options['system']['target_market'][0] ) . '">';
 				}
 				$formtag .= '<tr id="states_row">
 				<th scope="row">' . usces_get_essential_mark( 'states', $data ) . __( 'State', 'usces' ) . '</th>
@@ -4734,7 +4738,7 @@ function uesces_addressform( $type, $data, $out = 'return' ) {
 	if ( 'return' === $out ) {
 		return $res;
 	} else {
-		echo $res; // no escape due to filter.
+		echo $res; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 

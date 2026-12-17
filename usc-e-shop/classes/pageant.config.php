@@ -8,6 +8,10 @@
  * @since    2.2.6
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 const TELEGRAM_KEY_LENGTH   = 8190; /* 電文パラメータ Key Length */
 const TELEGRAM_VALUE_LENGTH = 102400; /* 電文パラメータ Value Length */
 const TELEGRAM_LENGTH       = 102400; /* 電文長：102400byte（ファイル決済以外） */

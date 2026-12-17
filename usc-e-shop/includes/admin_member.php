@@ -5,6 +5,10 @@
  * @package  Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 $agree_member = ( isset( $this->options['agree_member'] ) && ! empty( $this->options['agree_member'] ) ) ? $this->options['agree_member'] : 'deactivate';
 if ( ! empty( $this->options['member_page_data'] ) ) {
 	$member_page_datas = stripslashes_deep( $this->options['member_page_data'] );
@@ -81,7 +85,7 @@ jQuery(function($) {
 				newmeans: means,
 				newessential: essential,
 				newposition: position,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax( s ).done(function( data ) {
@@ -148,7 +152,7 @@ jQuery(function($) {
 				means: means,
 				essential: essential,
 				position: position,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax( s ).done(function( data ) {
@@ -177,7 +181,7 @@ jQuery(function($) {
 				field: 'member',
 				delete: 1,
 				key: key,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax( s ).done(function( data ) {
@@ -232,7 +236,7 @@ jQuery(function($) {
 				newmeans: means,
 				newessential: essential,
 				newposition: position,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax( s ).done(function( data ) {
@@ -299,7 +303,7 @@ jQuery(function($) {
 				means: means,
 				essential: essential,
 				position: position,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax( s ).done(function( data ) {
@@ -328,7 +332,7 @@ jQuery(function($) {
 				field: 'admin_member',
 				delete: 1,
 				key: key,
-				wc_nonce: '<?php echo wp_create_nonce( 'custom_field_ajax' ); ?>'
+				wc_nonce: '<?php echo esc_js( wp_create_nonce( 'custom_field_ajax' ) ); ?>'
 			}
 			s.dataType = 'json';
 			$.ajax( s ).done(function( data ) {
@@ -548,7 +552,7 @@ foreach ( $positions as $poskey => $posvalue ) {
 <?php
 if ( is_array( $csmb_meta ) ) {
 	foreach ( $csmb_meta as $key => $entry ) {
-		echo _list_custom_member_meta_row( $key, $entry );
+		echo _list_custom_member_meta_row( $key, $entry ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns row HTML with escaped values.
 	}
 }
 ?>
@@ -620,7 +624,7 @@ foreach ( $admb_means as $meankey => $meanvalue ) {
 <?php
 if ( is_array( $admb_meta ) ) {
 	foreach ( $admb_meta as $key => $entry ) {
-		echo _list_admin_custom_member_meta_row( $key, $entry );
+		echo _list_admin_custom_member_meta_row( $key, $entry ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns row HTML with escaped values.
 	}
 }
 ?>

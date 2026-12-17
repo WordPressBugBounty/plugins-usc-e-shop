@@ -7,6 +7,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 require_once USCES_PLUGIN_DIR . '/classes/itemList.class.php';
 global $wpdb, $post;
 $wpdb->show_errors();
@@ -88,14 +92,11 @@ jQuery(function($){
 		var coll = $("#changeselect").val();
 		var mes = '';
 		if( coll == 'zaiko' ){
-			mes = <?php echo sprintf( __( "'Stock status of items which you have checked will be changed into ' + %s + ' Stock status of each SKU will be all shown as ' + %s + ' Do you agree with this oparation?'", 'usces' ),
-							'$("select\[name=\"change\[word\]\[zaiko\]\"\] option:selected").html()',
-							'$("select\[name=\"change\[word\]\[zaiko\]\"\] option:selected").html()'); ?>;
+			mes = '<?php /* translators: 1: New stock status, 2: Stock status of each SKU. */ echo esc_js( __( 'Stock status of items which you have checked will be changed into %1$s. Stock status of each SKU will be all shown as %2$s. Do you agree with this operation?', 'usces' ) ); ?>'.replace( '%1$s', function() { return $( 'select[name="change[word][zaiko]"] option:selected' ).html(); } ).replace( '%2$s', function() { return $( 'select[name="change[word][zaiko]"] option:selected' ).html(); } );
 		}else if( coll == 'display_status' ){
-			mes = <?php echo sprintf( __( "'Are you sure of changing all the items you have checked in to ' + %s + ' ?'", 'usces' ),
-							'$("select\[name=\"change\[word\]\[display_status\]\"\] option:selected").html()'); ?>;
+			mes = '<?php /* translators: %s: Display status. */ echo esc_js( __( 'Are you sure of changing all the items you have checked in to %s ?', 'usces' ) ); ?>'.replace( '%s', function() { return $( 'select[name="change[word][display_status]"] option:selected' ).html(); } );
 		}else if(coll == 'delete'){
-			mes = <?php _e( "'Are you sure of deleting all the items you have checked in bulk?'", 'usces' ); ?>;
+			mes = '<?php echo esc_js( __( 'Are you sure of deleting all the items you have checked in bulk?', 'usces' ) ); ?>';
 		}
 		if( mes != '' ) {
 			if( !confirm(mes) ){
@@ -227,7 +228,7 @@ jQuery(function($){
 	});
 	$('#up_itemlist').click(function() {
 		$('#upload_dialog').dialog( 'option' , 'title' , '<?php esc_html_e( 'Collective registration item', 'usces' ); ?>' );
-		$('#dialogExp').html( '<?php _e( 'Upload prescribed CSV file and perform the collective registration of the article.<br />Please choose a file, and push the registration start.', 'usces' ); ?>' );
+		$('#dialogExp').html( <?php echo wp_json_encode( wp_kses_post( __( 'Upload prescribed CSV file and perform the collective registration of the article.<br />Please choose a file, and push the registration start.', 'usces' ) ) ); ?> );
 		$('#upload_dialog').dialog( 'open' );
 	});
 	$("#dlItemListDialog").dialog({
@@ -267,18 +268,18 @@ jQuery(function($){
 		if($('#chk_header').prop('checked')) {
 			args += '&chk_header=on';
 		}
-		location.href = "<?php echo esc_url( USCES_ADMIN_URL ); ?>?page=usces_itemedit&action=dlitemlist&wc_nonce=" + wc_nonce +"&noheader=true"+args<?php echo apply_filters( 'usces_filter_item_list_dlargs', '' ); ?>;
+		location.href = "<?php echo esc_url( USCES_ADMIN_URL ); ?>?page=usces_itemedit&action=dlitemlist&wc_nonce=" + wc_nonce +"&noheader=true"+args<?php echo apply_filters( 'usces_filter_item_list_dlargs', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filter returns JavaScript code. ?>;
 	});
 	$('#dl_itemlist').click(function() {
 		$('#dlItemListDialog').dialog('open');
 	});
 
-	<?php echo apply_filters( 'usces_filter_item_list_page_js', '' ); ?>
+	<?php echo apply_filters( 'usces_filter_item_list_page_js', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filter returns JavaScript code. ?>
 
 });
 
 function deleteconfirm(item_id){
-	if(confirm(<?php _e( "'Are you sure of deleting the item, item code ' + item_id + ' ?'", 'usces' ); ?>)){
+	if(confirm('<?php /* translators: %s: Item code. */ echo esc_js( __( 'Are you sure of deleting the item, item code %s ?', 'usces' ) ); ?>'.replace( '%s', function() { return item_id; } ))){
 		return true;
 	}else{
 		return false;
@@ -309,7 +310,7 @@ jQuery(document).ready(function($){
 		$data_cookie['arr_search']         = $DT->arr_search;
 		$data_cookie['searchSwitchStatus'] = $DT->searchSwitchStatus;
 		?>
-		$.cookie('<?php echo "{$DT->table}"?>', '<?php echo str_replace( "'", "\'", json_encode( $data_cookie ) ); ?>', {  path: "<?php echo esc_attr( $usces_admin_path ); ?>", domain: ""});
+		$.cookie('<?php echo esc_js( $DT->table ); ?>', '<?php echo str_replace( "'", "\'", json_encode( $data_cookie ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON in a JavaScript string literal. esc_js() would break the JSON. ?>', {  path: "<?php echo esc_attr( $usces_admin_path ); ?>", domain: ""});
 	})();
 	$(document).on( "click", "#searchVisiLink", function() {
 		if( $("#searchBox").css("display") == "block" ) {
@@ -384,7 +385,7 @@ endforeach;
 			<option value="zaiko"><?php esc_html_e( 'Changes in stock status', 'usces' ); ?></option>
 			<option value="display_status"><?php esc_html_e( 'Edit the display status', 'usces' ); ?></option>
 			<option value="delete"><?php esc_html_e( 'Delete in bulk', 'usces' ); ?></option>
-			<?php echo apply_filters( 'usces_filter_item_list_allchange_column', '' ); ?>
+			<?php echo apply_filters( 'usces_filter_item_list_allchange_column', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 		</select></td>
 		<td id="changelabel"></td>
 		<td id="changefield"></td>
@@ -396,7 +397,7 @@ endforeach;
 	<table id="dl_list_table">
 	<tr>
 		<?php do_action( 'usces_action_dl_item_list_table' ); ?>
-		<?php echo apply_filters( 'usces_filter_dl_item_list_table', '' ); ?>
+		<?php echo apply_filters( 'usces_filter_dl_item_list_table', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 		<td><input type="button" id="up_itemlist" class="searchbutton button" value="<?php esc_attr_e( 'Collective registration item', 'usces' ); ?>" /></td>
 		<td><input type="button" id="dl_itemlist" class="searchbutton button" value="<?php esc_attr_e( 'Download Item List', 'usces' ); ?>" /></td>
 	</tr>
@@ -548,7 +549,7 @@ foreach ( (array) $rows as $array ) :
 				$bgc      = ( $i % 2 === 1 ) ? ' bgc1' : ' bgc2';
 				$i++;
 				?>
-				<div class="priceline<?php echo esc_attr( $bgc ); ?>"><?php echo $stocknum; ?></div>
+				<div class="priceline<?php echo esc_attr( $bgc ); ?>"><?php echo $stocknum; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped where it is set. ?></div>
 				<?php
 			}
 			echo esc_attr( $no_sku );
@@ -572,7 +573,7 @@ foreach ( (array) $rows as $array ) :
 			$skuargs  = compact( 'no_sku', 'key', 'value', 'i', 'zaiko_status', 'post_id' );
 			$skufield = apply_filters( 'usces_filter_itemlist_skufield', ob_get_contents(), $skuargs );
 			ob_end_clean();
-			echo $skufield; // no escape due to filter.
+			echo $skufield; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 
 		elseif ( 'category' === $key ) :
 			?>
@@ -625,7 +626,7 @@ foreach ( (array) $rows as $array ) :
 </table><!-- #mainDataTable -->
 <div id="tablenavi_bottom"><?php wel_esc_script_e( $dataTableNavigationBottom ); ?></div>
 </div><!-- #datatable -->
-<?php echo apply_filters( 'usces_filter_item_list_footer', '' ); ?>
+<?php echo apply_filters( 'usces_filter_item_list_footer', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 </form>
 
 <div id="upload_dialog" class="upload_dialog">
@@ -639,12 +640,12 @@ foreach ( (array) $rows as $array ) :
 		<input type="radio" name="upload_mode" id="upload_mode_stock" value="stock" /><label for="upload_mode_stock"><?php esc_html_e( 'Stock columns', 'usces' ); ?></label>
 		<input type="radio" name="upload_mode" id="upload_mode_sku" value="sku" /><label for="upload_mode_sku"><?php esc_html_e( 'SKU columns', 'usces' ); ?></label>
 		<input type="radio" name="upload_mode" id="upload_mode_meta" value="meta" /><label for="upload_mode_meta"><?php esc_html_e( 'Custom Field columns', 'usces' ); ?></label>
-		<?php echo apply_filters( 'usces_filter_item_list_upload_mode', '' ); ?>
+		<?php echo apply_filters( 'usces_filter_item_list_upload_mode', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 	</fieldset>
 	<fieldset id="usces_upcsv_button">
 		<input name="usces_upcsv" type="file" id="usces_upcsv" style="width:100%" />
 	</fieldset>
-		<?php echo apply_filters( 'usces_filter_item_list_upload_dialog', '' ); ?>
+		<?php echo apply_filters( 'usces_filter_item_list_upload_dialog', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 	<input name="itemcsv" type="submit" id="upcsv" class="button" value="<?php esc_attr_e( 'Registration start', 'usces' ); ?>" />
 	<input name="checkcsv" type="submit" id="checkcsv" class="button" value="<?php esc_attr_e( 'Data check', 'usces' ); ?>" />
 	<input name="action" type="hidden" value="upload_register" />
@@ -660,12 +661,12 @@ foreach ( (array) $rows as $array ) :
 		<input type="radio" name="download_mode" id="download_mode_stock" value="stock" /><label for="download_mode_stock"><?php esc_html_e( 'Stock columns', 'usces' ); ?></label>
 		<input type="radio" name="download_mode" id="download_mode_sku" value="sku" /><label for="download_mode_sku"><?php esc_html_e( 'SKU columns', 'usces' ); ?></label>
 		<input type="radio" name="download_mode" id="download_mode_custom" value="meta" /><label for="download_mode_custom"><?php esc_html_e( 'Custom Field columns', 'usces' ); ?></label>
-<?php echo apply_filters( 'usces_filter_item_list_download_mode', '' ); ?>
+<?php echo apply_filters( 'usces_filter_item_list_download_mode', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 	</fieldset>
 	<fieldset>
 		<?php $chk_header = ( isset( $usces_opt_item['chk_header'] ) && 1 === (int) $usces_opt_item['chk_header'] ) ? ' checked="checked"' : ''; ?>
 		<label for="chk_header"><input type="checkbox" class="check_item" id="chk_header" value="1"<?php echo esc_attr( $chk_header ); ?> /><?php esc_html_e( 'To add a subject title at the first line', 'usces' ); ?></label>
-<?php echo apply_filters( 'usces_filter_item_list_download_dialog', '' ); ?>
+<?php echo apply_filters( 'usces_filter_item_list_download_dialog', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 	</fieldset>
 	<div><input type="button" class="button" id="dl_item" value="<?php esc_attr_e( 'Download', 'usces' ); ?>" /></div>
 <?php do_action( 'usces_action_item_list_download_dialog' ); ?>

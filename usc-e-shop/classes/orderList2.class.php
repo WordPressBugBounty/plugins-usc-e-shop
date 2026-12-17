@@ -320,7 +320,7 @@ class WlcOrderList {
 
 			case 'collective_receipt_status':
 				if ( ! current_user_can( 'wel_manage_order' ) ) {
-					wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+					wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
 				}
 				check_admin_referer( 'order_list', 'wc_nonce' );
 				usces_all_change_order_reciept( $this );
@@ -331,7 +331,7 @@ class WlcOrderList {
 			case 'collective_estimate_status':
 			case 'collective_process_status':
 				if ( ! current_user_can( 'wel_manage_order' ) ) {
-					wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+					wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
 				}
 				check_admin_referer( 'order_list', 'wc_nonce' );
 				usces_all_change_order_status( $this );
@@ -341,7 +341,7 @@ class WlcOrderList {
 
 			case 'collective_delete':
 				if ( ! current_user_can( 'wel_manage_order' ) ) {
-					wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+					wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
 				}
 				check_admin_referer( 'order_list', 'wc_nonce' );
 				usces_all_delete_order_data( $this );
@@ -818,7 +818,8 @@ class WlcOrderList {
 	 * @return string
 	 */
 	public function remove_ph( $query ) {
-		return str_replace( $this->placeholder_escape, '%', $query );
+		global $wpdb;
+		return str_replace( $wpdb->placeholder_escape(), '%', $query );
 	}
 
 	/**

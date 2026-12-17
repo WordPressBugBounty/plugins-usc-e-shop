@@ -400,7 +400,7 @@ class PAYPAL_CP_SETTLEMENT {
 					$cp_activate    = ( isset( $acting_opts['cp_activate'] ) ) ? $acting_opts['cp_activate'] : 'off';
 					$card_activate  = ( isset( $acting_opts['card_activate'] ) ) ? $acting_opts['card_activate'] : 'off';
 					$cp_environment = ( isset( $acting_opts['environment'] ) ) ? $acting_opts['environment'] : 'live';
-					?>
+					// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- PayPal's partner onboarding script must be loaded from PayPal. ?>
 <script src="https://www.paypal.com/webapps/merchantboarding/js/lib/lightbox/partner.js" id="paypal-js"></script>
 <script type="text/javascript">
 jQuery( document ).ready( function( $ ) {
@@ -1764,11 +1764,13 @@ Tel：0120-271-888 または 03-6739-7360（携帯電話と海外からはこち
 	"sandbox":true
 <?php endif; ?>}
 </script>
+<?php // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- PayPal's FraudNet script must be loaded from PayPal. ?>
 <script type="text/javascript" src="https://c.paypal.com/da/r/fb.js"></script>
 <script type="text/javascript">
 document.getElementById( "paypal_f" ).value = "<?php echo esc_attr( $fraudnet_session_id ); ?>";
 </script><?php endif; ?>
 <div id="welcart-overlay" style="display:none"><div id="welcart-loading"></div><div id="welcart-loading-text"><?php esc_html_e( 'Processing...', 'usces' ); ?></div></div>
+<?php // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- The PayPal JavaScript SDK must be loaded from PayPal. ?>
 <script src="https://www.paypal.com/sdk/js?<?php echo $sdk_query; // no escape due to fixed format. ?>" data-client-token="<?php echo $client_token; // no escape due to fixed format. ?>"></script>
 <script type="text/javascript">
 jQuery(document).ready( function($) {
@@ -1965,7 +1967,7 @@ jQuery(document).ready( function($) {
 					}
 				}
 				$sdk_query = http_build_query( $query );
-				?>
+				// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- The PayPal JavaScript SDK must be loaded from PayPal. ?>
 <script src="https://www.paypal.com/sdk/js?<?php echo $sdk_query; // no escape due to fixed format. ?>"></script>
 <script>
 	paypal.Buttons({
@@ -2063,6 +2065,7 @@ jQuery( document ).ready( function( $ ) {
 				$client_token        = $this->get_client_token( $member['ID'] );
 				?>
 <div id="welcart-overlay" style="display:none"><div id="welcart-loading"></div><div id="welcart-loading-text"><?php esc_html_e( 'Processing...', 'usces' ); ?></div></div>
+<?php // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- The PayPal JavaScript SDK must be loaded from PayPal. ?>
 <script src="https://www.paypal.com/sdk/js?<?php echo $sdk_query; // no escape due to fixed format. ?>" data-client-token="<?php echo $client_token; // no escape due to fixed format. ?>"></script>
 <script>
 	document.getElementById( "welcart-overlay" ).style.display = 'none';
@@ -2158,6 +2161,7 @@ jQuery( document ).ready( function( $ ) {
 	 * Get Access Token.
 	 */
 	private function get_access_token() {
+		// phpcs:disable WordPress.WP.AlternativeFunctions -- Requests a PayPal OAuth access token with cURL; kept as is to avoid changing the payment flow.
 		$acting_opts     = $this->get_acting_settings();
 		$cp_client_id    = ( isset( $acting_opts['client_id'] ) ) ? $acting_opts['client_id'] : '';
 		$cp_secret       = ( isset( $acting_opts['secret'] ) ) ? $acting_opts['secret'] : '';
@@ -2180,6 +2184,7 @@ jQuery( document ).ready( function( $ ) {
 			unset( $ch );
 			return json_decode( $error, true );
 		}
+		// phpcs:enable WordPress.WP.AlternativeFunctions
 		unset( $ch );
 		return json_decode( $result, true );
 	}
@@ -2234,6 +2239,7 @@ jQuery( document ).ready( function( $ ) {
 		$shared_id    = $_POST['sharedId'];
 		$seller_nonce = $_POST['seller_nonce'];
 
+		// phpcs:disable WordPress.WP.AlternativeFunctions -- Requests a PayPal OAuth access token with cURL; kept as is to avoid changing the payment flow.
 		$headers = array(
 			'Content-Type: application/x-www-form-urlencoded;application/json',
 			'Accept: application/json',
@@ -2247,6 +2253,7 @@ jQuery( document ).ready( function( $ ) {
 		curl_setopt( $ch, CURLOPT_POSTFIELDS, 'grant_type=authorization_code&code=' . $auth_code . '&code_verifier=' . $seller_nonce );
 
 		$result = curl_exec( $ch );
+		// phpcs:enable WordPress.WP.AlternativeFunctions
 		unset( $ch );
 		$seller_access_token = json_decode( $result, true );
 		if ( isset( $seller_access_token['access_token'] ) ) {
@@ -4387,7 +4394,7 @@ jQuery.event.add( window, "load", function() {
 		$subject     = apply_filters( 'usces_filter_send_update_settlement_mail_subject', __( 'Confirmation of credit card update', 'usces' ), $member );
 		$mail_header = __( 'Your credit card information has been updated on the membership page.', 'usces' ) . "\r\n\r\n";
 		$mail_footer = get_option( 'blogname' ) . "\r\n";
-		$name        = usces_localized_name( $member['name1'], $member['name2'], 'return' );
+		$name        = usces_mail_text_value( usces_localized_name( $member['name1'], $member['name2'], 'return' ) );
 
 		$message  = '--------------------------------' . "\r\n";
 		$message .= __( 'Member ID', 'usces' ) . ' : ' . $member['ID'] . "\r\n";
@@ -4420,7 +4427,7 @@ jQuery.event.add( window, "load", function() {
 		$admin_message .= '--------------------------------' . "\r\n\r\n";
 		$admin_message .=
 			"\r\n----------------------------------------------------\r\n" .
-			'REMOTE_ADDR : ' . wp_unslash( $_SERVER['REMOTE_ADDR'] ) .
+			'REMOTE_ADDR : ' . ( isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '' ) .
 			"\r\n----------------------------------------------------\r\n";
 
 		$admin_para = array(
@@ -4457,6 +4464,7 @@ jQuery.event.add( window, "load", function() {
 				$cp_secret       = 'EE_9-oMggvZjksDF2zpdmAafq_v7LZutPWgE1W6yu_KKU4sbeFIswcVjoDUeyA3Szywjs3xQ3qRdTDoj';
 				$api_request_url = self::API_URL;
 
+				// phpcs:disable WordPress.WP.AlternativeFunctions -- Requests a PayPal OAuth access token with cURL; kept as is to avoid changing the payment flow.
 				$headers = array(
 					'Content-Type: application/x-www-form-urlencoded;application/json',
 					'Accept: application/json',
@@ -4474,6 +4482,7 @@ jQuery.event.add( window, "load", function() {
 					$error = curl_error( $ch );
 					wp_send_json( json_decode( $error, true ) );
 				}
+				// phpcs:enable WordPress.WP.AlternativeFunctions
 				unset( $ch );
 				$access_token = json_decode( $result, true );
 
@@ -6164,7 +6173,7 @@ jQuery.event.add( window, "load", function() {
 		if ( 'on' === $acting_opts['autobilling_email'] ) {
 			$subject     = apply_filters( 'usces_filter_paypal_cp_autobilling_email_subject', __( 'Announcement of automatic continuing charging process', 'usces' ), $member_id, $order_id, $order_data, $response_data, $continue_data );
 			$member_info = $usces->get_member_info( $member_id );
-			$name        = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+			$name        = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 			$mail_data   = usces_mail_data();
 			$mail_header = '';
 			if ( isset( $usces->options['put_customer_name'] ) && 1 === (int) $usces->options['put_customer_name'] ) {
@@ -6214,7 +6223,7 @@ jQuery.event.add( window, "load", function() {
 		if ( 'on' === $acting_opts['autobilling_email'] ) {
 			$subject     = apply_filters( 'usces_filter_paypal_cp_autobilling_error_email_subject', __( 'Announcement of automatic continuing charging process', 'usces' ), $member_id, $order_id, $order_data, $response_data, $continue_data );
 			$member_info = $usces->get_member_info( $member_id );
-			$name        = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+			$name        = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 			$mail_data   = usces_mail_data();
 			$mail_header = '';
 			if ( isset( $usces->options['put_customer_name'] ) && 1 === (int) $usces->options['put_customer_name'] ) {
@@ -6264,7 +6273,7 @@ jQuery.event.add( window, "load", function() {
 			$message = $this->autobilling_message_htmlbody( $member_id, $order_id, $order_data, $response_data, $continue_data );
 		} else {
 			$member_info     = $usces->get_member_info( $member_id );
-			$name            = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+			$name            = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 			$contracted_date = ( isset( $continue_data['contractedday'] ) ) ? $continue_data['contractedday'] : '';
 			$charged_date    = ( isset( $continue_data['chargedday'] ) ) ? $continue_data['chargedday'] : '';
 
@@ -6298,7 +6307,7 @@ jQuery.event.add( window, "load", function() {
 						}
 					}
 				}
-				$message .= $optstr;
+				$message .= usces_mail_text_value( $optstr );
 			}
 
 			$message .= __( 'Settlement amount', 'usces' ) . ' : ' . usces_crform( $continue_data['price'], true, false, 'return' ) . "\r\n";
@@ -6350,7 +6359,7 @@ jQuery.event.add( window, "load", function() {
 		global $usces;
 
 		$member_info     = $usces->get_member_info( $member_id );
-		$name            = usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' );
+		$name            = usces_mail_text_value( usces_localized_name( $member_info['mem_name1'], $member_info['mem_name2'], 'return' ) );
 		$contracted_date = ( isset( $continue_data['contractedday'] ) ) ? $continue_data['contractedday'] : '';
 		$charged_date    = ( isset( $continue_data['chargedday'] ) ) ? $continue_data['chargedday'] : '';
 
@@ -6406,7 +6415,7 @@ jQuery.event.add( window, "load", function() {
 					}
 				}
 			}
-			$message .= $optstr;
+			$message .= usces_mail_text_value( $optstr );
 		}
 		$message .= '</td></tr>';
 
@@ -6924,7 +6933,7 @@ jQuery.event.add( window, "load", function() {
 		$payment    = usces_get_payments_by_name( $order_data['order_payment_name'] );
 		$acting_flg = ( isset( $payment['settlement'] ) ) ? $payment['settlement'] : '';
 		if ( 'acting_paypal_cp' === $acting_flg ) {
-			$name         = usces_localized_name( $order_data['order_name1'], $order_data['order_name2'], 'return' );
+			$name         = usces_mail_text_value( usces_localized_name( $order_data['order_name1'], $order_data['order_name2'], 'return' ) );
 			$order_number = usces_get_deco_order_id( $order_data['ID'] );
 			if ( usces_is_html_mail() ) {
 				$hook_args = compact( 'order_data', 'name', 'order_number', 'errmsg' );

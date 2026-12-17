@@ -221,7 +221,7 @@ function payment_list( $option_value ) {
 			<tbody id="payment-list">
 			<?php
 			foreach ( $option_value as $value ) {
-				echo _payment_list_row( $value );
+				echo _payment_list_row( $value ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The function returns row HTML with escaped values.
 			}
 			?>
 			</tbody>
@@ -365,7 +365,7 @@ function payment_ajax() {
 
 	check_admin_referer( 'admin_setup', 'wc_nonce' );
 	if ( ! current_user_can( 'wel_manage_setting' ) ) {
-		wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+		wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 	}
 
 	$id = null;
@@ -924,7 +924,7 @@ function shop_options_ajax() {
 
 	check_admin_referer( 'admin_delivery', 'wc_nonce' );
 	if ( ! current_user_can( 'wel_manage_setting' ) ) {
-		wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+		wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 	}
 
 	if ( isset( $_POST['action'] ) && 'shop_options_ajax' !== wp_unslash( $_POST['action'] ) ) {
@@ -968,5 +968,5 @@ function shop_options_ajax() {
 			break;
 	}
 
-	die( $res );
+	die( $res ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Ajax response (JSON or an ID) read by JavaScript.
 }

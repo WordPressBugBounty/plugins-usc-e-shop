@@ -53,7 +53,7 @@ class USCES_GOOGLE_RECAPTCHA {
 		if ( isset( $_POST['usces_google_recaptcha_option_update'] ) ) {
 			check_admin_referer( 'admin_system', 'wc_nonce' );
 			if ( ! current_user_can( 'wel_manage_setting' ) ) {
-				wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
 			self::$opts['status']     = filter_input( INPUT_POST, 'google_recaptcha_status', FILTER_VALIDATE_INT );
@@ -97,7 +97,7 @@ class USCES_GOOGLE_RECAPTCHA {
 							<th class="system_th"><a style="cursor:pointer;" onclick="toggleVisibility('ex_google_recaptcha_status');"><?php esc_html_e( 'Google reCAPTCHA v3', 'usces' ); ?></a></th>
 							<td width="10"><input name="google_recaptcha_status" id="google_recaptcha_status0" type="radio" value="0"<?php checked( self::$opts['status'], 0 ); ?> /></td><td width="100"><label for="google_recaptcha_status0"><?php esc_html_e( 'disable', 'usces' ); ?></label></td>
 							<td width="10"><input name="google_recaptcha_status" id="google_recaptcha_status1" type="radio" value="1"<?php checked( self::$opts['status'], 1 ); ?> /></td><td width="100"><label for="google_recaptcha_status1"><?php esc_html_e( 'enable', 'usces' ); ?></label></td>
-							<td><div id="ex_google_recaptcha_status" class="explanation"><?php esc_html_e( 'Enable Google reCAPTCHA v3.', 'usces' ); ?><br><?php printf( __( 'You can register your new site <a href="%s" target="_blank">here</a>.', 'usces' ), 'https://www.google.com/recaptcha/admin/create' ); ?><?php _e( 'Select "reCAPTCHA v3" as the reCAPTCHA type.', 'usces' ); ?></div></td>
+							<td><div id="ex_google_recaptcha_status" class="explanation"><?php esc_html_e( 'Enable Google reCAPTCHA v3.', 'usces' ); ?><br><?php /* translators: %s: URL of the reCAPTCHA admin console. */ echo wp_kses_post( sprintf( __( 'You can register your new site <a href="%s" target="_blank">here</a>.', 'usces' ), esc_url( 'https://www.google.com/recaptcha/admin/create' ) ) ); ?><?php esc_html_e( 'Select "reCAPTCHA v3" as the reCAPTCHA type.', 'usces' ); ?></div></td>
 						</tr>
 					</table>
 					<table class="form_table">

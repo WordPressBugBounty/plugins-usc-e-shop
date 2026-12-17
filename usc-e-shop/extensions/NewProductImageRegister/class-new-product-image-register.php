@@ -55,7 +55,7 @@ class NEW_PRODUCT_IMAGE_REGISTER {
 
 			check_admin_referer( 'admin_system', 'wc_nonce' );
 			if ( ! current_user_can( 'wel_manage_setting' ) ) {
-				wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
 			if ( isset( $_POST['newproductimage_switch_flag'] ) ) {

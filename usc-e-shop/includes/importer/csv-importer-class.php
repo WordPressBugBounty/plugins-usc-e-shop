@@ -241,7 +241,7 @@ class Welcart_CSV_Importer {
 		}
 
 		$tmp_name_org = isset( $_FILES['csv_file']['tmp_name'] ) ? sanitize_text_field( wp_unslash( $_FILES['csv_file']['tmp_name'] ) ) : '';
-		if ( empty( $tmp_name_org ) || ! move_uploaded_file( $tmp_name_org, $uploaded_file ) ) {
+		if ( empty( $tmp_name_org ) || ! move_uploaded_file( $tmp_name_org, $uploaded_file ) ) { // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found -- Stores the uploaded import file in the protected Welcart uploads folder.
 			$this->go_to_error_page( __( 'Failed to save file.', 'usces' ) . ' (#009)' );
 		}
 

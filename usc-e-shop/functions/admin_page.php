@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Admin scripts.
  * admin_footer-welcart-shop_page_usces_itemnew
@@ -37,7 +41,7 @@ function admin_prodauct_footer() {
 			s.data = {
 				action : 'wel_item_code_exists_ajax',
 				item_code : item_code,
-				wc_nonce : '<?php echo wp_create_nonce( 'check_item_code' ); ?>',
+				wc_nonce : '<?php echo esc_js( wp_create_nonce( 'check_item_code' ) ); ?>',
 				noheader : true
 			}
 			$.ajax( s ).done(function( data ){
@@ -267,7 +271,7 @@ function admin_prodauct_footer() {
 			$("#aniboxStatus").removeClass("none");
 			$("#aniboxStatus").addClass("error");
 			$("#info_image").attr("src", "<?php echo esc_url( USCES_PLUGIN_URL ); ?>/images/list_message_error.gif");
-			$("#info_massage").html("<?php _e( 'Data have deficiency.', 'usces' ); ?>");
+			$("#info_massage").html("<?php echo esc_js( __( 'Data have deficiency.', 'usces' ) ); ?>");
 			$("#anibox").animate({ backgroundColor: "#FFE6E6" }, 2000);
 			return false;
 		} else {
@@ -460,18 +464,18 @@ function usces_item_duplicate( $post_id ) {
 
 	$nonce_action = 'duplicate_post_' . $post_id ;
 	if ( ! check_admin_referer( $nonce_action, '_wpnonce' ) ) {
-		wp_die( __( 'Sorry, you do not have the right to access this site.' ) );
+		wp_die( esc_html__( 'Sorry, you do not have the right to access this site.' ) );
 	}
 	if ( ! current_user_can( 'edit_post', $post_id ) ) {
-		wp_die( __( 'Sorry, you do not have the right to access this site.' ) );
+		wp_die( esc_html__( 'Sorry, you do not have the right to access this site.' ) );
 	}
 	if ( empty( $post_id ) ) {
-		wp_die( __( 'Data does not exist.', 'usces' ) );
+		wp_die( esc_html__( 'Data does not exist.', 'usces' ) );
 	}
 
 	$product = wel_get_product( $post_id );
 	if ( false === $product ) {
-		wp_die( __( 'Data does not exist.', 'usces' ) );
+		wp_die( esc_html__( 'Data does not exist.', 'usces' ) );
 	}
 	$post = $product['_pst'];
 
@@ -566,7 +570,7 @@ function usces_item_dupricate( $post_id ) {
 function usces_all_delete_itemdata( &$obj ) {
 
 	if ( ! current_user_can( 'edit_posts' ) ) {
-		wp_die( __( 'Sorry, you do not have the right to access this site.' ) );
+		wp_die( esc_html__( 'Sorry, you do not have the right to access this site.' ) );
 	}
 
 	$ids = filter_input( INPUT_POST, 'listcheck', FILTER_VALIDATE_INT, FILTER_REQUIRE_ARRAY );

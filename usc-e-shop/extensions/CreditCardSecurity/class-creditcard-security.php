@@ -68,7 +68,7 @@ class USCES_CREDITCARD_SECURITY {
 		if ( isset( $_POST['usces_credit_security_option_update'] ) ) {
 			check_admin_referer( 'admin_system', 'wc_nonce' );
 			if ( ! current_user_can( 'wel_manage_setting' ) ) {
-				wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
 			self::$option['active']       = ( isset( $_POST['credit_security_active'] ) ) ? (int) $_POST['credit_security_active'] : 1;
@@ -183,7 +183,7 @@ jQuery(document).ready( function($) {
 			dataType: 'json',
 			data: {
 				action: 'credit_security_unlock',
-				wc_nonce : '<?php echo wp_create_nonce( 'credit_security_unlock' ); ?>',
+				wc_nonce : '<?php echo esc_js( wp_create_nonce( 'credit_security_unlock' ) ); ?>',
 			}
 		}).done( function( retVal, dataType ) {
 			$('#unlock-loading').html('');

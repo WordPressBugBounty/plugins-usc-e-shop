@@ -898,6 +898,7 @@ class Paygent_Module {
 	}
 }
 
+// phpcs:disable WordPress.WP.AlternativeFunctions -- Paygent's connection module uses cURL directly to send a client certificate (CURLOPT_SSLCERT) and a CA file.
 /**
  * Https Request Sender.
  *
@@ -1352,6 +1353,7 @@ class Https_Request_Sender {
 		}
 	}
 }
+// phpcs:enable WordPress.WP.AlternativeFunctions
 
 /**
  * String Utitily.

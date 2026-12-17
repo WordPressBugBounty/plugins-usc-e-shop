@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 if ( 'new' === $member_action ) {
 	$page         = 'usces_membernew';
 	$oa           = 'newpost';
@@ -113,7 +117,7 @@ $curent_url = urlencode( esc_url( USCES_ADMIN_URL . '?' . $_SERVER['QUERY_STRING
 <script type="text/javascript">
 jQuery(document).ready(function($) {
 	// load show nav prev, next link.
-	var sub_uri_link = '<?php echo esc_url_raw( USCES_ADMIN_URL ) . '?page=usces_memberlist&member_action=edit&wc_nonce=' . wp_create_nonce( 'member_list' ) . '&member_id='; ?>';
+	var sub_uri_link = '<?php echo esc_url_raw( USCES_ADMIN_URL . '?page=usces_memberlist&member_action=edit&wc_nonce=' . wp_create_nonce( 'member_list' ) . '&member_id=' ); ?>';
 	welPageNav.checkShowNextprevPage( 'wel_member_current_page_ids', sub_uri_link, <?php echo esc_attr( $member_id ); ?> );
 });
 function addComma(str) {
@@ -400,7 +404,7 @@ foreach ( (array) $usces_member_history as $umhs ) :
 endforeach;
 $admin_history = ob_get_contents();
 ob_end_clean();
-echo apply_filters( 'usces_filter_admin_history', $admin_history, $usces_member_history );
+echo apply_filters( 'usces_filter_admin_history', $admin_history, $usces_member_history ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 ?>
 </table>
 </div>

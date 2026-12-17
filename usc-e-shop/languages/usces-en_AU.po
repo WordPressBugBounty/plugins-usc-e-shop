@@ -3970,38 +3970,34 @@ msgid "enter the correct amount"
 msgstr "Enter the Correct Amount"
 
 # (JavaScript)
-# "checknum" is a purchase limit number.
 #: classes/usceshop.class.php:1562
-msgid "'This article is limited by '+checknum+' at a time.'"
-msgstr "'This Item is limited to '+checknum+' at a time.'"
+#, php-format
+msgid "This article is limited by %s at a time."
+msgstr "This Item is limited to %s at a time."
 
 # (JavaScript)
-# "checknum" is the number of the stock.
 #: classes/usceshop.class.php:1564
-msgid "'Stock is remainder '+checknum+'.'"
-msgstr "'Remaining Stock at '+checknum+'.'"
+#, php-format
+msgid "Stock is remainder %s."
+msgstr "Remaining Stock at %s."
 
 # (JavaScript)
-# "(i+1)" is row number in the cart.
 #: classes/usceshop.class.php:1655 classes/usceshop.class.php:1721
-msgid "'enter the correct amount for the No.' + (i+1) + ' item'"
-msgstr "'Enter the Correct Merchandise Number No.' + (i+1) + ' item'"
+#, php-format
+msgid "enter the correct amount for the No.%s item"
+msgstr "Enter the Correct Merchandise Number No.%s item"
 
 # (JavaScript)
-# "checknum" is a purchase limit number.
-# "(i+1)" is row number of the cart.
 #: classes/usceshop.class.php:1674 classes/usceshop.class.php:1741
-msgid ""
-"'This article is limited by '+checknum+' at a time for the No.' + (i+1) + ' "
-"item.'"
-msgstr "'The No.' +  (i+1) + ' Item is limited to ' + checknum+' at a time.'"
+#, php-format
+msgid "This article is limited by %1$s at a time for the No.%2$s item."
+msgstr "The No.%2$s Item is limited to %1$s at a time."
 
 # (JavaScript)
-# "checknum" is the number of the stock.
-# "(i+1)" is row number of the cart.
 #: classes/usceshop.class.php:1676 classes/usceshop.class.php:1743
-msgid "'Stock of No.' + (i+1) + ' item is remainder '+checknum+'.'"
-msgstr "'Stock for Item Number ' + (i+1) + ' is '+checknum+'.'"
+#, php-format
+msgid "Stock of No.%1$s item is remainder %2$s."
+msgstr "Stock for Item Number %1$s is %2$s."
 
 #: classes/usceshop.class.php:1858
 msgid "now loading"
@@ -6254,11 +6250,10 @@ msgstr ""
 msgid "update"
 msgstr "Update"
 
-# (JavaScript)
-# "delname" is delivery method.
 #: includes/admin_delivery.php:361
-msgid "'Are you sure of deleting the delivery method ' + delname + ' ?'"
-msgstr "'Okay to delete delivery method ' + delname + ' ?'"
+#, php-format
+msgid "Are you sure of deleting the delivery method %s ?"
+msgstr "Okay to delete delivery method %s ?"
 
 #: includes/admin_delivery.php:392 includes/admin_delivery.php:394
 msgid "Not fixing shipping."
@@ -6274,26 +6269,25 @@ msgstr ""
 msgid "There is incomplete data."
 msgstr ""
 
-# (JavaScript)
-# "delname" is a delivery method name.
 #: includes/admin_delivery.php:687
-msgid "'Are you sure of deleting shipping [' + delname + ']?'"
-msgstr "'Are you sure of deleting shipping ' + delname + '?'"
+#, php-format
+msgid "Are you sure of deleting shipping [%s]?"
+msgstr "Are you sure of deleting shipping %s?"
 
-# (JavaScript)
-# "charge" is a shipping charge.
 # （Currency correspondence is necessary.）
 #: includes/admin_delivery.php:718
-msgid ""
-"'Are you sure of setting shiping to %s' + charge + ' for all the prefecture?'"
-msgstr "'Are you sure to set all prefectural shipping at %s' + charge + '?'"
+#, php-format
+msgid "Are you sure of setting shipping to %1$s%2$s for all the prefecture?"
+msgstr "Are you sure to set all prefectural shipping at %1$s%2$s?"
 
 #: includes/admin_delivery.php:906
-msgid "'Okay to Delete Delivery Days Setting ' + delname + '?'"
+#, php-format
+msgid "Okay to Delete Delivery Days Setting %s?"
 msgstr ""
 
 #: includes/admin_delivery.php:937
-msgid "'Okay to Change All Delivery Days to ' + days + '?'"
+#, php-format
+msgid "Okay to Change All Delivery Days to %s?"
 msgstr ""
 
 #: includes/admin_delivery.php:1008
@@ -8782,11 +8776,10 @@ msgstr ""
 msgid "Download"
 msgstr ""
 
-# (JavaScript)
-# "member_id" is ID of a member.
 #: includes/memberlist_page.php:360 includes/member_list.php:32
-msgid "'Are you sure of deleting your membership number ' + member_id + ' ?'"
-msgstr "'Are you sure to delete membership number ' + member_id + ' ?'"
+#, php-format
+msgid "Are you sure of deleting your membership number %s ?"
+msgstr "Are you sure to delete membership number %s ?"
 
 #: includes/memberlist_page.php:395 includes/member_list.php:66
 #: includes/orderlist_page.php:1360 includes/orderlist_page.php:1388
@@ -9334,25 +9327,15 @@ msgstr "Page Title"
 msgid "no items are selected"
 msgstr "No Items Selected"
 
-# (JavaScript)
 #: includes/usces_item_master_list.php:69
-msgid ""
-"'Stock status of items which you have checked will be changed into ' + %s + "
-"' Stock status of each SKU will be all shown as ' + %s + ' Do you agree with "
-"this oparation?'"
-msgstr ""
-"'Changing stock status for checked items to ' + %s + '. Okay to change all "
-"SKU stock status to ' + %s + ' ?'"
+#, php-format
+msgid "Stock status of items which you have checked will be changed into %1$s. Stock status of each SKU will be all shown as %2$s. Do you agree with this operation?"
+msgstr "Changing stock status for checked items to %1$s. Okay to change all SKU stock status to %2$s ?"
 
-# (JavaScript)
 #: includes/usces_item_master_list.php:73
-msgid ""
-"'Are you sure of changing all the items you have checked in to ' + %s + ' ?'"
-msgstr "'Okay to change display status of all checked items to ' + %s + ' ?'"
-
-#: includes/usces_item_master_list.php:76
-msgid "'Are you sure of deleting all the items you have checked in bulk?'"
-msgstr ""
+#, php-format
+msgid "Are you sure of changing all the items you have checked in to %s ?"
+msgstr "Okay to change display status of all checked items to %s ?"
 
 #: includes/usces_item_master_list.php:205
 #: includes/usces_item_master_list.php:328
@@ -9366,11 +9349,10 @@ msgid ""
 "article.<br />Please choose a file, and push the registration start."
 msgstr ""
 
-# (JavaScript)
-# "item_id" is Item code.
 #: includes/usces_item_master_list.php:241
-msgid "'Are you sure of deleting the item, item code ' + item_id + ' ?'"
-msgstr "'Okay to delete items with item code ' + item_id + ' ?'"
+#, php-format
+msgid "Are you sure of deleting the item, item code %s ?"
+msgstr "Okay to delete items with item code %s ?"
 
 #: includes/usces_item_master_list.php:278
 #: includes/usces_item_master_upload_register.php:41
@@ -10339,4 +10321,8 @@ msgstr ""
 
 #: classes/paymentESCOTT.main.class.php:4002
 msgid "A session timeout occurred."
+msgstr ""
+
+#: extensions/DataListUpgrade/data_list_upgrade.php:186
+msgid "You do not have sufficient privileges to perform this operation."
 msgstr ""

@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 global $usces_settings;
 
 require_once( USCES_PLUGIN_DIR . "/classes/memberList.class.php" );
@@ -33,32 +37,32 @@ $member_list_delete_link = ( isset( $this->options['system']['member_list_delete
 ?>
 <div class="wrap">
 <div class="usces_admin">
-<h1>Welcart Management <?php _e('List of Members','usces'); ?></h1>
-<p class="version_info">Version <?php echo USCES_VERSION; ?></p>
+<h1>Welcart Management <?php esc_html_e( 'List of Members', 'usces' ); ?></h1>
+<p class="version_info">Version <?php echo esc_html( USCES_VERSION ); ?></p>
 <?php usces_admin_action_status( $status, $message ); ?>
 
 <?php do_action( 'usces_action_member_list_header' ); ?>
 
-<form action="<?php echo USCES_ADMIN_URL.'?page=usces_memberlist'; ?>" method="post" name="tablesearch" id="form_tablesearch">
+<form action="<?php echo esc_url( USCES_ADMIN_URL . '?page=usces_memberlist' ); ?>" method="post" name="tablesearch" id="form_tablesearch">
 <div id="datatable">
 <div class="usces_tablenav usces_tablenav_top">
 	<?php wel_esc_script_e( $dataTableNavigation ); ?>
-	<div id="searchVisiLink" class="screen-field"><?php _e('Show the Operation field', 'usces'); ?><span class="dashicons dashicons-arrow-down"></span></div>
+	<div id="searchVisiLink" class="screen-field"><?php esc_html_e( 'Show the Operation field', 'usces' ); ?><span class="dashicons dashicons-arrow-down"></span></div>
 	<?php
 	$url       = admin_url( 'admin.php?page=usces_memberlist&refresh' );
 	$nonce_url = wp_nonce_url( $url, 'member_list', 'wc_nonce' );
 	?>
-	<div class="refresh"><a href="<?php echo esc_url( $nonce_url ); ?>"><span class="dashicons dashicons-update"></span><?php _e('updates it to latest information', 'usces'); ?></a></div>
+	<div class="refresh"><a href="<?php echo esc_url( $nonce_url ); ?>"><span class="dashicons dashicons-update"></span><?php esc_html_e( 'updates it to latest information', 'usces' ); ?></a></div>
 </div>
 
 <div id="tablesearch" class="usces_tablesearch">
 <div id="searchBox">
 	<table class="search_table">
 	<tr>
-		<td class="label"><?php _e( 'Member Search', 'usces' ); ?></td>
+		<td class="label"><?php esc_html_e( 'Member Search', 'usces' ); ?></td>
 		<td>
 			<div class="member_search_item search_item">
-				<p class="search_item_label"><?php _e('From member information', 'usces'); ?></p>
+				<p class="search_item_label"><?php esc_html_e( 'From member information', 'usces' ); ?></p>
 				<p>
 					<select name="search[member_column][0]" id="searchmemberselect_0" class="searchselect">
 						<option value=""> </option>
@@ -78,11 +82,11 @@ $member_list_delete_link = ( isset( $this->options['system']['member_list_delete
 					<span id="searchmemberword_0">
 					<input name="search[member_word][0]" type="text" value="<?php echo esc_attr($arr_search['member_word'][0]); ?>" class="regular-text" maxlength="50" />
 					<select name="search[member_word_term][0]" class="termselect">
-						<option value="contain"<?php echo ( 'contain' == $arr_search['member_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('Contain', 'usces'); ?></option>
-						<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['member_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('Not Contain', 'usces'); ?></option>
-						<option value="equal"<?php echo ( 'equal' == $arr_search['member_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('Equal', 'usces'); ?></option>
-						<option value="morethan"<?php echo ( 'morethan' == $arr_search['member_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('More than', 'usces'); ?></option>
-						<option value="lessthan"<?php echo ( 'lessthan' == $arr_search['member_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('Less than', 'usces'); ?></option>
+						<option value="contain"<?php echo ( 'contain' == $arr_search['member_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Contain', 'usces' ); ?></option>
+						<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['member_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Not Contain', 'usces' ); ?></option>
+						<option value="equal"<?php echo ( 'equal' == $arr_search['member_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Equal', 'usces' ); ?></option>
+						<option value="morethan"<?php echo ( 'morethan' == $arr_search['member_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'More than', 'usces' ); ?></option>
+						<option value="lessthan"<?php echo ( 'lessthan' == $arr_search['member_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Less than', 'usces' ); ?></option>
 					</select>
 					</span>
 				</p>
@@ -111,18 +115,18 @@ $member_list_delete_link = ( isset( $this->options['system']['member_list_delete
 					<span id="searchmemberword_1">
 					<input name="search[member_word][1]" type="text" value="<?php echo esc_attr($arr_search['member_word'][1]); ?>" class="regular-text" maxlength="50" />
 					<select name="search[member_word_term][1]" class="termselect">
-						<option value="contain"<?php echo ( 'contain' == $arr_search['member_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('Contain', 'usces'); ?></option>
-						<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['member_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('Not Contain', 'usces'); ?></option>
-						<option value="equal"<?php echo ( 'equal' == $arr_search['member_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('Equal', 'usces'); ?></option>
-						<option value="morethan"<?php echo ( 'morethan' == $arr_search['member_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('More than', 'usces'); ?></option>
-						<option value="lessthan"<?php echo ( 'lessthan' == $arr_search['member_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('Less than', 'usces'); ?></option>
+						<option value="contain"<?php echo ( 'contain' == $arr_search['member_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Contain', 'usces' ); ?></option>
+						<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['member_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Not Contain', 'usces' ); ?></option>
+						<option value="equal"<?php echo ( 'equal' == $arr_search['member_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Equal', 'usces' ); ?></option>
+						<option value="morethan"<?php echo ( 'morethan' == $arr_search['member_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'More than', 'usces' ); ?></option>
+						<option value="lessthan"<?php echo ( 'lessthan' == $arr_search['member_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Less than', 'usces' ); ?></option>
 					</select>
 					</span>
 				</p>
 			</div>
 			<div class="search_separate">AND</div>
 			<div class="order_search_item search_item">
-				<p class="search_item_label"><?php _e('From order information', 'usces'); ?></p>
+				<p class="search_item_label"><?php esc_html_e( 'From order information', 'usces' ); ?></p>
 				<p>
 					<select name="search[order_column][0]" id="searchorderselect_0" class="searchselect">
 						<option value=""> </option>
@@ -138,21 +142,21 @@ $member_list_delete_link = ( isset( $this->options['system']['member_list_delete
 			?>
 						<option value="<?php echo esc_attr( $key ); ?>"<?php echo esc_attr( $selected ); ?>><?php echo esc_html( $value ); ?></option>
 			<?php endforeach; ?>
-						<option value="item_code"<?php echo( 'item_code' == $arr_search['order_column'][0] ? ' selected="selected"' : ''); ?>><?php _e('item code', 'usces' ); ?></option>
-						<option value="item_name"<?php echo( 'item_name' == $arr_search['order_column'][0] ? ' selected="selected"' : ''); ?>><?php _e('item name', 'usces' ); ?></option>
-						<option value="sku_code"<?php echo( 'sku_code' == $arr_search['order_column'][0] ? ' selected="selected"' : ''); ?>><?php _e('SKU code', 'usces' ); ?></option>
-						<option value="sku_name"<?php echo( 'sku_name' == $arr_search['order_column'][0] ? ' selected="selected"' : ''); ?>><?php _e('SKU name', 'usces' ); ?></option>
+						<option value="item_code"<?php echo( 'item_code' == $arr_search['order_column'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'item code', 'usces' ); ?></option>
+						<option value="item_name"<?php echo( 'item_name' == $arr_search['order_column'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'item name', 'usces' ); ?></option>
+						<option value="sku_code"<?php echo( 'sku_code' == $arr_search['order_column'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'SKU code', 'usces' ); ?></option>
+						<option value="sku_name"<?php echo( 'sku_name' == $arr_search['order_column'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'SKU name', 'usces' ); ?></option>
 
 
 					</select>
 					<span id="searchorderword_0">
 					<input name="search[order_word][0]" type="text" value="<?php echo esc_attr($arr_search['order_word'][0]); ?>" class="regular-text" maxlength="50" />
 					<select name="search[order_word_term][0]" class="termselect">
-						<option value="contain"<?php echo ( 'contain' == $arr_search['order_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('Contain', 'usces'); ?></option>
-						<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['order_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('Not Contain', 'usces'); ?></option>
-						<option value="equal"<?php echo ( 'equal' == $arr_search['order_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('Equal', 'usces'); ?></option>
-						<option value="morethan"<?php echo ( 'morethan' == $arr_search['order_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('More than', 'usces'); ?></option>
-						<option value="lessthan"<?php echo ( 'lessthan' == $arr_search['order_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('Less than', 'usces'); ?></option>
+						<option value="contain"<?php echo ( 'contain' == $arr_search['order_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Contain', 'usces' ); ?></option>
+						<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['order_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Not Contain', 'usces' ); ?></option>
+						<option value="equal"<?php echo ( 'equal' == $arr_search['order_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Equal', 'usces' ); ?></option>
+						<option value="morethan"<?php echo ( 'morethan' == $arr_search['order_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'More than', 'usces' ); ?></option>
+						<option value="lessthan"<?php echo ( 'lessthan' == $arr_search['order_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Less than', 'usces' ); ?></option>
 					</select>
 					</span>
 				</p>
@@ -177,51 +181,51 @@ $member_list_delete_link = ( isset( $this->options['system']['member_list_delete
 			?>
 						<option value="<?php echo esc_attr( $key ); ?>"<?php echo esc_attr( $selected ); ?>><?php echo esc_html( $value ); ?></option>
 			<?php endforeach; ?>
-						<option value="item_code"<?php echo( 'item_code' == $arr_search['order_column'][1] ? ' selected="selected"' : ''); ?>><?php _e('item code', 'usces' ); ?></option>
-						<option value="item_name"<?php echo( 'item_name' == $arr_search['order_column'][1] ? ' selected="selected"' : ''); ?>><?php _e('item name', 'usces' ); ?></option>
-						<option value="sku_code"<?php echo( 'sku_code' == $arr_search['order_column'][1] ? ' selected="selected"' : ''); ?>><?php _e('SKU code', 'usces' ); ?></option>
-						<option value="sku_name"<?php echo( 'sku_name' == $arr_search['order_column'][1] ? ' selected="selected"' : ''); ?>><?php _e('SKU name', 'usces' ); ?></option>
+						<option value="item_code"<?php echo( 'item_code' == $arr_search['order_column'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'item code', 'usces' ); ?></option>
+						<option value="item_name"<?php echo( 'item_name' == $arr_search['order_column'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'item name', 'usces' ); ?></option>
+						<option value="sku_code"<?php echo( 'sku_code' == $arr_search['order_column'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'SKU code', 'usces' ); ?></option>
+						<option value="sku_name"<?php echo( 'sku_name' == $arr_search['order_column'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'SKU name', 'usces' ); ?></option>
 
 					</select>
 					<span id="searchorderword_1">
 					<input name="search[order_word][1]" type="text" value="<?php echo esc_attr($arr_search['order_word'][1]); ?>" class="regular-text" maxlength="50" />
 					<select name="search[order_word_term][1]" class="termselect">
-						<option value="contain"<?php echo ( 'contain' == $arr_search['order_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('Contain', 'usces'); ?></option>
-						<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['order_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('Not Contain', 'usces'); ?></option>
-						<option value="equal"<?php echo ( 'equal' == $arr_search['order_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('Equal', 'usces'); ?></option>
-						<option value="morethan"<?php echo ( 'morethan' == $arr_search['order_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('More than', 'usces'); ?></option>
-						<option value="lessthan"<?php echo ( 'lessthan' == $arr_search['order_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('Less than', 'usces'); ?></option>
+						<option value="contain"<?php echo ( 'contain' == $arr_search['order_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Contain', 'usces' ); ?></option>
+						<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['order_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Not Contain', 'usces' ); ?></option>
+						<option value="equal"<?php echo ( 'equal' == $arr_search['order_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Equal', 'usces' ); ?></option>
+						<option value="morethan"<?php echo ( 'morethan' == $arr_search['order_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'More than', 'usces' ); ?></option>
+						<option value="lessthan"<?php echo ( 'lessthan' == $arr_search['order_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Less than', 'usces' ); ?></option>
 					</select>
 					</span>
 				</p>
 			</div>
 			<div class="search_submit">
-				<input name="searchIn" type="submit" class="button button-primary" value="<?php _e('Search', 'usces'); ?>" />
-				<input name="searchOut" type="submit" class="button" value="<?php _e('Cancellation', 'usces'); ?>" />
+				<input name="searchIn" type="submit" class="button button-primary" value="<?php esc_attr_e( 'Search', 'usces' ); ?>" />
+				<input name="searchOut" type="submit" class="button" value="<?php esc_attr_e( 'Cancellation', 'usces' ); ?>" />
 			</div>
 		</td>
 	</tr>
 	<tr>
-		<td class="label"><?php _e( 'Oparation in bulk', 'usces' ); ?></td>
+		<td class="label"><?php esc_html_e( 'Oparation in bulk', 'usces' ); ?></td>
 		<td id="change_list_table">
 			<div>
 				<select name="allchange[column]" class="searchselect" id="changeselect">
 					<option value=""> </option>
-					<option value="rank"><?php _e('Rank', 'usces'); ?></option>
-					<option value="point"><?php _e('Points', 'usces'); ?></option>
-					<option value="delete"><?php _e('Delete in bulk', 'usces'); ?></option>
+					<option value="rank"><?php esc_html_e( 'Rank', 'usces' ); ?></option>
+					<option value="point"><?php esc_html_e( 'Points', 'usces' ); ?></option>
+					<option value="delete"><?php esc_html_e( 'Delete in bulk', 'usces' ); ?></option>
 				</select>
 				<span id="changefield"></span>
-				<input name="collective_change_member" type="button" class="button" id="collective_change_member" value="<?php _e('Run updating', 'usces'); ?>" />
+				<input name="collective_change_member" type="button" class="button" id="collective_change_member" value="<?php esc_attr_e( 'Run updating', 'usces' ); ?>" />
 				<input name="collective" id="memberlistaction" type="hidden" />
 			</div>
 		</td>
 	</tr>
 	<tr>
-		<td class="label"><?php _e( 'Action', 'usces' ); ?></td>
+		<td class="label"><?php esc_html_e( 'Action', 'usces' ); ?></td>
 		<td id="dl_list_table">
 			<div class="action_button">
-				<input type="button" id="dl_memberlist" class="button" value="<?php _e('Download Member List', 'usces'); ?>" />
+				<input type="button" id="dl_memberlist" class="button" value="<?php esc_attr_e( 'Download Member List', 'usces' ); ?>" />
 				<?php do_action( 'usces_action_dl_member_list_table' ); ?>
 			</div>
 		</td>
@@ -243,10 +247,10 @@ $member_list_delete_link = ( isset( $this->options['system']['member_list_delete
 
 	$usces_serchorder_column = array( 'item_code', 'item_name', 'sku_code', 'sku_name' );
 	if( in_array( $arr_search['order_column'][0], $usces_serchorder_column ) || in_array( $arr_search['order_column'][1], $usces_serchorder_column ) ){
-		$list_header .= '<th scope="col">' . __('item code', 'usces' ) . '</th>' . "\n";
-		$list_header .= '<th scope="col">' . __('item name', 'usces' ) . '</th>' . "\n";
-		$list_header .= '<th scope="col">' . __('SKU code', 'usces' ) . '</th>' . "\n";
-		$list_header .= '<th scope="col">' . __('SKU name', 'usces' ) . '</th>' . "\n";
+		$list_header .= '<th scope="col">' . esc_html__( 'item code', 'usces' ) . '</th>' . "\n";
+		$list_header .= '<th scope="col">' . esc_html__( 'item name', 'usces' ) . '</th>' . "\n";
+		$list_header .= '<th scope="col">' . esc_html__( 'SKU code', 'usces' ) . '</th>' . "\n";
+		$list_header .= '<th scope="col">' . esc_html__( 'SKU name', 'usces' ) . '</th>' . "\n";
 	}
 
 	if ( $member_list_delete_link ) {
@@ -256,7 +260,7 @@ $member_list_delete_link = ( isset( $this->options['system']['member_list_delete
 ?>
 <thead>
 	<tr>
-		<?php echo apply_filters('usces_filter_memberlist_header', $list_header, $arr_header); ?>
+		<?php echo apply_filters( 'usces_filter_memberlist_header', $list_header, $arr_header ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 	</tr>
 </thead>
 
@@ -295,7 +299,7 @@ foreach ( (array)$rows as $array ) :
 		switch( $key ){
 
 			case 'ID':
-				$detail = '<td><a href="' . USCES_ADMIN_URL . '?page=usces_memberlist&member_action=edit&member_id=' . $value . '&wc_nonce=' . wp_create_nonce( 'member_list' ) . '">' . $value . '</a></td>';
+				$detail = '<td><a href="' . esc_url( USCES_ADMIN_URL ) . '?page=usces_memberlist&member_action=edit&member_id=' . esc_attr( $value ) . '&wc_nonce=' . esc_attr( wp_create_nonce( 'member_list' ) ) . '">' . esc_html( $value ) . '</a></td>';
 				break;
 
 			case 'rank':
@@ -324,12 +328,12 @@ foreach ( (array)$rows as $array ) :
 	}
 
 	if ( $member_list_delete_link ) {
-		$list_detail .= '<td><a href="' . USCES_ADMIN_URL . '?page=usces_memberlist&member_action=delete&member_id=' . $array['ID'] . '&wc_nonce=' . wp_create_nonce( 'delete_member' ) . '" onclick="return deleteconfirm(\'' . $array['ID'] . '\');"><span style="color:#FF0000; font-size:9px;">' . __('Delete', 'usces') . '</span></a></td>';
+		$list_detail .= '<td><a href="' . esc_url( USCES_ADMIN_URL ) . '?page=usces_memberlist&member_action=delete&member_id=' . esc_attr( $array['ID'] ) . '&wc_nonce=' . esc_attr( wp_create_nonce( 'delete_member' ) ) . '" onclick="return deleteconfirm(\'' . esc_js( $array['ID'] ) . '\');"><span style="color:#FF0000; font-size:9px;">' . esc_html__( 'Delete', 'usces' ) . '</span></a></td>';
 	}
 ?>
 <tbody>
-	<tr<?php echo apply_filters('usces_filter_memberlist_detail_trclass', '', $array); ?>>
-		<?php echo apply_filters('usces_filter_memberlist_detail', $list_detail, $array, $curent_url); ?>
+	<tr<?php echo apply_filters( 'usces_filter_memberlist_detail_trclass', '', $array ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filter returns an attribute string such as ' class="..."'. ?>>
+		<?php echo apply_filters( 'usces_filter_memberlist_detail', $list_detail, $array, $curent_url ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations. ?>
 	</tr>
 </tbody>
 <?php
@@ -345,12 +349,12 @@ endforeach;
 
 </form>
 
-<div id="dlMemberListDialog" title="<?php _e('Download Member List', 'usces'); ?>">
-	<p><?php _e('Select the item you want, please press the download.', 'usces'); ?></p>
+<div id="dlMemberListDialog" title="<?php esc_attr_e( 'Download Member List', 'usces' ); ?>">
+	<p><?php esc_html_e( 'Select the item you want, please press the download.', 'usces' ); ?></p>
 	<fieldset>
-		<input type="button" class="button" id="dl_mem" value="<?php _e('Download', 'usces'); ?>" />
+		<input type="button" class="button" id="dl_mem" value="<?php esc_attr_e( 'Download', 'usces' ); ?>" />
 	</fieldset>
-	<fieldset><legend><?php _e('Membership information', 'usces'); ?></legend>
+	<fieldset><legend><?php esc_html_e( 'Membership information', 'usces' ); ?></legend>
 <?php
 	foreach( $arr_column as $key => $label ){
 		if( 'csod_' == substr($key, 0, 5) )
@@ -370,7 +374,7 @@ endforeach;
 </div><!--wrap-->
 <script type="text/javascript">
 function deleteconfirm(member_id){
-	if(confirm(<?php _e("'Are you sure of deleting your membership number ' + member_id + ' ?'", 'usces'); ?>)){
+	if(confirm('<?php /* translators: %s: Member ID. */ echo esc_js( __( 'Are you sure of deleting your membership number %s ?', 'usces' ) ); ?>'.replace( '%s', member_id ))){
 		return true;
 	}else{
 		return false;
@@ -388,11 +392,11 @@ jQuery(document).ready(function($){
 	$("#searchVisiLink").click(function() {
 		if ( $("#searchBox").css("display") != "block" ){
 			$("#searchBox").slideDown(300);
-			$("#searchVisiLink").html('<?php _e('Hide the Operation field', 'usces'); ?><span class="dashicons dashicons-arrow-up"></span>');
+			$("#searchVisiLink").html('<?php echo esc_js( __( 'Hide the Operation field', 'usces' ) ); ?><span class="dashicons dashicons-arrow-up"></span>');
 			$.cookie("memberSearchBox", 1, { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""}) == true;
 		}else{
 			$("#searchBox").slideUp(300);
-			$("#searchVisiLink").html('<?php _e('Show the Operation field', 'usces'); ?><span class="dashicons dashicons-arrow-down"></span>');
+			$("#searchVisiLink").html('<?php echo esc_js( __( 'Show the Operation field', 'usces' ) ); ?><span class="dashicons dashicons-arrow-down"></span>');
 			$.cookie("memberSearchBox", 0, { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""}) == true;
 		}
 	});
@@ -413,8 +417,8 @@ jQuery(document).ready(function($){
         $data_cookie['sortSwitchs'] = $DT->sortSwitchs;	//各フィールド毎の昇順降順スイッチ
         $data_cookie['arr_search'] = $DT->arr_search;
         ?>
-        $.cookie('<?php echo "{$DT->table}" . "_path"?>', '<?php echo esc_url( $usces_admin_path ); ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
-        $.cookie('<?php echo "{$DT->table}"?>', '<?php echo str_replace("'", "\'",json_encode($data_cookie)) ; ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
+		$.cookie('<?php echo esc_js( $DT->table . '_path' ); ?>', '<?php echo esc_url( $usces_admin_path ); ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
+		$.cookie('<?php echo esc_js( $DT->table ); ?>', '<?php echo str_replace( "'", "\'", json_encode( $data_cookie ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON in a JavaScript string literal. esc_js() would break the JSON. ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
 		// save list current_page_ids to localStorage.
 		window.localStorage.setItem('wel_member_current_page_ids', <?php echo wp_json_encode( $DT->currentPageIds ); ?>);
     })();
@@ -427,7 +431,7 @@ jQuery(document).ready(function($){
 		resizable: true,
 		modal: true,
 		buttons: {
-			'<?php _e('close', 'usces'); ?>': function() {
+			'<?php echo esc_js( __( 'close', 'usces' ) ); ?>': function() {
 				$(this).dialog('close');
 			}
 		},
@@ -441,7 +445,7 @@ jQuery(document).ready(function($){
 		});
 
 		var form = $('<form>', {
-			action: "<?php echo USCES_ADMIN_URL; ?>?page=usces_memberlist&member_action=dlmembernewlist&noheader=true",
+			action: "<?php echo esc_url( USCES_ADMIN_URL ); ?>?page=usces_memberlist&member_action=dlmembernewlist&noheader=true",
 			method: 'post'
 		});
 		form.append($('<input>', { type: 'hidden', name: 'search[column]', value: $(':input[name="search[column]"]').val() }));
@@ -466,10 +470,10 @@ jQuery(document).ready(function($){
 	});
 
 	if ($.cookie("memberSearchBox") == true){
-		$("#searchVisiLink").html('<?php _e('Hide the Operation field', 'usces'); ?><span class="dashicons dashicons-arrow-up"></span>');
+		$("#searchVisiLink").html('<?php echo esc_js( __( 'Hide the Operation field', 'usces' ) ); ?><span class="dashicons dashicons-arrow-up"></span>');
 		$("#searchBox").show();
 	}else if ($.cookie("memberSearchBox") == false){
-		$("#searchVisiLink").html('<?php _e('Show the Operation field', 'usces'); ?><span class="dashicons dashicons-arrow-down"></span>');
+		$("#searchVisiLink").html('<?php echo esc_js( __( 'Show the Operation field', 'usces' ) ); ?><span class="dashicons dashicons-arrow-down"></span>');
 		$("#searchBox").hide();
 	}
 
@@ -525,11 +529,11 @@ jQuery(document).ready(function($){
 
 				html = '<input name="search[member_word][0]" type="text" value="'+ (!is_change ? "<?php echo esc_attr($arr_search['member_word'][0]); ?>" : '') +'" class="regular-text" maxlength="50" />';
 				html += '<select name="search[member_word_term][0]" class="termselect">';
-				html += '<option value="contain"<?php echo ( 'contain' == $arr_search['member_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('Contain', 'usces'); ?></option>';
-				html += '<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['member_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('Not Contain', 'usces'); ?></option>';
-				html += '<option value="equal"<?php echo ( 'equal' == $arr_search['member_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('Equal', 'usces'); ?></option>';
-				html += '<option value="morethan"<?php echo ( 'morethan' == $arr_search['member_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('More than', 'usces'); ?></option>';
-				html += '<option value="lessthan"<?php echo ( 'lessthan' == $arr_search['member_word_term'][0] ? ' selected="selected"' : ''); ?>><?php _e('Less than', 'usces'); ?></option>';
+				html += '<option value="contain"<?php echo ( 'contain' == $arr_search['member_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php echo esc_js( __( 'Contain', 'usces' ) ); ?></option>';
+				html += '<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['member_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php echo esc_js( __( 'Not Contain', 'usces' ) ); ?></option>';
+				html += '<option value="equal"<?php echo ( 'equal' == $arr_search['member_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php echo esc_js( __( 'Equal', 'usces' ) ); ?></option>';
+				html += '<option value="morethan"<?php echo ( 'morethan' == $arr_search['member_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php echo esc_js( __( 'More than', 'usces' ) ); ?></option>';
+				html += '<option value="lessthan"<?php echo ( 'lessthan' == $arr_search['member_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php echo esc_js( __( 'Less than', 'usces' ) ); ?></option>';
 				html += '</select>';
 
 			}
@@ -581,11 +585,11 @@ jQuery(document).ready(function($){
 
 				html = '<input name="search[member_word][1]" type="text" value="'+ (!is_change ? "<?php echo esc_attr($arr_search['member_word'][1]); ?>" : "") +'" class="regular-text" maxlength="50" />';
 				html += '<select name="search[member_word_term][1]" class="termselect">';
-				html += '<option value="contain"<?php echo ( 'contain' == $arr_search['member_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('Contain', 'usces'); ?></option>';
-				html += '<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['member_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('Not Contain', 'usces'); ?></option>';
-				html += '<option value="equal"<?php echo ( 'equal' == $arr_search['member_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('Equal', 'usces'); ?></option>';
-				html += '<option value="morethan"<?php echo ( 'morethan' == $arr_search['member_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('More than', 'usces'); ?></option>';
-				html += '<option value="lessthan"<?php echo ( 'lessthan' == $arr_search['member_word_term'][1] ? ' selected="selected"' : ''); ?>><?php _e('Less than', 'usces'); ?></option>';
+				html += '<option value="contain"<?php echo ( 'contain' == $arr_search['member_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php echo esc_js( __( 'Contain', 'usces' ) ); ?></option>';
+				html += '<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['member_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php echo esc_js( __( 'Not Contain', 'usces' ) ); ?></option>';
+				html += '<option value="equal"<?php echo ( 'equal' == $arr_search['member_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php echo esc_js( __( 'Equal', 'usces' ) ); ?></option>';
+				html += '<option value="morethan"<?php echo ( 'morethan' == $arr_search['member_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php echo esc_js( __( 'More than', 'usces' ) ); ?></option>';
+				html += '<option value="lessthan"<?php echo ( 'lessthan' == $arr_search['member_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php echo esc_js( __( 'Less than', 'usces' ) ); ?></option>';
 				html += '</select>';
 
 			}
@@ -645,24 +649,18 @@ jQuery(document).ready(function($){
 			return false;
 		}
 		if( $("input[name*='listcheck']:checked").length == 0 ) {
-			alert("<?php _e('Choose the data.', 'usces'); ?>");
+			alert("<?php echo esc_js( __( 'Choose the data.', 'usces' ) ); ?>");
 			$("#memberlistaction").val('');
 			return false;
 		}
 		var coll = $("#changeselect").val();
 		var mes = '';
 		if( coll == 'rank' ){
-			mes = <?php echo sprintf(__("%s + ' which you have checked will be changed in to ' + %s + '. %sDo you agree?'", 'usces'),
-							'$("#changeselect").val()',
-							'$("select\[name=\"change\[word\]\"\] option:selected").html()',
-							'\n\n'); ?>;
+			mes = '<?php /* translators: 1: Item to be changed, 2: New value, 3: Line breaks. */ echo esc_js( __( '%1$s which you have checked will be changed in to %2$s. %3$sDo you agree?', 'usces' ) ); ?>'.replace( '%1$s', function() { return $( '#changeselect' ).val(); } ).replace( '%2$s', function() { return $( 'select[name="change[word]"] option:selected' ).html(); } ).replace( '%3$s', '\n\n' );
 		}else if( coll == 'point' ){
-			mes = <?php echo sprintf(__("%s + ' which you have cheked will be changed in to ' + %s + '. %sDo you agree?'", 'usces'),
-							'$("#changeselect").val()',
-							'$("input\[name=\"change\[word\]\"\]").val()',
-							'\n\n'); ?>;
+			mes = '<?php /* translators: 1: Item to be changed, 2: New value, 3: Line breaks. */ echo esc_js( __( '%1$s which you have checked will be changed in to %2$s. %3$sDo you agree?', 'usces' ) ); ?>'.replace( '%1$s', function() { return $( '#changeselect' ).val(); } ).replace( '%2$s', function() { return $( 'input[name="change[word]"]' ).val(); } ).replace( '%3$s', '\n\n' );
 		}else if(coll == 'delete'){
-			mes = '<?php _e('Are you sure of deleting all the checked data in bulk?', 'usces'); ?>';
+			mes = '<?php echo esc_js( __( 'Are you sure of deleting all the checked data in bulk?', 'usces' ) ); ?>';
 		}
 		if( mes != '' ) {
 			if( !confirm(mes) ){

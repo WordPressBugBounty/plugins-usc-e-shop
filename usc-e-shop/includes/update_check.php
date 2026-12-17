@@ -2,6 +2,11 @@
 /**
 * Plugins Update checker
 */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 add_filter( 'http_request_args', 'welcart_http_request_args', 10, 2 );
 function welcart_http_request_args( $a, $b ) {
 	if ( false === strpos( $b, ( USCES_UPDATE_INFO_URL . '/update_info/plugins/info.php' ) ) && false === strpos( $b, ( USCES_UPDATE_INFO_URL . '/update_info/themes/info.php' ) ) ) {

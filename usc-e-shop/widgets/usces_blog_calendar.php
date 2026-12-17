@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 /**
  * Blog Calendar
  *
@@ -277,7 +281,7 @@ function get_wcblog_calendar( $initial = true, $echo = true ) {
 	wp_cache_set( 'get_calendar', $cache, 'calendar' );
 
 	if ( $echo ) {
-		echo apply_filters( 'get_calendar', $calendar_output );
+		echo apply_filters( 'get_calendar', $calendar_output ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	} else {
 		return apply_filters( 'get_calendar', $calendar_output );
 	}

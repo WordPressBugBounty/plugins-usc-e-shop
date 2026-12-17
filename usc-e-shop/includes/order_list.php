@@ -6,6 +6,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 require_once USCES_PLUGIN_DIR . '/classes/orderList.class.php';
 global $wpdb;
 
@@ -355,8 +359,8 @@ $data_cookie['startdate']          = $DT->startdate;
 $data_cookie['enddate']            = $DT->enddate;
 // phpcs:enable
 ?>
-		$.cookie('<?php echo "{$DT->cookie_key}" . "_path"; ?>', '<?php echo esc_url( $usces_admin_path ); ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
-		$.cookie('<?php echo "{$DT->cookie_key}"; ?>', '<?php echo str_replace( "'", "\'", json_encode( $data_cookie ) ); ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
+		$.cookie('<?php echo esc_js( $DT->cookie_key . '_path' ); ?>', '<?php echo esc_url( $usces_admin_path ); ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
+		$.cookie('<?php echo esc_js( $DT->cookie_key ); ?>', '<?php echo str_replace( "'", "\'", json_encode( $data_cookie ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON in a JavaScript string literal. esc_js() would break the JSON. ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
 	})();
 	$("table#mainDataTable tr:even").addClass("rowSelection_even");
 	$("table#mainDataTable tr").hover(function() {

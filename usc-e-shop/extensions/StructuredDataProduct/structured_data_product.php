@@ -75,7 +75,7 @@ class USCES_STRUCTURED_DATA_PRODUCT {
 
 			check_admin_referer( 'admin_system', 'wc_nonce' );
 			if ( ! current_user_can( 'wel_manage_setting' ) ) {
-				wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
 			self::$opts['default_price']                  = ( isset( $_POST['default_price'] ) ) ? $_POST['default_price'] : 'first';
@@ -109,7 +109,7 @@ class USCES_STRUCTURED_DATA_PRODUCT {
 				</div>
 				<div class="inside">
 					<?php if ( isset( self::$opts['error_message'] ) ) { ?>
-						<span class="stopped"><?php _e( self::$opts['error_message'], 'usces' ); ?></span>
+						<span class="stopped"><?php echo esc_html( __( self::$opts['error_message'], 'usces' ) ); ?></span>
 					<?php } ?>
 					<table class="form_table">
 						<tr height="35">
@@ -152,7 +152,7 @@ class USCES_STRUCTURED_DATA_PRODUCT {
 											value="<?php echo esc_attr( $value ); ?>"<?php checked( self::$opts['default_price'], $value ); ?> />
 								</td>
 								<td>
-									<label for="structured_data_product_default_price_<?php echo esc_attr( $value ); ?>"><?php _e( USCES_STRUCTURED_DATA_PRODUCT::$labels[ $value ], 'usces' ); ?></label>
+									<label for="structured_data_product_default_price_<?php echo esc_attr( $value ); ?>"><?php echo esc_html( __( self::$labels[ $value ], 'usces' ) ); ?></label>
 								</td>
 							<?php } ?>
 							<td>

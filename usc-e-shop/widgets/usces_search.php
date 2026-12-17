@@ -38,7 +38,7 @@ class Welcart_search extends WP_Widget {
 		$icon     = ( ! isset( $instance['icon'] ) || WCUtils::is_blank( $instance['icon'] ) ) ? 1 : (int) $instance['icon'];
 		$img_path = file_exists( get_stylesheet_directory() . '/images/search.png' ) ? get_stylesheet_directory_uri() . '/images/search.png' : USCES_FRONT_PLUGIN_URL . '/images/search.png';
 		if ( 1 === $icon ) {
-			$before_title .= '<img src="' . $img_path . '" alt="' . $title . '" />';
+			$before_title .= '<img src="' . esc_url( $img_path ) . '" alt="' . esc_attr( $title ) . '" />';
 		}
 
 		wel_esc_script_e( $before_widget );
@@ -51,8 +51,8 @@ class Welcart_search extends WP_Widget {
 		<form method="get" id="searchform" action="<?php echo esc_url( home_url() ); ?>" >
 		<input type="text" value="" name="s" id="s" class="searchtext" /><input type="submit" id="searchsubmit" value="<?php esc_attr_e( 'Search', 'usces' ); ?>" />
 		<?php
-		$search_form = '<div><a href="' . ( USCES_CART_URL . $usces->delim ) . 'usces_page=search_item">' . __( "'AND' search by categories", 'usces' ) . '&gt;</a></div>';
-		echo apply_filters( 'usces_filter_search_widget_form', $search_form );
+		$search_form = '<div><a href="' . esc_url( USCES_CART_URL . $usces->delim . 'usces_page=search_item' ) . '">' . __( "'AND' search by categories", 'usces' ) . '&gt;</a></div>';
+		echo apply_filters( 'usces_filter_search_widget_form', $search_form ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 		?>
 		</form>
 		</li></ul>

@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
 // phpcs:disable WordPress.PHP.DevelopmentFunctions, WordPress.PHP.NoSilencedErrors
 
@@ -663,6 +667,7 @@ function usces_log( $log, $file, $type = '', $key = '' ) {
 			return;
 		}
 
+		// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Writes the .htaccess that blocks web access to the log directory and appends to the log file.
 		$htaccess_path = $logdir . '/.htaccess';
 		if ( ! file_exists( $htaccess_path ) ) {
 			if ( $ht = @fopen( $htaccess_path, 'w' ) ) {
@@ -678,6 +683,7 @@ function usces_log( $log, $file, $type = '', $key = '' ) {
 				fwrite( $fp, $log );
 				fclose( $fp );
 			}
+			// phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.WP.AlternativeFunctions.file_system_operations_is_writable
 		} else {
 
 			$type       = 'unwritable';
@@ -1098,6 +1104,25 @@ function usces_admin_login_head() {
 }
 
 /**
+ * Format a text value for a CSV cell.
+ *
+ * @param mixed $str Cell value.
+ * @return mixed
+ */
+function usces_csv_text_value( $str ) {
+	if ( ! is_string( $str ) || '' === $str ) {
+		return $str;
+	}
+	if ( false === strpos( "=+-@\t\r", $str[0] ) ) {
+		return $str;
+	}
+	if ( preg_match( '/^[0-9 ()+\-]+$/', $str ) ) {
+		return $str;
+	}
+	return "'" . $str;
+}
+
+/**
  * Entity decode
  *
  * @param string $str Text.
@@ -1140,7 +1165,7 @@ function usces_is_entity( $entity ) {
  * @param mixed $var Value.
  */
 function usces_p( $var ) {
-	echo '<pre>' . print_r( $var, true ) . '</pre>';
+	echo '<pre>' . esc_html( print_r( $var, true ) ) . '</pre>';
 }
 
 /**
@@ -1865,4 +1890,15 @@ function wel_strip_unserialized_objects( $value ) {
 	}
 
 	return $value;
+}
+
+/**
+ * Converts square brackets to full-width ones for mail text.
+ *
+ * @param string $value Text.
+ *
+ * @return string
+ */
+function usces_mail_text_value( $value ) {
+	return str_replace( array( '[', ']' ), array( '［', '］' ), (string) $value );
 }

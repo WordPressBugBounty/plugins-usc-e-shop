@@ -683,7 +683,7 @@ class SBPS_MAIN {
 	 * @return void
 	 */
 	private function acting_notice_ip_guard( $data ) {
-		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? wp_unslash( $_SERVER['REMOTE_ADDR'] ) : '';
+		$remote_addr = ( isset( $_SERVER['REMOTE_ADDR'] ) ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 		if ( $this->is_notice_ip_allowed() ) {
 			return;
 		}
@@ -1618,14 +1618,14 @@ class SBPS_MAIN {
 
 		$xml = '';
 		if ( $fp ) {
-			fwrite( $fp, $header );
+			fwrite( $fp, $header ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes to the TLS socket opened by stream_socket_client(), not to a file.
 			while ( ! feof( $fp ) ) {
 				$code = fgets( $fp, 1024 );
 				if ( false !== strpos( $code, '>' ) ) {
 					$xml .= $code;
 				}
 			}
-			fclose( $fp );
+			fclose( $fp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the TLS socket, not a file.
 		}
 		return $xml;
 	}
@@ -1898,7 +1898,7 @@ class SBPS_MAIN {
 			$acting_opts = $this->get_acting_settings();
 			if ( isset( $acting_opts['card_activate'] ) && 'token' === $acting_opts['card_activate'] ) :
 				$connection = $this->get_connection();
-				?>
+				// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- The SBPS token script must be loaded from the payment provider's URL. ?>
 <script type="text/javascript" src="<?php echo esc_url( $connection['token_url'] ); ?>"></script>
 				<?php
 			endif;

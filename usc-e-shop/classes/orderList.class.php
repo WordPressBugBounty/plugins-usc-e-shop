@@ -496,7 +496,8 @@ class dataList {
 	 * @return string
 	 */
 	public function remove_ph( $query ) {
-		return str_replace( $this->placeholder_escape, '%', $query );
+		global $wpdb;
+		return str_replace( $wpdb->placeholder_escape(), '%', $query );
 	}
 
 	/**

@@ -5,6 +5,10 @@
  * @package Welcart
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
 // phpcs:disable WordPress.PHP.DevelopmentFunctions, WordPress.PHP.NoSilencedErrors
 
@@ -97,7 +101,7 @@ function usces_states_form_js() {
 			</script>';
 	}
 
-	echo apply_filters( 'usces_filter_states_form_js', $js );
+	echo apply_filters( 'usces_filter_states_form_js', $js ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filter returns JavaScript code.
 }
 
 /**
@@ -804,7 +808,7 @@ function usces_paidyapi() {
  */
 function wel_validate_prefecture_name( $pref ) {
 	if ( ! current_user_can( 'wel_manage_setting' ) ) {
-		wp_die( __( 'You do not have sufficient permissions to access this page.' ) );
+		wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 	}
 	return trim( $pref );
 }
