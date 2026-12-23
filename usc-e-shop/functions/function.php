@@ -268,7 +268,11 @@ function usces_reg_orderdata( $results = array() ) {
 	} else {
 		$noreceipt_status_table = apply_filters( 'usces_filter_noreceipt_status', get_option( 'usces_noreceipt_status' ) );
 
-		$status         = ( in_array( $set['settlement'], $noreceipt_status_table ) ) ? 'noreceipt' : '';
+		$status = ( in_array( $set['settlement'], $noreceipt_status_table ) ) ? 'noreceipt' : '';
+		// An order with nothing to pay is not sent to the settlement company, so no payment notice will ever come for it.
+		if ( 'noreceipt' === $status && isset( $entry['order']['total_full_price'] ) && 0 >= (float) $entry['order']['total_full_price'] ) {
+			$status = '';
+		}
 		$order_modified = NULL;
 	}
 
@@ -596,6 +600,17 @@ function usces_new_orderdata() {
 	if ( ! preg_match( '/pending|noreceipt/', $status ) ) {
 		$usces->set_order_meta_value( 'receipted_date', $gmtdate, $order_id );
 	}
+	// Apply the points of an order ( not of an estimate ) as the purchase does.
+	if ( 'activate' === $usces->options['membersystem_state'] && 'activate' === $usces->options['membersystem_point'] && ! empty( $member_id )
+		&& ! $usces->is_status( 'estimate', $status ) && ! $usces->is_status( 'cancel', $status ) ) {
+		$point = ( ! empty( $_POST['offer']['usedpoint'] ) ) ? (int) $_POST['offer']['usedpoint'] : 0;
+		if ( usces_is_complete_settlement( $_POST['offer']['payment_name'], $status ) || $usces->is_status( 'receipted', $status ) ) {
+			$point -= ( ! empty( $_POST['offer']['getpoint'] ) ) ? (int) $_POST['offer']['getpoint'] : 0;
+		}
+		if ( 0 !== $point ) {
+			usces_restore_point( $member_id, $point );
+		}
+	}
 	$args = array(
 		'cart'      => $cart,
 		'entry'     => $entry,
@@ -734,6 +749,7 @@ function usces_delete_memberdata( $ID = 0 ) {
 	if ( $res ) {
 		$query = $wpdb->prepare( "DELETE FROM $member_table_meta_name WHERE member_id = %d", $ID );
 		$wpdb->query( $query );
+		wel_release_card_update_lock( $ID );
 	}
 	do_action( 'usces_action_post_delete_memberdata', $res, $ID );
 
@@ -751,6 +767,11 @@ function usces_update_memberdata() {
 	$ID    = (int) $_REQUEST['member_id'];
 	$name3 = ( isset( $_POST['member']['name3'] ) ) ? trim( $_POST['member']['name3'] ) : '';
 	$name4 = ( isset( $_POST['member']['name4'] ) ) ? trim( $_POST['member']['name4'] ) : '';
+	$point = trim( $_POST['member']['point'] );
+	// Keep the current points when they were not changed on the form.
+	if ( isset( $_POST['member_point_org'] ) && is_scalar( $_POST['member_point_org'] ) && trim( (string) $_POST['member_point_org'] ) === (string) $point ) {
+		$point = $wpdb->get_var( $wpdb->prepare( "SELECT mem_point FROM $member_table_name WHERE ID = %d", $ID ) );
+	}
 
 	$query = $wpdb->prepare(
 		"UPDATE $member_table_name SET 
@@ -760,7 +781,7 @@ function usces_update_memberdata() {
 		WHERE ID = %d",
 		trim( $_POST['member']['email'] ),
 		trim( $_POST['member']['status'] ),
-		trim( $_POST['member']['point'] ),
+		$point,
 		trim( $_POST['member']['name1'] ),
 		trim( $_POST['member']['name2'] ),
 		$name3,
@@ -1014,7 +1035,12 @@ function usces_update_ordercartdata( $order_id ) {
 
 	$ordercart_table_name      = $wpdb->prefix . 'usces_ordercart';
 	$ordercart_meta_table_name = $wpdb->prefix . 'usces_ordercart_meta';
+	// Only rows of this order.
+	$own_cart_ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT cart_id FROM $ordercart_table_name WHERE order_id = %d", $order_id ) ) );
 	foreach ( (array) $_POST['skuPrice'] as $cart_id => $price ) {
+		if ( ! in_array( (int) $cart_id, $own_cart_ids, true ) ) {
+			continue;
+		}
 		$quantity = $_POST['quant'][ $cart_id ];
 		$query    = $wpdb->prepare(
 			"UPDATE $ordercart_table_name SET price = %f, quantity = %f WHERE cart_id = %d",
@@ -1048,9 +1074,12 @@ function usces_update_ordercartdata( $order_id ) {
 
 	$ordercart_meta_table_name = $wpdb->prefix . 'usces_ordercart_meta';
 	foreach ( (array) $_POST['itemOption'] as $cartmeta_id => $value ) {
+		$ordercart_metas = usces_get_ordercart_meta_by_id( $cartmeta_id );
+		if ( empty( $ordercart_metas ) || ! in_array( (int) $ordercart_metas['cart_id'], $own_cart_ids, true ) ) {
+			continue;
+		}
 		$post_id         = usces_get_post_id_by_cartmeta_id( $cartmeta_id );
 		$option_fields   = usces_get_opts( $post_id, 'name' );
-		$ordercart_metas = usces_get_ordercart_meta_by_id( $cartmeta_id );
 		$means           = $option_fields[ $ordercart_metas['meta_key'] ]['means'];
 		if ( is_array( $value ) ) {
 			$opval = array();
@@ -1155,7 +1184,10 @@ function usces_update_ordercheck() {
 
 	$tableName              = $wpdb->prefix . 'usces_order';
 	$order_id               = $_POST['order_id'];
-	$checked                = $_POST['checked'];
+	$checked                = isset( $_POST['checked'] ) ? $_POST['checked'] : '';
+	if ( ! is_string( $checked ) || ! preg_match( '/\A[A-Za-z0-9_\-]+\z/', $checked ) ) {
+		return 'error';
+	}
 	$logger = Logger::start( $order_id, 'orderedit', 'update' );
 
 	$query = $wpdb->prepare( "SELECT `order_check` FROM $tableName WHERE ID = %d", $order_id );
@@ -1193,10 +1225,17 @@ function usces_update_orderdata() {
 
 	$query         = $wpdb->prepare( "SELECT * FROM $order_table_name WHERE ID = %d", $ID );
 	$old_orderdata = $wpdb->get_row( $query );
+	if ( empty( $old_orderdata ) ) {
+		return false;
+	}
 	$old_status    = $old_orderdata->order_status;
 
 	if ( isset( $_POST['delButtonAdmin'] ) ) {
+		$own_cart_ids = array_map( 'intval', wp_list_pluck( $old_cart, 'cart_id' ) );
 		foreach ( $_POST['delButtonAdmin'] as $del_cart_id => $delvalue ) {
+			if ( ! in_array( (int) $del_cart_id, $own_cart_ids, true ) ) {
+				continue;
+			}
 			do_action( 'usces_admin_delete_orderrow', $del_cart_id, $ID, $old_cart );
 			usces_delete_ordercartdata( $del_cart_id, NULL );
 		}
@@ -1224,38 +1263,6 @@ function usces_update_orderdata() {
 	$order_modified = apply_filters( 'usces_filter_update_orderdata_modified', $order_modified, $taio, $gmtdate, $old_orderdata );
 	$ordercheck     = isset( $_POST['check'] ) ? serialize( $_POST['check'] ) : '';
 	$member_id      = isset( $_POST['member_id'] ) ? $_POST['member_id'] : 0;
-
-	if ( 'cancel' === $taio ) {
-		$query = $wpdb->prepare(
-			"UPDATE $order_table_name SET `order_modified` = %s, `order_status` = %s WHERE ID = %d",
-			$order_modified, $status, $ID
-		);
-		$res[0] = $wpdb->query( $query );
-
-		$query         = $wpdb->prepare( "SELECT * FROM $order_table_name WHERE ID = %d", $ID );
-		$new_orderdata = $wpdb->get_row( $query );
-
-		// An order placed with points but registered without the member never had its points applied, so there is nothing to restore.
-		$points_not_applied = ( empty( $old_orderdata->mem_id ) && 0 < $old_orderdata->order_usedpoint );
-		if ( 'activate' === $usces->options['membersystem_state'] && 'activate' === $usces->options['membersystem_point'] && ! empty( $member_id ) && ! $points_not_applied && ! $usces->is_status( 'cancel', $old_status ) ) {
-			$point = 0;
-			if ( 0 < $old_orderdata->order_getpoint ) {
-				if ( usces_is_complete_settlement( $old_orderdata->order_payment_name, $old_orderdata->order_status ) || $usces->is_status( 'receipted', $old_orderdata->order_status ) ) {
-					$point += $old_orderdata->order_getpoint;
-				}
-			}
-			if ( 0 < $old_orderdata->order_usedpoint ) {
-				$point -= $old_orderdata->order_usedpoint;
-			}
-			if ( 0 !== $point ) {
-				usces_restore_point( $member_id, $point );
-			}
-		}
-
-		do_action( 'usces_action_update_orderdata', $new_orderdata, $old_status, $old_orderdata, $new_cart, $old_cart );
-
-		return 1;
-	}
 
 	$old_deli = wel_safe_unserialize( $old_orderdata->order_delivery );
 	foreach ( (array) $_POST['delivery'] as $dk => $dv ) {
@@ -1444,7 +1451,51 @@ function usces_update_orderdata() {
 		$usces->set_order_meta_value( 'receipted_date', $gmtdate, $ID );
 	}
 
-	if ( 'activate' === $usces->options['membersystem_state'] && 'activate' === $usces->options['membersystem_point'] && ! empty( $member_id ) ) {
+	$point_active  = ( 'activate' === $usces->options['membersystem_state'] && 'activate' === $usces->options['membersystem_point'] );
+	$old_member_id = (int) $old_orderdata->mem_id;
+	$old_cancel    = $usces->is_status( 'cancel', $old_status );
+	$old_estimate  = $usces->is_status( 'estimate', $old_status );
+	$new_estimate  = $usces->is_status( 'estimate', $status );
+	// The points of an order are applied to its member only while it is neither canceled nor an estimate.
+	$old_applied   = ( ! empty( $old_member_id ) && ! $old_cancel && ! $old_estimate );
+
+	// Points of this order applied to the member before this change.
+	$old_point = 0;
+	if ( $old_applied ) {
+		if ( 0 < $old_orderdata->order_getpoint ) {
+			if ( usces_is_complete_settlement( $old_orderdata->order_payment_name, $old_orderdata->order_status ) || $usces->is_status( 'receipted', $old_orderdata->order_status ) ) {
+				$old_point += $old_orderdata->order_getpoint;
+			}
+		}
+		if ( 0 < $old_orderdata->order_usedpoint ) {
+			$old_point -= $old_orderdata->order_usedpoint;
+		}
+	}
+	// Points of this order to apply after this change.
+	$new_point = ( ! empty( $_POST['offer']['usedpoint'] ) ) ? (int) $_POST['offer']['usedpoint'] : 0;
+	if ( usces_is_complete_settlement( $_POST['offer']['payment_name'], $status ) || $usces->is_status( 'receipted', $status ) ) {
+		$new_point -= ( ! empty( $_POST['offer']['getpoint'] ) ) ? (int) $_POST['offer']['getpoint'] : 0;
+	}
+
+	if ( $point_active && 'cancel' === $taio ) {
+		// Return the points to the member the order belonged to.
+		if ( 0 !== $old_point ) {
+			usces_restore_point( $old_member_id, $old_point );
+		}
+	} elseif ( $point_active && $old_applied && ( $old_member_id !== (int) $member_id || $new_estimate ) ) {
+		// The member was changed, or the order became an estimate.
+		if ( 0 !== $old_point ) {
+			usces_restore_point( $old_member_id, $old_point );
+		}
+		if ( ! empty( $member_id ) && ! $new_estimate && 0 !== $new_point ) {
+			usces_restore_point( $member_id, $new_point );
+		}
+	} elseif ( $point_active && ! empty( $member_id ) && ! $new_estimate && $old_estimate && ! $old_cancel ) {
+		// An estimate became an order.
+		if ( 0 !== $new_point ) {
+			usces_restore_point( $member_id, $new_point );
+		}
+	} elseif ( 'activate' === $usces->options['membersystem_state'] && 'activate' === $usces->options['membersystem_point'] && ! empty( $member_id ) && ! $new_estimate ) {
 		$point     = 0;
 		$getpoint  = ( ! empty( $_POST['offer']['getpoint'] ) ) ? (int) $_POST['offer']['getpoint'] : 0;
 		$usedpoint = ( ! empty( $_POST['offer']['usedpoint'] ) ) ? (int) $_POST['offer']['usedpoint'] : 0;
@@ -1513,6 +1564,11 @@ function usces_all_change_zaiko( &$obj ) {
 	$zaiko  = ( null !== $change && false !== $change ) ? (int) $change['word']['zaiko'] : 0;
 	$status = true;
 	foreach ( (array) $ids as $post_id ) {
+		$post_id = (int) $post_id;
+		if ( ! usces_is_item( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			$status = false;
+			continue;
+		}
 		$skus = wel_get_skus( $post_id, 'sort', false );
 		foreach ( (array) $skus as $sku ) {
 			$res = usces_update_sku( $post_id, $sku['code'], 'stock', $zaiko );
@@ -1534,10 +1590,20 @@ function usces_all_change_zaiko( &$obj ) {
 function usces_all_change_itemdisplay( &$obj ) {
 	global $wpdb;
 
-	$ids         = $_POST['listcheck'];
-	$post_status = $_POST['change']['word']['display_status'];
-	$status      = true;
+	$ids         = filter_input( INPUT_POST, 'listcheck', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+	$change      = filter_input( INPUT_POST, 'change', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+	$post_status = isset( $change['word']['display_status'] ) ? $change['word']['display_status'] : '';
+	if ( ! in_array( $post_status, array( 'publish', 'draft', 'private' ), true ) ) {
+		$obj->set_action_status( 'error', __( 'ERROR: I was not able to complete collective operation', 'usces' ) );
+		return;
+	}
+	$status = true;
 	foreach ( (array) $ids as $post_id ) {
+		$post_id = (int) $post_id;
+		if ( ! usces_is_item( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			$status = false;
+			continue;
+		}
 		$post_data = array( 'ID' => $post_id, 'post_status' => $post_status );
 		$res       = wp_update_post( $post_data );
 		if ( 0 === $res ) {
@@ -1557,7 +1623,7 @@ function usces_all_change_order_reciept( &$obj ) {
 	global $wpdb, $usces;
 
 	$tableName              = $wpdb->prefix . 'usces_order';
-	$ids                    = $_POST['listcheck'];
+	$ids                    = isset( $_POST['listcheck'] ) ? $_POST['listcheck'] : array();
 	if ( isset( $_REQUEST['change']['word'] ) && ! is_array( $_REQUEST['change']['word'] ) ) {
 		$change_word = $_REQUEST['change']['word'];
 	} elseif ( isset( $_REQUEST['change']['word']['order_reciept'] ) ) {
@@ -1570,6 +1636,9 @@ function usces_all_change_order_reciept( &$obj ) {
 		$logger = Logger::start( $id, 'orderlist', 'update' );
 		$query         = $wpdb->prepare( "SELECT order_status, mem_id, order_getpoint, order_payment_name FROM $tableName WHERE ID = %d", $id );
 		$order_res     = $wpdb->get_row( $query, ARRAY_A );
+		if ( empty( $order_res ) ) {
+			continue;
+		}
 		$statusstr     = $order_res['order_status'];
 		$restore_point = false;
 		$getpoint      = $order_res['order_getpoint'];
@@ -1629,11 +1698,15 @@ function usces_all_change_order_status( &$obj ) {
 	global $wpdb, $usces;
 
 	$tableName              = $wpdb->prefix . 'usces_order';
-	$ids                    = $_POST['listcheck'];
+	$ids                    = isset( $_POST['listcheck'] ) ? $_POST['listcheck'] : array();
+	$status                 = true;
 	foreach ( (array) $ids as $id ) {
 		$status        = true;
 		$query         = $wpdb->prepare( "SELECT order_status, mem_id, order_getpoint, order_usedpoint, order_payment_name FROM $tableName WHERE ID = %d", $id );
 		$order_res     = $wpdb->get_row( $query, ARRAY_A );
+		if ( empty( $order_res ) ) {
+			continue;
+		}
 		$statusstr     = $order_res['order_status'];
 		$restore_point = false;
 		$getpoint      = $order_res['order_getpoint'];
@@ -1861,7 +1934,7 @@ function usces_all_delete_order_data( &$obj ) {
 
 	$tableName              = $wpdb->prefix . 'usces_order';
 	$tableMetaName          = $wpdb->prefix . 'usces_order_meta';
-	$ids                    = $_POST['listcheck'];
+	$ids                    = isset( $_POST['listcheck'] ) ? $_POST['listcheck'] : array();
 	$status                 = true;
 	foreach ( (array) $ids as $id ) {
 		$del = usces_delete_order_check( $id );
@@ -1872,6 +1945,9 @@ function usces_all_delete_order_data( &$obj ) {
 		$point     = 0;
 		$query     = $wpdb->prepare( "SELECT * FROM $tableName WHERE ID = %d", $id );
 		$order_res = $wpdb->get_row( $query, ARRAY_A );
+		if ( empty( $order_res ) ) {
+			continue;
+		}
 		if ( 'activate' === $usces->options['membersystem_state'] && 'activate' === $usces->options['membersystem_point'] && ! empty( $order_res['mem_id'] ) && ! $usces->is_status( 'cancel', $order_res['order_status'] ) ) {
 			if ( 0 < $order_res['order_getpoint'] ) {
 				if ( usces_is_complete_settlement( $order_res['order_payment_name'], $order_res['order_status'] ) || $usces->is_status( 'receipted', $order_res['order_status'] ) ) {
@@ -1915,12 +1991,21 @@ function usces_all_change_member_rank( &$obj ) {
 	global $wpdb, $usces;
 	
 	$tableName              = usces_get_tablename( 'usces_member' );
-	$ids                    = $_POST['listcheck'];
+	$ids                    = isset( $_POST['listcheck'] ) ? (array) $_POST['listcheck'] : array();
 	$status                 = true;
+	$value                  = ( isset( $_REQUEST['change']['word'] ) && is_scalar( $_REQUEST['change']['word'] ) ) ? wp_unslash( $_REQUEST['change']['word'] ) : '';
+	if ( ! array_key_exists( $value, (array) $usces->member_status ) ) {
+		$ids    = array();
+		$status = false;
+	}
 
-	foreach ( (array) $ids as $id ) {
+	foreach ( $ids as $id ) {
+		$id = is_scalar( $id ) ? (int) $id : 0;
+		// Skip members that no longer exist.
+		if ( ! $usces->member_exists( $id ) ) {
+			continue;
+		}
 		$logger = Logger::start( $id, 'memberlist', 'update' );
-		$value = isset( $_REQUEST['change']['word'] ) ? $_REQUEST['change']['word'] : '';
 		$query = $wpdb->prepare( "UPDATE $tableName SET mem_status = %d WHERE ID = %d", $value, $id );
 		$res   = $wpdb->query( $query );
 		if ( false === $res ) {
@@ -1946,12 +2031,21 @@ function usces_all_change_member_point( &$obj ) {
 	global $wpdb, $usces;
 
 	$tableName              = usces_get_tablename( 'usces_member' );
-	$ids                    = $_POST['listcheck'];
+	$ids                    = isset( $_POST['listcheck'] ) ? (array) $_POST['listcheck'] : array();
 	$status                 = true;
+	$value                  = ( isset( $_REQUEST['change']['word'] ) && is_scalar( $_REQUEST['change']['word'] ) ) ? trim( wp_unslash( $_REQUEST['change']['word'] ) ) : '';
+	if ( ! preg_match( '/\A-?[0-9]+\z/', $value ) ) {
+		$ids    = array();
+		$status = false;
+	}
 
-	foreach ( (array) $ids as $id ) {
+	foreach ( $ids as $id ) {
+		$id = is_scalar( $id ) ? (int) $id : 0;
+		// Skip members that no longer exist.
+		if ( ! $usces->member_exists( $id ) ) {
+			continue;
+		}
 		$logger = Logger::start( $id, 'memberlist', 'update' );
-		$value = isset( $_REQUEST['change']['word'] ) ? $_REQUEST['change']['word'] : '';
 		$query = $wpdb->prepare( "UPDATE $tableName SET mem_point = %d WHERE ID = %d", $value, $id );
 		$res   = $wpdb->query( $query );
 		if ( false === $res ) {
@@ -1976,21 +2070,26 @@ function usces_all_change_member_point( &$obj ) {
 function usces_all_delete_member_data( &$obj ) {
 	global $wpdb, $usces;
 
-	$ids                    = $_POST['listcheck'];
+	$ids                    = isset( $_POST['listcheck'] ) ? (array) $_POST['listcheck'] : array();
 	$status                 = true;
 
-	foreach ( (array) $ids as $id ) {
+	foreach ( $ids as $id ) {
+		$id  = is_scalar( $id ) ? (int) $id : 0;
 		$del = usces_delete_member_check( $id );
 		if ( false === $del ) {
 			continue;
 		}
-		$logger = Logger::start( $id, 'memberlist', 'delete');
 		$old_data = $usces->get_member_info( $id );
+		// Skip members that no longer exist.
+		if ( empty( $old_data ) ) {
+			continue;
+		}
+		$logger = Logger::start( $id, 'memberlist', 'delete');
 		$res      = usces_delete_memberdata( $id );
 		if ( false === $res ) {
 			$status = false;
-			do_action( 'usces_action_collective_member_delete_each', $id, $old_data );
 		} else {
+			do_action( 'usces_action_collective_member_delete_each', $id, $old_data );
 			$logger->flush();
 		}
 	}
@@ -2067,6 +2166,87 @@ function usces_epsilon_bind_cart_to_order( $order_number, $trans_code ) {
 		}
 	}
 	return $usces->cart->get_entry();
+}
+
+/**
+ * Make the order registered on the browser return of a payment form sent to the settlement company the one that was paid for.
+ * The payment was made for the order data saved on the confirmation page. When the cart or the entry has been changed since
+ * ( e.g. in another tab ), that order data is put back into the session before the return is processed.
+ * It is done before the payment method of the session is compared with the return, because the payment method may also have been changed.
+ *
+ * @since 2.13
+ * @return bool True when the order data was put back.
+ */
+function usces_bind_acting_return_session() {
+	global $wpdb;
+
+	$acting = ( isset( $_GET['acting'] ) && is_string( $_GET['acting'] ) ) ? wp_unslash( $_GET['acting'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Recommended -- Only compared.
+	if ( ! isset( $_GET['acting_return'] ) || '1' !== (string) $_GET['acting_return'] ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput, WordPress.Security.NonceVerification.Recommended -- Only compared.
+		return false;
+	}
+	// Not the order registration: the card update of DLSeller and the return of wcex_mobile.
+	if ( isset( $_REQUEST['dlseller_update'] ) || isset( $_GET['dd'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		return false;
+	}
+
+	$request = wp_unslash( $_REQUEST ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Recommended -- Each value is checked below.
+	$get     = function ( $name ) use ( $request ) {
+		return ( isset( $request[ $name ] ) && is_string( $request[ $name ] ) ) ? $request[ $name ] : '';
+	};
+
+	// Transaction key of the order data, transaction ID of the settlement company, and whether the return reports a payment.
+	switch ( $acting ) {
+		case 'remise_card':
+			$key      = $get( 'X-S_TORIHIKI_NO' );
+			$trans_id = $get( 'X-TRANID' );
+			$paid     = ( '   ' === $get( 'X-ERRCODE' ) );
+			break;
+		case 'remise_conv':
+			$key      = $get( 'X-S_TORIHIKI_NO' );
+			$trans_id = $get( 'X-JOB_ID' );
+			$paid     = ( '0:0000' === $get( 'X-R_CODE' ) );
+			break;
+		case 'jpayment_card':
+		case 'jpayment_conv':
+		case 'jpayment_bank':
+			$key      = $get( 'cod' );
+			$trans_id = $get( 'gid' );
+			$paid     = ( '1' === $get( 'rst' ) );
+			break;
+		case 'telecom_card':
+			$key      = $get( 'option' );
+			$trans_id = $key;
+			$paid     = ( '' !== $get( 'result' ) && '0' !== $get( 'result' ) );
+			break;
+		case 'digitalcheck_card':
+			$key      = $get( 'SID' );
+			$trans_id = $key;
+			$paid     = true;
+			break;
+		case 'mizuho_card':
+		case 'mizuho_conv':
+			$key      = $get( 'stran' );
+			$trans_id = $key;
+			$paid     = ( '000' === substr( $get( 'rsltcd' ), 0, 3 ) );
+			break;
+		default:
+			return false;
+	}
+	if ( '' === $key || '' === $trans_id || ! $paid ) {
+		return false;
+	}
+	// Only for the transaction key issued to this shopper. The key is consumed later in usces_check_acting_return().
+	if ( ! USCES_ACTING_RETURN_GUARD::is_issued_key( $acting, $key ) ) {
+		return false;
+	}
+	// The order of this transaction has already been registered ( a reload, or the payment notice arrived first ).
+	if ( usces_get_order_id_by_trans_id( $trans_id ) ) {
+		return false;
+	}
+	if ( 'telecom_card' === $acting && $wpdb->get_var( $wpdb->prepare( "SELECT `order_id` FROM {$wpdb->prefix}usces_order_meta WHERE `meta_key` = %s AND `meta_value` = %s", 'wc_trans_id', $key ) ) ) {
+		return false;
+	}
+	return USCES_ACTING_RETURN_GUARD::bind_session_to_acting_data( $key, $acting );
 }
 
 function usces_check_acting_return() {
@@ -2642,6 +2822,29 @@ function usces_setup_cod_ajax() {
 	$message        = '';
 	$_POST          = $usces->stripslashes_deep_post( $_POST );
 
+	$cod_post = $_POST; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Unslashed above; each value is checked below.
+	$cod_type = isset( $cod_post['cod_type'] ) ? $cod_post['cod_type'] : 'fix';
+	if ( ! in_array( $cod_type, array( 'fix', 'change' ), true ) ) {
+		$message = __( 'There is the item where a value is dirty.', 'usces' );
+	}
+	foreach ( array( 'cod_fee', 'cod_limit_amount', 'cod_first_amount', 'cod_first_fee', 'cod_end_fee' ) as $cod_key ) {
+		if ( isset( $cod_post[ $cod_key ] ) && ( ! is_scalar( $cod_post[ $cod_key ] ) || ( ! WCUtils::is_blank( $cod_post[ $cod_key ] ) && ! ctype_digit( trim( (string) $cod_post[ $cod_key ] ) ) ) ) ) {
+			$message = __( 'There is the item where a value is dirty.', 'usces' );
+		}
+	}
+	if ( isset( $cod_post['cod_amounts'] ) ) {
+		$cod_amounts_count = ( is_array( $cod_post['cod_amounts'] ) ) ? count( $cod_post['cod_amounts'] ) : 0;
+		for ( $i = 0; $i < $cod_amounts_count; $i++ ) {
+			if ( ! isset( $cod_post['cod_amounts'][ $i ], $cod_post['cod_fees'][ $i ] ) || ! is_scalar( $cod_post['cod_amounts'][ $i ] ) || ! is_scalar( $cod_post['cod_fees'][ $i ] )
+				|| ! ctype_digit( trim( (string) $cod_post['cod_amounts'][ $i ] ) ) || ! ctype_digit( trim( (string) $cod_post['cod_fees'][ $i ] ) ) ) {
+				$message = __( 'There is the item where a value is dirty.', 'usces' );
+			}
+		}
+	}
+	if ( '' !== $message ) {
+		die( '<span style="color:red;">' . esc_html( $message ) . '</span>' );
+	}
+
 	$usces->options['cod_type'] = isset( $_POST['cod_type'] ) ? $_POST['cod_type'] : 'fix';
 	if ( isset( $_POST['cod_fee'] ) ) {
 		$usces->options['cod_fee'] = (int) $_POST['cod_fee'];
@@ -3090,7 +3293,7 @@ function uesces_get_admin_addressform( $type, $data, $customdata, $out = 'return
 				'fax'      => $data['mem_fax'],
 				'pref'     => $data['mem_pref'],
 			);
-			$country           = $usces->get_member_meta_value( 'customer_country', $data['ID'] );
+			$country           = isset( $data['mem_country'] ) ? $data['mem_country'] : $usces->get_member_meta_value( 'customer_country', $data['ID'] );
 			$values['country'] = ! empty( $country ) ? $country : usces_get_local_addressform();
 			break;
 		case 'customer':
@@ -3292,7 +3495,7 @@ function uesces_get_target_market_form( $type, $selected, $out = 'return' ) {
 	$options = get_option( 'usces', array() );
 	$res     = '<select name="' . $type . '[country]" id="' . $type . '_country">' . "\n";
 	foreach ( $usces_settings['country'] as $key => $value ) {
-		if ( in_array( $key, $options['system']['target_market'] ) ) {
+		if ( in_array( $key, (array) $options['system']['target_market'] ) ) {
 			$res .= '<option value="' . $key . '"' . selected( $selected, $key, false ) . '>' . $value . "</option>\n";
 		}
 	}
@@ -3310,8 +3513,8 @@ function usces_pref_select( $type, $values, $out = 'return' ) {
 
 	$country = empty( $values['country'] ) ? usces_get_base_country() : $values['country'];
 	$options = get_option( 'usces', array() );
-	if ( ! in_array( $country, $options['system']['target_market'] ) ) {
-		$country = $options['system']['target_market'][0];
+	if ( ! in_array( $country, (array) $options['system']['target_market'] ) ) {
+		$country = current( (array) $options['system']['target_market'] );
 	}
 
 	$pref        = ( isset( $values['pref'] ) ) ? $values['pref'] : '';
@@ -3323,6 +3526,10 @@ function usces_pref_select( $type, $values, $out = 'return' ) {
 		$html  .= "\t" . '<option value="' . esc_attr( $select ) . '">' . esc_html( $select ) . "</option>\n";
 		for ( $i = 1; $i < $prefs_count; $i++ ) {
 			$html .= "\t" . '<option value="' . esc_attr( $prefs[ $i ] ) . '"' . selected( $prefs[ $i ], $pref, false ) . '>' . esc_html( $prefs[ $i ] ) . "</option>\n";
+		}
+		// Keep the saved value that is not in the list.
+		if ( is_admin() && is_string( $pref ) && '' !== $pref && $select !== $pref && ! in_array( esc_html( $pref ), $prefs, true ) ) {
+			$html .= "\t" . '<option value="' . esc_attr( $pref ) . '" selected="selected">' . esc_html( $pref ) . "</option>\n";
 		}
 	}
 	$html .= "</select>\n";
@@ -3434,7 +3641,7 @@ function usces_shipping_country_option( $selected, $out = '' ) {
 	$options = get_option( 'usces', array() );
 	$res     = '';
 	foreach ( $usces_settings['country'] as $key => $value ) {
-		if ( in_array( $key, $options['system']['target_market'], true ) ) {
+		if ( in_array( $key, (array) $options['system']['target_market'], true ) ) {
 			$res .= '<option value="' . $key . '"' . selected( $selected, $key, false ) . '>' . $value . "</option>\n";
 		}
 	}
@@ -5112,18 +5319,16 @@ function usces_get_admin_user_level() {
 
 	wp_get_current_user();
 	$levels = array();
-	foreach ( $current_user->allcaps as $key => $value ) {
+	foreach ( (array) $current_user->allcaps as $key => $value ) {
+		if ( ! $value ) {
+			continue;
+		}
 		$parts = explode( '_', $key );
-		if ( 'level' == $parts[0] ) {
-			$levels[] = $parts[1];
+		if ( 'level' === $parts[0] && isset( $parts[1] ) && is_numeric( $parts[1] ) ) {
+			$levels[] = (int) $parts[1];
 		}
 	}
-	if ( empty( $levels ) ) {
-		return 0;
-	} else {
-		rsort( $levels );
-		return $levels[0];
-	}
+	return empty( $levels ) ? 0 : max( $levels );
 }
 
 function usces_make_lost_key() {
@@ -5188,6 +5393,8 @@ function usces_clearup_acting_data() {
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE acc_type = %s AND acc_date < %s", USCES_ACTING_RETURN_GUARD::PAID_NOTICE_TYPE, $date ) );
 	// Marks that a KickType notice of AnotherLane registered the order of a confirmation ( the confirmation itself is gone by now ).
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_access WHERE acc_type = %s AND acc_date < %s", 'acting_anotherlane_kick', $date ) );
+	// Automatic charge values of Remise kept on the confirmation page.
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_access WHERE acc_type = %s AND acc_date < %s", 'acting_remise_autocharge', $date ) );
 	do_action( 'usces_clearup_acting_data', $res );
 	return $res;
 }
@@ -5199,6 +5406,8 @@ function usces_clearup_acting_log() {
 	$date  = date( 'Y-m-d 00:00:00', ( current_time( 'timestamp' ) - 86400 * 30 ) );
 	$query = $wpdb->prepare( "DELETE FROM {$table} WHERE ( log_type = %s OR log_type = %s OR log_type = %s OR log_type = %s ) AND datetime < %s", 'acting_data', 'acting_error', 'acting_restore_auth', 'acting_3ds_result', $date );
 	$res   = $wpdb->query( $query );
+	// Logs named by a file ( 'unwritable' is the type they were kept with before ).
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE log_type IN ( %s, %s ) AND datetime < %s", 'file_log', 'unwritable', $date ) );
 	do_action( 'usces_clearup_acting_log', $res );
 }
 
@@ -6017,7 +6226,7 @@ function usces_generate_system_information_text( $environment, $theme, $active_p
 	$data .= __( 'The name and address form', 'usces' ) . ' : ' . ( ( isset( $welcart_information['country'][ $welcart_information['addressform'] ] ) ) ? esc_html( $welcart_information['country'][ $welcart_information['addressform'] ] ) : esc_html( $welcart_information['currency'] ) ) . "\r\n";
 
 	$target_market_country = array();
-	foreach ( $welcart_information['target_market'] as $key => $value ) {
+	foreach ( (array) $welcart_information['target_market'] as $key => $value ) {
 		if ( isset( $welcart_information['country'][ $value ] ) ) {
 			$target_market_country[] = $welcart_information['country'][ $value ];
 		}
@@ -6146,8 +6355,12 @@ function usces_filter_content_wp_editor_preview() {
 	);
 	switch ( $mode ) {
 		case 'preview_email':
-			$content_header        = isset( $_POST['content_header'] ) ? $_POST['content_header'] : '';
-			$content_footer        = isset( $_POST['content_footer'] ) ? $_POST['content_footer'] : '';
+			$content_header = isset( $_POST['content_header'] ) && is_string( $_POST['content_header'] ) ? $_POST['content_header'] : '';
+			$content_footer = isset( $_POST['content_footer'] ) && is_string( $_POST['content_footer'] ) ? $_POST['content_footer'] : '';
+			if ( ! current_user_can( 'unfiltered_html' ) ) {
+				$content_header = wp_kses_post( $content_header );
+				$content_footer = wp_kses_post( $content_footer );
+			}
 			$res['status']         = true;
 			$res['content_header'] = wpautop( $content_header );
 			$res['content_footer'] = wpautop( $content_footer );

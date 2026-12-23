@@ -132,19 +132,25 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 			}
 
 			if ( isset( $_POST['verifyemail_switch_flag'] ) ) {
-				self::$opts['switch_flag'] = (int) $_POST['verifyemail_switch_flag'];
+				if ( in_array( $_POST['verifyemail_switch_flag'], array( '0', '1' ), true ) ) {
+					self::$opts['switch_flag'] = (int) $_POST['verifyemail_switch_flag'];
+				}
 			} else {
 				self::$opts['switch_flag'] = 0;
 			}
 
 			if ( isset( $_POST['verifyemail_edit_flag'] ) ) {
-				self::$opts['edit_flag'] = (int) $_POST['verifyemail_edit_flag'];
+				if ( in_array( $_POST['verifyemail_edit_flag'], array( '0', '1' ), true ) ) {
+					self::$opts['edit_flag'] = (int) $_POST['verifyemail_edit_flag'];
+				}
 			} else {
 				self::$opts['edit_flag'] = 0;
 			}
 
 			if ( isset( $_POST['verifyemail_login_notify'] ) ) {
-				self::$opts['login_notify'] = (int) $_POST['verifyemail_login_notify'];
+				if ( in_array( $_POST['verifyemail_login_notify'], array( '0', '1' ), true ) ) {
+					self::$opts['login_notify'] = (int) $_POST['verifyemail_login_notify'];
+				}
 			} else {
 				self::$opts['login_notify'] = 0;
 			}
@@ -518,8 +524,17 @@ class USCES_VERIFY_MEMBERS_EMAIL {
 	public function delete_flag() {
 		global $wpdb;
 
-		$table   = usces_get_tablename( 'usces_member_meta' );
-		$mem_ids = $wpdb->get_col( $wpdb->prepare( "SELECT `member_id` FROM {$table} WHERE `meta_key` = %s", '_verifying' ) );
+		$table        = usces_get_tablename( 'usces_member_meta' );
+		$member_table = usces_get_tablename( 'usces_member' );
+		$order_table  = usces_get_tablename( 'usces_order' );
+		$limit        = get_date_from_gmt( gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) );
+		$mem_ids      = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT mm.`member_id` FROM {$table} AS mm LEFT JOIN {$member_table} AS m ON m.`ID` = mm.`member_id` WHERE mm.`meta_key` = %s AND ( m.`ID` IS NULL OR ( m.`mem_registered` < %s AND NOT EXISTS ( SELECT 1 FROM {$order_table} AS o WHERE o.`mem_id` = mm.`member_id` ) ) )",
+				'_verifying',
+				$limit
+			)
+		);
 
 		foreach ( (array) $mem_ids as $mem_id ) {
 			usces_delete_memberdata( $mem_id );

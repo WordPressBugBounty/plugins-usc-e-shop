@@ -69,6 +69,10 @@ jQuery( function($) {
 					<?php
 					if ( 'paypal_cp' === $key ) {
 						$name = __( 'PayPal Commerce Platform', 'usces' );
+					} elseif ( 'zeus' === $key ) {
+						$name = __( 'ZEUS Japanese Settlement', 'usces' );
+					} elseif ( 'remise' === $key ) {
+						$name = __( 'Remise Japanese Settlement', 'usces' );
 					}
 					?>
 				<li class="ui-available-settlement" id="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $name ); ?></li>
@@ -82,7 +86,15 @@ jQuery( function($) {
 		<?php if ( is_array( $settlement_selected ) ) : ?>
 			<?php foreach ( (array) $settlement_selected as $key ) : ?>
 				<?php if ( array_key_exists( $key, (array) $available_settlement ) ) : ?>
-				<li class="ui-settlement-selected" id="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $available_settlement[ $key ] ); ?></li>
+					<?php
+					$name = $available_settlement[ $key ];
+					if ( 'zeus' === $key ) {
+						$name = __( 'ZEUS Japanese Settlement', 'usces' );
+					} elseif ( 'remise' === $key ) {
+						$name = __( 'Remise Japanese Settlement', 'usces' );
+					}
+					?>
+				<li class="ui-settlement-selected" id="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $name ); ?></li>
 				<?php endif; ?>
 			<?php endforeach; ?>
 		<?php endif; ?>

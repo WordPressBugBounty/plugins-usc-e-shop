@@ -358,12 +358,72 @@ class PAYGENT_SETTLEMENT {
 	}
 
 	/**
+	 * Check the certificate directory.
+	 *
+	 * @param  string $path Directory path.
+	 * @return bool
+	 */
+	private function is_valid_certificate_path( $path ) {
+		if ( ! is_string( $path ) || '' === $path || false !== strpos( $path, "\0" ) || false !== strpos( $path, '://' ) ) {
+			return false;
+		}
+		$path = wp_normalize_path( $path );
+		if ( ! path_is_absolute( $path ) || in_array( '..', explode( '/', $path ), true ) ) {
+			return false;
+		}
+		$path = $this->resolve_certificate_path( $path );
+		if ( false === $path ) {
+			return false;
+		}
+		$upload_dir = wp_upload_dir( null, false );
+		$roots      = array( ABSPATH, WP_CONTENT_DIR, WP_PLUGIN_DIR, get_theme_root(), $upload_dir['basedir'] );
+		foreach ( $roots as $root ) {
+			$root = $this->resolve_certificate_path( $root );
+			if ( false !== $root && 0 === strpos( $root . '/', $path . '/' ) ) {
+				return false;
+			}
+		}
+		$excluded = array( ABSPATH . 'wp-admin', ABSPATH . WPINC, WP_PLUGIN_DIR, get_theme_root() );
+		foreach ( $excluded as $dir ) {
+			$dir = $this->resolve_certificate_path( $dir );
+			if ( false !== $dir && 0 === strpos( $path . '/', $dir . '/' ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Resolve a directory path using its nearest existing parent.
+	 *
+	 * @param  string $path Directory path.
+	 * @return string|false
+	 */
+	private function resolve_certificate_path( $path ) {
+		$current = untrailingslashit( wp_normalize_path( $path ) );
+		$rest    = '';
+		while ( '' !== $current && ! file_exists( $current ) ) {
+			$parent = dirname( $current );
+			if ( $parent === $current ) {
+				return false;
+			}
+			$rest    = '/' . basename( $current ) . $rest;
+			$current = $parent;
+		}
+		$real = ( '' === $current ) ? realpath( '/' ) : realpath( $current );
+		if ( false === $real ) {
+			return false;
+		}
+		return untrailingslashit( wp_normalize_path( $real ) ) . $rest;
+	}
+
+	/**
 	 * 証明書ファイルパス名生成
 	 *
 	 * @return string
 	 */
 	private function create_certificate_path() {
-		$dir = '/p' . substr( str_shuffle( '1234567890abcdefghijklmnopqrstuvwxyz' ), 0, 12 );
+		$dir = '/p' . strtolower( wp_generate_password( 12, false ) );
 		return $dir;
 	}
 
@@ -384,7 +444,7 @@ class PAYGENT_SETTLEMENT {
 	 * @return bool True if the directory has the blocking file.
 	 */
 	private function protect_certificate_dir( $dir ) {
-		if ( WCUtils::is_blank( $dir ) || ! is_dir( $dir ) ) {
+		if ( WCUtils::is_blank( $dir ) || ! is_dir( $dir ) || ! $this->is_valid_certificate_path( $dir ) ) {
 			return false;
 		}
 
@@ -1666,14 +1726,12 @@ jQuery( document ).ready( function( $ ) {
 		}
 		check_admin_referer( 'admin_settlement', 'wc_nonce' );
 		$post_data        = wp_unslash( $_POST );
-		$certificate_path = ( isset( $post_data['path'] ) ) ? rtrim( $post_data['path'], '/' ) : '';
+		$certificate_path = ( isset( $post_data['path'] ) && is_string( $post_data['path'] ) ) ? rtrim( $post_data['path'], '/' ) : '';
 		$invalid_wrappers = array( 'phar://', 'php://', 'data://', 'zip://', 'rar://' );
-		foreach ( $invalid_wrappers as $wrapper ) {
-			if ( strpos( $certificate_path, $wrapper ) === 0 ) {
-				$data['status'] = '無効なファイルパスです';
-				wp_send_json( $data );
-				return;
-			}
+		if ( ! empty( $certificate_path ) && ! $this->is_valid_certificate_path( $certificate_path ) ) {
+			$data['status'] = '無効なファイルパスです';
+			wp_send_json( $data );
+			return;
 		}
 		if ( empty( $certificate_path ) ) {
 			$data['status'] = '証明書ファイルパスが指定されていません';
@@ -1682,7 +1740,7 @@ jQuery( document ).ready( function( $ ) {
 				wp_mkdir_p( $certificate_path );
 			}
 			$this->protect_certificate_dir( $certificate_path );
-			if ( ! empty( $post_data['file'] ) ) {
+			if ( ! empty( $post_data['file'] ) && is_string( $post_data['file'] ) ) {
 				$full_path = $certificate_path . '/' . $post_data['file'];
 				foreach ( $invalid_wrappers as $wrapper ) {
 					if ( strpos( $full_path, $wrapper ) !== false ) {
@@ -1733,11 +1791,14 @@ jQuery( document ).ready( function( $ ) {
 		if ( 'NG' != $data['status'] ) {
 			if ( 0 < $upfile['error'] ) {
 				$data['status'] = $upfile['error'];
+			} elseif ( ! isset( $acting_opts['certificate_path'] ) || ! $this->is_valid_certificate_path( $acting_opts['certificate_path'] ) ) {
+				$data['status'] = 'NG';
 			} else {
 				$this->protect_certificate_dir( $acting_opts['certificate_path'] );
 				$filename = sanitize_file_name( $upfile['name'] );
 				$res      = move_uploaded_file( $upfile['tmp_name'], $acting_opts['certificate_path'] . '/' . $filename ); // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found -- Stores the client certificate in the directory set by the shop owner; wp_handle_upload() can only store files in the uploads directory.
 				if ( $res ) {
+					$this->protect_certificate_dir( $acting_opts['certificate_path'] );
 					$data['status'] = 'OK';
 				} else {
 					$data['status'] = 'NG';
@@ -1754,51 +1815,72 @@ jQuery( document ).ready( function( $ ) {
 	public function settlement_update() {
 		global $usces;
 
-		if ( $this->paymod_id != wp_unslash( $_POST['acting'] ) ) {
+		if ( $this->paymod_id !== $_POST['acting'] ) {
 			return;
 		}
 
 		$this->error_mes  = '';
 		$payment_method   = usces_get_system_option( 'usces_payment_method', 'settlement' );
 		$options          = get_option( 'usces', array() );
-		$certificate_path = $options['acting_settings']['paygent']['certificate_path'];
-		$post_data        = wp_unslash( $_POST );
+		$certificate_path = ( isset( $options['acting_settings']['paygent']['certificate_path'] ) ) ? $options['acting_settings']['paygent']['certificate_path'] : '';
+		$post_data        = $_POST;
+		$str              = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice           = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
+		$number           = function ( $key, $fallback = '' ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			$value = is_string( $post_data[ $key ] ) ? trim( $post_data[ $key ] ) : '';
+			return ( '' !== $value && ctype_digit( $value ) ) ? $value : '';
+		};
+		$on_off           = array( 'on', 'off' );
+		$module_off       = array( 'module', 'off' );
 
 		unset( $options['acting_settings']['paygent'] );
-		$options['acting_settings']['paygent']['seq_merchant_id']      = ( isset( $post_data['seq_merchant_id'] ) ) ? trim( $post_data['seq_merchant_id'] ) : '';
-		$options['acting_settings']['paygent']['connect_id']           = ( isset( $post_data['connect_id'] ) ) ? trim( $post_data['connect_id'] ) : '';
-		$options['acting_settings']['paygent']['connect_password']     = ( isset( $post_data['connect_password'] ) ) ? trim( $post_data['connect_password'] ) : '';
+		$options['acting_settings']['paygent']['seq_merchant_id']      = trim( $str( 'seq_merchant_id' ) );
+		$options['acting_settings']['paygent']['connect_id']           = trim( $str( 'connect_id' ) );
+		$options['acting_settings']['paygent']['connect_password']     = trim( $str( 'connect_password' ) );
 		$options['acting_settings']['paygent']['telegram_version']     = TELEGRAM_VERSION;
-		$options['acting_settings']['paygent']['hc']                   = ( isset( $post_data['hc'] ) ) ? trim( $post_data['hc'] ) : '';
-		$options['acting_settings']['paygent']['conv_hc']              = ( isset( $post_data['conv_hc'] ) ) ? trim( $post_data['conv_hc'] ) : '';
-		$options['acting_settings']['paygent']['ope']                  = ( isset( $post_data['ope'] ) ) ? $post_data['ope'] : '';
-		$options['acting_settings']['paygent']['card_activate']        = ( isset( $post_data['card_activate'] ) ) ? $post_data['card_activate'] : 'off';
-		$options['acting_settings']['paygent']['token_key']            = ( isset( $post_data['token_key'] ) ) ? trim( $post_data['token_key'] ) : '';
-		$options['acting_settings']['paygent']['token_hc']             = ( isset( $post_data['token_hc'] ) ) ? trim( $post_data['token_hc'] ) : '';
-		$options['acting_settings']['paygent']['client_file']          = ( isset( $post_data['client_file'] ) ) ? trim( $post_data['client_file'] ) : '';
-		$options['acting_settings']['paygent']['ca_file']              = ( isset( $post_data['ca_file'] ) ) ? trim( $post_data['ca_file'] ) : '';
-		$options['acting_settings']['paygent']['payment_class']        = ( isset( $post_data['payment_class'] ) ) ? $post_data['payment_class'] : '0';
-		$options['acting_settings']['paygent']['use_card_conf_number'] = ( isset( $post_data['use_card_conf_number'] ) ) ? $post_data['use_card_conf_number'] : 'off';
-		$options['acting_settings']['paygent']['stock_card_mode']      = ( isset( $post_data['stock_card_mode'] ) ) ? $post_data['stock_card_mode'] : 'off';
-		$options['acting_settings']['paygent']['sales_mode']           = ( isset( $post_data['sales_mode'] ) ) ? $post_data['sales_mode'] : '0';
-		$options['acting_settings']['paygent']['sales_mode_dlseller']  = ( isset( $post_data['sales_mode_dlseller'] ) ) ? $post_data['sales_mode_dlseller'] : '0';
-		$options['acting_settings']['paygent']['auto_settlement_mail'] = ( isset( $post_data['auto_settlement_mail'] ) ) ? $post_data['auto_settlement_mail'] : 'off';
-		$options['acting_settings']['paygent']['threedsecure_ryaku']   = ( isset( $post_data['threedsecure_ryaku'] ) ) ? $post_data['threedsecure_ryaku'] : 'off';
-		$options['acting_settings']['paygent']['threedsecure_hc']      = ( isset( $post_data['threedsecure_hc'] ) ) ? trim( $post_data['threedsecure_hc'] ) : '';
-		$options['acting_settings']['paygent']['attempt']              = ( isset( $post_data['attempt'] ) ) ? $post_data['attempt'] : 'on';
-		$options['acting_settings']['paygent']['conv_activate']        = ( isset( $post_data['conv_activate'] ) ) ? $post_data['conv_activate'] : 'off';
-		$options['acting_settings']['paygent']['payment_term_day']     = ( isset( $post_data['payment_term_day'] ) ) ? $post_data['payment_term_day'] : '5';
-		$options['acting_settings']['paygent']['payment_term_min']     = ( isset( $post_data['payment_term_min'] ) ) ? $post_data['payment_term_min'] : '';
-		$options['acting_settings']['paygent']['sales_type']           = ( isset( $post_data['sales_type'] ) ) ? $post_data['sales_type'] : '1';
-		$options['acting_settings']['paygent']['cvs_type']             = ( isset( $post_data['cvs_type'] ) ) ? $post_data['cvs_type'] : array( '01', '02', '03', '04' );
-		$options['acting_settings']['paygent']['atm_activate']         = ( isset( $post_data['atm_activate'] ) ) ? $post_data['atm_activate'] : 'off';
-		$options['acting_settings']['paygent']['payment_limit_date']   = ( isset( $post_data['payment_limit_date'] ) ) ? $post_data['payment_limit_date'] : '';
-		$options['acting_settings']['paygent']['bank_activate']        = ( isset( $post_data['bank_activate'] ) ) ? $post_data['bank_activate'] : 'off';
-		$options['acting_settings']['paygent']['asp_payment_term']     = ( isset( $post_data['asp_payment_term'] ) ) ? $post_data['asp_payment_term'] : '0050000';
-		$options['acting_settings']['paygent']['paidy_activate']       = ( isset( $post_data['paidy_activate'] ) ) ? $post_data['paidy_activate'] : 'off';
-		$options['acting_settings']['paygent']['paidy_public_key']     = ( isset( $post_data['paidy_public_key'] ) ) ? $post_data['paidy_public_key'] : '';
-		if ( ! isset( $post_data['certificate_path'] ) || WCUtils::is_blank( $post_data['certificate_path'] ) ) {
-			$certificate_path_before = ( isset( $post_data['certificate_path_before'] ) ) ? $post_data['certificate_path_before'] : '';
+		$options['acting_settings']['paygent']['hc']                   = trim( $str( 'hc' ) );
+		$options['acting_settings']['paygent']['conv_hc']              = trim( $str( 'conv_hc' ) );
+		$options['acting_settings']['paygent']['ope']                  = $choice( 'ope', array( 'test', 'public' ), '' );
+		$options['acting_settings']['paygent']['card_activate']        = $choice( 'card_activate', array( 'on', 'module', 'off' ), 'off' );
+		$options['acting_settings']['paygent']['token_key']            = trim( $str( 'token_key' ) );
+		$options['acting_settings']['paygent']['token_hc']             = trim( $str( 'token_hc' ) );
+		$options['acting_settings']['paygent']['client_file']          = trim( $str( 'client_file' ) );
+		$options['acting_settings']['paygent']['ca_file']              = trim( $str( 'ca_file' ) );
+		$options['acting_settings']['paygent']['payment_class']        = $choice( 'payment_class', array( '0', '1', '2' ), '0' );
+		$options['acting_settings']['paygent']['use_card_conf_number'] = $choice( 'use_card_conf_number', $on_off, 'off' );
+		$options['acting_settings']['paygent']['stock_card_mode']      = $choice( 'stock_card_mode', $on_off, 'off' );
+		$options['acting_settings']['paygent']['sales_mode']           = $choice( 'sales_mode', array( '1', '0' ), '0' );
+		$options['acting_settings']['paygent']['sales_mode_dlseller']  = $choice( 'sales_mode_dlseller', array( '1', '0' ), '0' );
+		$options['acting_settings']['paygent']['auto_settlement_mail'] = $choice( 'auto_settlement_mail', $on_off, 'off' );
+		$options['acting_settings']['paygent']['threedsecure_ryaku']   = $choice( 'threedsecure_ryaku', $on_off, 'off' );
+		$options['acting_settings']['paygent']['threedsecure_hc']      = trim( $str( 'threedsecure_hc' ) );
+		$options['acting_settings']['paygent']['attempt']              = $choice( 'attempt', $on_off, 'on' );
+		$options['acting_settings']['paygent']['conv_activate']        = $choice( 'conv_activate', array( 'on', 'module', 'off' ), 'off' );
+		$options['acting_settings']['paygent']['payment_term_day']     = $number( 'payment_term_day', '5' );
+		$options['acting_settings']['paygent']['payment_term_min']     = $number( 'payment_term_min' );
+		$options['acting_settings']['paygent']['sales_type']           = $choice( 'sales_type', array( '1', '3' ), '1' );
+		$options['acting_settings']['paygent']['cvs_type']             = array( '01', '02', '03', '04' );
+		if ( isset( $post_data['cvs_type'] ) && is_array( $post_data['cvs_type'] ) ) {
+			$options['acting_settings']['paygent']['cvs_type'] = array_values( array_intersect( $post_data['cvs_type'], array( '01', '02', '03', '04' ) ) );
+		}
+		$options['acting_settings']['paygent']['atm_activate']       = $choice( 'atm_activate', $module_off, 'off' );
+		$options['acting_settings']['paygent']['payment_limit_date'] = $number( 'payment_limit_date' );
+		$options['acting_settings']['paygent']['bank_activate']      = $choice( 'bank_activate', $module_off, 'off' );
+		$options['acting_settings']['paygent']['asp_payment_term']   = $choice( 'asp_payment_term', array_map( 'strval', array_keys( $this->asp_payment_term ) ), '0050000' );
+		$options['acting_settings']['paygent']['paidy_activate']     = $choice( 'paidy_activate', $module_off, 'off' );
+		$options['acting_settings']['paygent']['paidy_public_key']   = $str( 'paidy_public_key' );
+		if ( WCUtils::is_blank( $str( 'certificate_path' ) ) ) {
+			$certificate_path_before = $str( 'certificate_path_before' );
 			if ( empty( $certificate_path ) || $certificate_path_before != $certificate_path ) {
 				$upload_dir = wp_upload_dir();
 				$dir        = $this->create_certificate_path();
@@ -1807,7 +1889,13 @@ jQuery( document ).ready( function( $ ) {
 				$options['acting_settings']['paygent']['certificate_path'] = $certificate_path;
 			}
 		} else {
-			$options['acting_settings']['paygent']['certificate_path'] = rtrim( trim( $post_data['certificate_path'] ), '/' );
+			$new_certificate_path = rtrim( trim( $str( 'certificate_path' ) ), '/' );
+			if ( $new_certificate_path === $certificate_path || $this->is_valid_certificate_path( $new_certificate_path ) ) {
+				$options['acting_settings']['paygent']['certificate_path'] = $new_certificate_path;
+			} else {
+				$options['acting_settings']['paygent']['certificate_path'] = $certificate_path;
+				$this->error_mes .= '※証明書ファイルパスが正しくありません<br />';
+			}
 		}
 
 		if ( WCUtils::is_blank( $options['acting_settings']['paygent']['seq_merchant_id'] ) ) {
@@ -1817,23 +1905,30 @@ jQuery( document ).ready( function( $ ) {
 			if ( WCUtils::is_blank( $options['acting_settings']['paygent']['hc'] ) ) {
 				$this->error_mes .= '※ハッシュ値生成キーを入力してください<br />';
 			}
-		} elseif ( 'module' == $options['acting_settings']['paygent']['card_activate'] || 'module' == $options['acting_settings']['paygent']['conv_activate'] ) {
+		}
+		if ( 'module' == $options['acting_settings']['paygent']['card_activate'] || 'module' == $options['acting_settings']['paygent']['conv_activate'] ) {
 			if ( '' == $options['acting_settings']['paygent']['connect_id'] ) {
 				$this->error_mes .= '※接続IDを入力してください<br />';
 			}
 			if ( '' == $options['acting_settings']['paygent']['connect_password'] ) {
 				$this->error_mes .= '※接続パスワードを入力してください<br />';
 			}
-			if ( '' != $options['acting_settings']['paygent']['client_file'] ) {
-				if ( ! file_exists( $options['acting_settings']['paygent']['certificate_path'] . '/' . $options['acting_settings']['paygent']['client_file'] ) ) {
-					$this->error_mes .= '※クライアント証明書ファイルがアップロードされていません<br />';
-				}
+			if ( '' === $options['acting_settings']['paygent']['client_file'] ) {
+				$this->error_mes .= '※クライアント証明書ファイルを入力してください<br />';
+			} elseif ( ! file_exists( $options['acting_settings']['paygent']['certificate_path'] . '/' . $options['acting_settings']['paygent']['client_file'] ) ) {
+				$this->error_mes .= '※クライアント証明書ファイルがアップロードされていません<br />';
 			}
-			if ( '' != $options['acting_settings']['paygent']['ca_file'] ) {
-				if ( ! file_exists( $options['acting_settings']['paygent']['certificate_path'] . '/' . $options['acting_settings']['paygent']['ca_file'] ) ) {
-					$this->error_mes .= '※CAファイルがアップロードされていません<br />';
-				}
+			if ( '' === $options['acting_settings']['paygent']['ca_file'] ) {
+				$this->error_mes .= '※CAファイルを入力してください<br />';
+			} elseif ( ! file_exists( $options['acting_settings']['paygent']['certificate_path'] . '/' . $options['acting_settings']['paygent']['ca_file'] ) ) {
+				$this->error_mes .= '※CAファイルがアップロードされていません<br />';
 			}
+		}
+		if ( 'module' === $options['acting_settings']['paygent']['card_activate'] && WCUtils::is_blank( $options['acting_settings']['paygent']['token_key'] ) ) {
+			$this->error_mes .= '※トークン生成鍵を入力してください<br />';
+		}
+		if ( 'module' === $options['acting_settings']['paygent']['card_activate'] && 'on' === $options['acting_settings']['paygent']['threedsecure_ryaku'] && WCUtils::is_blank( $options['acting_settings']['paygent']['threedsecure_hc'] ) ) {
+			$this->error_mes .= '※3Dセキュア結果受付ハッシュ鍵を入力してください<br />';
 		}
 		if ( WCUtils::is_blank( $options['acting_settings']['paygent']['ope'] ) ) {
 			$this->error_mes .= '※稼働環境を選択してください<br />';
@@ -2149,6 +2244,7 @@ jQuery( document ).ready( function( $ ) {
 			$cvs_type_03 = '';
 			$cvs_type_04 = '';
 			if ( isset( $acting_opts['cvs_type'] ) ) {
+				$acting_opts['cvs_type'] = (array) $acting_opts['cvs_type'];
 				if ( in_array( '01', $acting_opts['cvs_type'] ) ) {
 					$cvs_type_01 = ' checked="checked"';
 				}
@@ -2212,17 +2308,17 @@ jQuery( document ).ready( function( $ ) {
 			<tr id="ex_connect_id_paygent" class="explanation"><td colspan="2">契約時に<?php echo esc_html( $this->acting_name ); ?>から発行される接続ID（半角英数字）。モジュールタイプで利用するときは必須です。</td></tr>
 			<tr>
 				<th><a class="explanation-label" id="label_ex_connect_password_paygent">接続パスワード</a></th>
-				<td><input name="connect_password" type="text" id="connect_password_paygent" value="<?php echo esc_attr( $connect_password ); ?>" class="regular-text" /></td>
+				<td><input name="connect_password" type="password" autocomplete="new-password" id="connect_password_paygent" value="<?php echo esc_attr( $connect_password ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_connect_password_paygent" class="explanation"><td colspan="2">契約時に<?php echo esc_html( $this->acting_name ); ?>から発行される接続パスワード（半角英数字）。モジュールタイプで利用するときは必須です。</td></tr>
 			<tr>
 				<th><a class="explanation-label" id="label_ex_hc_paygent">リンクタイプハッシュ生成キー</a></th>
-				<td><input name="hc" type="text" id="hc_paygent" value="<?php echo esc_attr( $hc ); ?>" class="regular-text" /></td>
+				<td><input name="hc" type="password" autocomplete="new-password" id="hc_paygent" value="<?php echo esc_attr( $hc ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_hc_paygent" class="explanation"><td colspan="2">契約時に<?php echo esc_html( $this->acting_name ); ?>から発行されるリンクタイプハッシュ生成キー（半角英数字）。リンクタイプで利用するときは必須です。</td></tr>
 			<tr>
 				<th><a class="explanation-label" id="label_ex_conv_hc_paygent">差分通知<br />ハッシュ値生成キー</a></th>
-				<td><input name="conv_hc" type="text" id="conv_hc_paygent" value="<?php echo esc_attr( $conv_hc ); ?>" class="regular-text" /></td>
+				<td><input name="conv_hc" type="password" autocomplete="new-password" id="conv_hc_paygent" value="<?php echo esc_attr( $conv_hc ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_conv_hc_paygent" class="explanation"><td colspan="2">契約時に<?php echo esc_html( $this->acting_name ); ?>から発行される差分通知ハッシュ値生成キー（半角英数字）。別途「差分通知オプション」のお申し込みが必要です。</td></tr>
 			<tr>
@@ -2271,7 +2367,7 @@ jQuery( document ).ready( function( $ ) {
 			<tr id="ex_token_key_paygent" class="explanation paygent_card_form paygent_card_module"><td colspan="2">契約時に<?php echo esc_html( $this->acting_name ); ?>から発行されるトークン生成鍵（半角英数字）。モジュールタイプで利用するときは必須です。トークン生成鍵は試験環境と本番環境で異なります。</td></tr>
 			<tr class="paygent_card_form paygent_card_module">
 				<th><a class="explanation-label" id="label_ex_token_hc_paygent">トークン受取ハッシュ鍵</a></th>
-				<td><input name="token_hc" type="text" id="token_hc_paygent" value="<?php echo esc_attr( $token_hc ); ?>" class="regular-text" /></td>
+				<td><input name="token_hc" type="password" autocomplete="new-password" id="token_hc_paygent" value="<?php echo esc_attr( $token_hc ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_token_hc_paygent" class="explanation paygent_card_form paygent_card_module"><td colspan="2">契約時に<?php echo esc_html( $this->acting_name ); ?>から発行されるトークン受取ハッシュ鍵（半角英数字）。モジュールタイプで利用するときは必須です。</td></tr>
 			<tr class="paygent_card_form">
@@ -2328,7 +2424,7 @@ jQuery( document ).ready( function( $ ) {
 			<tr id="ex_threedsecure_paygent" class="explanation paygent_card_form"><td colspan="2">3Dセキュアの契約をした場合のみ「契約」を選択してください。</td></tr>
 			<tr class="paygent_card_form paygent_card_threedsecure">
 				<th><a class="explanation-label" id="label_ex_threedsecure_hc_paygent">3Dセキュア結果受付ハッシュ鍵</a></th>
-				<td><input name="threedsecure_hc" type="text" id="threedsecure_hc_paygent" value="<?php echo esc_attr( $threedsecure_hc ); ?>" class="regular-text" /></td>
+				<td><input name="threedsecure_hc" type="password" autocomplete="new-password" id="threedsecure_hc_paygent" value="<?php echo esc_attr( $threedsecure_hc ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_threedsecure_hc_paygent" class="explanation paygent_card_form paygent_card_threedsecure"><td colspan="2">契約時に<?php echo esc_html( $this->acting_name ); ?>から発行される3Dセキュア結果受付ハッシュ鍵（半角英数字）。3Dセキュアを利用するときは必須です。</td></tr>
 			<tr class="paygent_card_form paygent_card_threedsecure">
@@ -4149,7 +4245,7 @@ jQuery( document ).ready( function( $ ) {
 			}
 		} elseif ( isset( $payment['settlement'] ) && 'acting_paygent_conv' == $payment['settlement'] ) {
 			$acting_opts    = $this->get_acting_settings();
-			$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), $acting_opts['payment_term_day'] ) . __( ')', 'usces' );
+			$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), (int) $acting_opts['payment_term_day'] ) . __( ')', 'usces' );
 			$str            = apply_filters( 'usces_filter_paygent_payment_limit_conv', $payment_detail, $acting_opts['payment_term_day'] );
 		} elseif ( isset( $payment['settlement'] ) && 'acting_paygent_atm' == $payment['settlement'] ) {
 			$acting_opts        = $this->get_acting_settings();
@@ -5133,6 +5229,11 @@ jQuery( document ).ready( function( $ ) {
 						);
 						exit();
 					}
+					// The cart and the entry must be the ones shown on the confirmation page ( the order data saved under the transaction key ).
+					if ( false === USCES_ACTING_RETURN_GUARD::is_content_matched_acting_data( $trading_id ) ) {
+						USCES_ACTING_RETURN_GUARD::save_amount_log( $trading_id, 'PAIDY CONTENT MISMATCH', $acting );
+						usces_confirm_changed_redirect();
+					}
 					$response_data['paidy_payment_id'] = $paidy_payment_id;
 				}
 				if ( ! isset( $response_data['payment_type'] ) ) {
@@ -5872,7 +5973,7 @@ jQuery( document ).ready( function( $ ) {
 <script type="text/javascript" src="https://apps.paidy.com/"></script>
 <script type="text/javascript">
 var config = {
-	"api_key": "<?php echo esc_html( $acting_opts['paidy_public_key'] ); ?>",
+	"api_key": <?php echo wp_json_encode( $acting_opts['paidy_public_key'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>,
 	"closed": function( callbackData ) {
 		if ( 'closed' == callbackData.status ) {
 			document.getElementById( "paidy-checkout-button" ).style.pointerEvents = "auto";
@@ -6268,7 +6369,7 @@ function paidyPay() {
 							<select name="cvs_company_id" id="cvs_company_id">';
 				foreach ( $this->cvs_company_a as $cvs_cd => $cvs_company ) {
 					$cvs_type = $this->cvs_type_a[ $cvs_cd ];
-					if ( ! in_array( $cvs_type, $acting_opts['cvs_type'] ) ) {
+					if ( ! in_array( $cvs_type, (array) $acting_opts['cvs_type'] ) ) {
 						continue;
 					}
 					$selected = ( $cvs_company_id == $cvs_cd ) ? ' selected="selected"' : '';
@@ -9085,14 +9186,10 @@ jQuery.event.add( window, "load", function() {
 			$payment_id = ( isset( $log['payment_id'] ) ) ? $log['payment_id'] : 'no value';
 
 			$latest_log['datetime']   = $data['datetime'];
-			$latest_log['acting']     = $data['acting'];
 			$latest_log['status']     = $this->get_status_name( $data['status'] );
 			$latest_log['result']     = $data['result'];
-			$latest_log['log']        = $log;
 			$latest_log['amount']     = $data['amount'];
-			$latest_log['order_id']   = $data['order_id'];
 			$latest_log['payment_id'] = $payment_id;
-			$latest_log['trading_id'] = $data['tracking_id'];
 		}
 
 		Logger::log( $order_id, 'orderedit', 'update', array( 'paygent_card' => $latest_log ) );

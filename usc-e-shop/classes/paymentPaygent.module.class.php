@@ -1229,14 +1229,14 @@ class Https_Request_Sender {
 	protected function get_certificate_file_status() {
 		$status = '';
 		if ( ! file_exists( $this->client_certificate_path ) ) {
-			$status .= '(file is not exists: ' . $this->client_certificate_path . ')';
+			$status .= '(file is not exists: ' . basename( $this->client_certificate_path ) . ')';
 		} elseif ( ! is_readable( $this->client_certificate_path ) ) {
-			$status .= '(file is not readable: ' . $this->client_certificate_path . ')';
+			$status .= '(file is not readable: ' . basename( $this->client_certificate_path ) . ')';
 		}
 		if ( ! file_exists( $this->ca_certificate_path ) ) {
-			$status .= '(file is not exists: ' . $this->ca_certificate_path . ')';
+			$status .= '(file is not exists: ' . basename( $this->ca_certificate_path ) . ')';
 		} elseif ( ! is_readable( $this->ca_certificate_path ) ) {
-			$status .= '(file is not readable: ' . $this->ca_certificate_path . ')';
+			$status .= '(file is not readable: ' . basename( $this->ca_certificate_path ) . ')';
 		}
 		return $status;
 	}

@@ -277,26 +277,37 @@ class JPAYMENT_SETTLEMENT {
 	public function settlement_update() {
 		global $usces;
 
-		if ( $this->paymod_id != wp_unslash( $_POST['acting'] ) ) {
+		if ( $this->paymod_id !== $_POST['acting'] ) {
 			return;
 		}
 
 		$this->error_mes = '';
 		$options         = get_option( 'usces', array() );
 		$payment_method  = usces_get_system_option( 'usces_payment_method', 'settlement' );
+		$post_data       = $_POST;
+		$str             = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice          = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
+		$on_off          = array( 'on', 'off' );
 
 		unset( $options['acting_settings']['jpayment'] );
-		$options['acting_settings']['jpayment']['aid']           = ( isset( $_POST['aid'] ) ) ? trim( wp_unslash( $_POST['aid'] ) ) : '';
-		$options['acting_settings']['jpayment']['card_activate'] = ( isset( $_POST['card_activate'] ) ) ? wp_unslash( $_POST['card_activate'] ) : '';
-		$options['acting_settings']['jpayment']['card_jb']       = ( isset( $_POST['card_jb'] ) ) ? wp_unslash( $_POST['card_jb'] ) : '';
-		$options['acting_settings']['jpayment']['conv_activate'] = ( isset( $_POST['conv_activate'] ) ) ? wp_unslash( $_POST['conv_activate'] ) : '';
-		$options['acting_settings']['jpayment']['conv_limit']    = ( isset( $_POST['conv_limit'] ) ) ? $_POST['conv_limit'] : '14';
-		$options['acting_settings']['jpayment']['bank_activate'] = ( isset( $_POST['bank_activate'] ) ) ? wp_unslash( $_POST['bank_activate'] ) : '';
+		$options['acting_settings']['jpayment']['aid']           = trim( $str( 'aid' ) );
+		$options['acting_settings']['jpayment']['card_activate'] = $choice( 'card_activate', $on_off, '' );
+		$options['acting_settings']['jpayment']['card_jb']       = $choice( 'card_jb', array( 'AUTH', 'CAPTURE' ), '' );
+		$options['acting_settings']['jpayment']['conv_activate'] = $choice( 'conv_activate', $on_off, '' );
+		$options['acting_settings']['jpayment']['conv_limit']    = $choice( 'conv_limit', array_map( 'strval', range( 1, 30 ) ), '14' );
+		$options['acting_settings']['jpayment']['bank_activate'] = $choice( 'bank_activate', $on_off, '' );
 
-		if ( WCUtils::is_blank( $_POST['aid'] ) ) {
+		if ( WCUtils::is_blank( $options['acting_settings']['jpayment']['aid'] ) ) {
 			$this->error_mes .= '※店舗IDコードを入力してください<br />';
 		}
-		if ( isset( $_POST['card_activate'] ) && 'on' == wp_unslash( $_POST['card_activate'] ) && empty( $_POST['card_jb'] ) ) {
+		if ( 'on' === $options['acting_settings']['jpayment']['card_activate'] && empty( $options['acting_settings']['jpayment']['card_jb'] ) ) {
 			$this->error_mes .= '※ジョブタイプを指定してください<br />';
 		}
 
@@ -469,8 +480,8 @@ class JPAYMENT_SETTLEMENT {
 				<td>
 			<?php
 			$selected = array_fill( 1, 30, '' );
-			if ( isset( $acting_opts['conv_limit'] ) ) {
-				$selected[ $acting_opts['conv_limit'] ] = ' selected';
+			if ( isset( $acting_opts['conv_limit'] ) && is_scalar( $acting_opts['conv_limit'] ) ) {
+				$selected[ (int) $acting_opts['conv_limit'] ] = ' selected';
 			} else {
 				$selected[14] = ' selected';
 			}
@@ -734,7 +745,7 @@ class JPAYMENT_SETTLEMENT {
 		if ( isset( $payment['settlement'] ) && 'acting_jpayment_conv' == $payment['settlement'] ) {
 			$acting_opts    = $this->get_acting_settings();
 			if ( ! empty( $acting_opts['conv_limit'] ) ) {
-				$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), $acting_opts['conv_limit'] ) . __( ')', 'usces' );
+				$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), (int) $acting_opts['conv_limit'] ) . __( ')', 'usces' );
 				$str            = apply_filters( 'usces_filter_jpayment_payment_limit_conv', $payment_detail, $acting_opts['conv_limit'] );
 			}
 		}

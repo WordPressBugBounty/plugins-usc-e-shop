@@ -953,32 +953,43 @@ jQuery( document ).ready( function( $ ) {
 	public function settlement_update() {
 		global $usces;
 
-		if ( $this->paymod_id != wp_unslash( $_POST['acting'] ) ) {
+		if ( $this->paymod_id !== $_POST['acting'] ) {
 			return;
 		}
 
 		$this->error_mes = '';
 		$options         = get_option( 'usces', array() );
 		$payment_method  = usces_get_system_option( 'usces_payment_method', 'settlement' );
-		$post_data       = wp_unslash( $_POST );
+		$post_data       = $_POST;
+		$str             = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice          = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
+		$on_off          = array( 'on', 'off' );
+		$intent          = array( 'CAPTURE', 'AUTHORIZE' );
 
 		unset( $options['acting_settings']['paypal_cp'] );
-		$options['acting_settings']['paypal_cp']['cp_activate']        = ( isset( $post_data['cp_activate'] ) ) ? $post_data['cp_activate'] : 'off';
-		$options['acting_settings']['paypal_cp']['card_activate']      = ( isset( $post_data['card_activate'] ) ) ? $post_data['card_activate'] : 'off';
-		$options['acting_settings']['paypal_cp']['card_vault']         = ( isset( $post_data['card_vault'] ) ) ? $post_data['card_vault'] : 'off';
-		$options['acting_settings']['paypal_cp']['card_prefix']        = ( isset( $post_data['card_prefix'] ) ) ? $post_data['card_prefix'] : '';
-		$options['acting_settings']['paypal_cp']['card_3ds']           = ( isset( $post_data['card_3ds'] ) ) ? $post_data['card_3ds'] : 'off';
-		$options['acting_settings']['paypal_cp']['environment']        = ( isset( $post_data['cp_environment'] ) ) ? $post_data['cp_environment'] : 'live';
-		$options['acting_settings']['paypal_cp']['client_id']          = ( isset( $post_data['cp_client_id'] ) ) ? trim( $post_data['cp_client_id'] ) : '';
-		$options['acting_settings']['paypal_cp']['secret']             = ( isset( $post_data['cp_secret'] ) ) ? trim( $post_data['cp_secret'] ) : '';
-		$options['acting_settings']['paypal_cp']['intent']             = ( isset( $post_data['cp_intent'] ) ) ? $post_data['cp_intent'] : 'CAPTURE';
-		$options['acting_settings']['paypal_cp']['autobilling_intent'] = ( isset( $post_data['cp_autobilling_intent'] ) ) ? $post_data['cp_autobilling_intent'] : 'CAPTURE';
-		$options['acting_settings']['paypal_cp']['autobilling_email']  = ( isset( $post_data['cp_autobilling_email'] ) ) ? $post_data['cp_autobilling_email'] : 'off';
-		$options['acting_settings']['paypal_cp']['button_layout']      = ( isset( $post_data['cp_button_layout'] ) ) ? $post_data['cp_button_layout'] : 'vertical';
-		$options['acting_settings']['paypal_cp']['button_color']       = ( isset( $post_data['cp_button_color'] ) ) ? $post_data['cp_button_color'] : 'gold';
-		$options['acting_settings']['paypal_cp']['button_shape']       = ( isset( $post_data['cp_button_shape'] ) ) ? $post_data['cp_button_shape'] : 'rect';
-		$options['acting_settings']['paypal_cp']['button_label']       = ( isset( $post_data['cp_button_label'] ) ) ? $post_data['cp_button_label'] : 'paypal';
-		$options['acting_settings']['paypal_cp']['agree']              = ( isset( $post_data['cp_agree'] ) ) ? $post_data['cp_agree'] : '';
+		$options['acting_settings']['paypal_cp']['cp_activate']        = $choice( 'cp_activate', $on_off, 'off' );
+		$options['acting_settings']['paypal_cp']['card_activate']      = $choice( 'card_activate', $on_off, 'off' );
+		$options['acting_settings']['paypal_cp']['card_vault']         = $choice( 'card_vault', $on_off, 'off' );
+		$options['acting_settings']['paypal_cp']['card_prefix']        = $str( 'card_prefix' );
+		$options['acting_settings']['paypal_cp']['card_3ds']           = $choice( 'card_3ds', $on_off, 'off' );
+		$options['acting_settings']['paypal_cp']['environment']        = $choice( 'cp_environment', array( 'live', 'sandbox' ), 'live' );
+		$options['acting_settings']['paypal_cp']['client_id']          = trim( $str( 'cp_client_id' ) );
+		$options['acting_settings']['paypal_cp']['secret']             = trim( $str( 'cp_secret' ) );
+		$options['acting_settings']['paypal_cp']['intent']             = $choice( 'cp_intent', $intent, 'CAPTURE' );
+		$options['acting_settings']['paypal_cp']['autobilling_intent'] = $choice( 'cp_autobilling_intent', $intent, 'CAPTURE' );
+		$options['acting_settings']['paypal_cp']['autobilling_email']  = $choice( 'cp_autobilling_email', $on_off, 'off' );
+		$options['acting_settings']['paypal_cp']['button_layout']      = $choice( 'cp_button_layout', array( 'vertical', 'horizontal' ), 'vertical' );
+		$options['acting_settings']['paypal_cp']['button_color']       = $choice( 'cp_button_color', array( 'gold', 'blue', 'silver', 'white', 'black' ), 'gold' );
+		$options['acting_settings']['paypal_cp']['button_shape']       = $choice( 'cp_button_shape', array( 'rect', 'pill' ), 'rect' );
+		$options['acting_settings']['paypal_cp']['button_label']       = $choice( 'cp_button_label', array( 'paypal', 'checkout', 'buynow', 'pay' ), 'paypal' );
+		$options['acting_settings']['paypal_cp']['agree']              = $choice( 'cp_agree', array( 'agree' ), '' );
 
 		if ( 'on' === $options['acting_settings']['paypal_cp']['cp_activate'] || 'on' === $options['acting_settings']['paypal_cp']['card_activate'] ) {
 			$unavailable_activate = false;
@@ -992,10 +1003,10 @@ jQuery( document ).ready( function( $ ) {
 			if ( $unavailable_activate ) {
 				$this->error_mes .= __( '* Settlement that can not be used together is activated.', 'usces' ) . '<br />';
 			} else {
-				if ( WCUtils::is_blank( $post_data['cp_client_id'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['paypal_cp']['client_id'] ) ) {
 					$this->error_mes .= __( '* Enter Client ID.', 'usces' ) . '<br />';
 				}
-				if ( WCUtils::is_blank( $post_data['cp_secret'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['paypal_cp']['secret'] ) ) {
 					$this->error_mes .= __( '* Enter Secret.', 'usces' ) . '<br />';
 				}
 				if ( 'on' === $options['acting_settings']['paypal_cp']['card_activate'] && 'on' === $options['acting_settings']['paypal_cp']['card_vault'] ) {
@@ -1279,11 +1290,11 @@ jQuery( document ).ready( function( $ ) {
 			<tr id="ex_environment_paypal_cp" class="explanation paypal_cp_form"><td colspan="2"><?php esc_html_e( 'In the "production environment", you can "connect to PayPal account" to automatically retrieve the "Client ID" and "Secret". In the "test environment (Sandbox)", please manually obtain the Sandbox "Client ID" and "Secret".', 'usces' ); ?></td></tr>
 			<tr class="paypal_cp_form">
 				<th><?php esc_html_e( 'Client ID', 'usces' ); ?></th>
-				<td><textarea name="cp_client_id" id="cp_client_id" class="regular-text code"><?php echo esc_attr( $cp_client_id ); ?></textarea></td>
+				<td><textarea name="cp_client_id" id="cp_client_id" class="regular-text code"><?php echo esc_textarea( $cp_client_id ); ?></textarea></td>
 			</tr>
 			<tr class="paypal_cp_form">
 				<th><?php esc_html_e( 'Secret', 'usces' ); ?></th>
-				<td><textarea name="cp_secret" id="cp_secret" class="regular-text code"><?php echo esc_attr( $cp_secret ); ?></textarea></td>
+				<td><textarea name="cp_secret" id="cp_secret" class="regular-text code"><?php echo esc_textarea( $cp_secret ); ?></textarea></td>
 			</tr>
 			<tr class="paypal_cp_form">
 				<th><a class="explanation-label" id="label_ex_intent_paypal_cp"><?php esc_html_e( 'Intent', 'usces' ); ?></a></th>
@@ -1740,7 +1751,7 @@ Tel：0120-271-888 または 03-6739-7360（携帯電話と海外からはこち
 			$paypal_card_name = '';
 			$payment_method   = usces_get_system_option( 'usces_payment_method', 'settlement' );
 			if ( isset( $payment_method['acting_paypal_card'] ) ) {
-				$paypal_card_name = $payment_method['acting_paypal_card']['name'];
+				$paypal_card_name = wel_get_payment_raw_name( $payment_method['acting_paypal_card'] );
 			}
 
 			$currency_code       = $usces->get_currency_code();
@@ -1785,7 +1796,7 @@ jQuery(document).ready( function($) {
 </script>
 <script type="text/javascript">
 	document.getElementById( "welcart-overlay" ).style.display = 'none';
-	let paypal_card_name = "<?php echo esc_js( $paypal_card_name ); ?>";
+	let paypal_card_name = <?php echo wp_json_encode( $paypal_card_name, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>;
 	if ( paypal.HostedFields.isEligible() ) {
 		paypal.HostedFields.render({
 			createOrder: function() {
@@ -1972,10 +1983,10 @@ jQuery(document).ready( function($) {
 <script>
 	paypal.Buttons({
 		style: {
-			layout: "<?php echo esc_html( $cp_button_layout ); ?>",
-			color: "<?php echo esc_html( $cp_button_color ); ?>",
-			shape: "<?php echo esc_html( $cp_button_shape ); ?>",
-			label: "<?php echo esc_html( $cp_button_label ); ?>"
+			layout: <?php echo wp_json_encode( $cp_button_layout, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>,
+			color: <?php echo wp_json_encode( $cp_button_color, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>,
+			shape: <?php echo wp_json_encode( $cp_button_shape, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>,
+			label: <?php echo wp_json_encode( $cp_button_label, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>
 		},<?php if ( $continue || $regular ) : ?>
 		createBillingAgreement: function() {
 			let params = new URLSearchParams();
@@ -2153,7 +2164,7 @@ jQuery( document ).ready( function( $ ) {
 	 * S256 - The code verifier must be high-entropy cryptographic random string with a byte length of 43-128 range.
 	 */
 	private function get_seller_nonce() {
-		$seller_nonce = substr( base_convert( hash( 'sha256', uniqid() ), 16, 36 ), 0, 48 );
+		$seller_nonce = wp_generate_password( 64, false );
 		return $seller_nonce;
 	}
 
@@ -2235,9 +2246,9 @@ jQuery( document ).ready( function( $ ) {
 		$api_request_url = self::API_URL;
 
 		$seller_nonce = $this->get_seller_nonce();
-		$auth_code    = $_POST['authCode'];
-		$shared_id    = $_POST['sharedId'];
-		$seller_nonce = $_POST['seller_nonce'];
+		$auth_code    = ( isset( $_POST['authCode'] ) && is_string( $_POST['authCode'] ) ) ? $_POST['authCode'] : '';
+		$shared_id    = ( isset( $_POST['sharedId'] ) && is_string( $_POST['sharedId'] ) ) ? $_POST['sharedId'] : '';
+		$seller_nonce = ( isset( $_POST['seller_nonce'] ) && is_string( $_POST['seller_nonce'] ) ) ? $_POST['seller_nonce'] : '';
 
 		// phpcs:disable WordPress.WP.AlternativeFunctions -- Requests a PayPal OAuth access token with cURL; kept as is to avoid changing the payment flow.
 		$headers = array(
@@ -2250,7 +2261,7 @@ jQuery( document ).ready( function( $ ) {
 		curl_setopt( $ch, CURLOPT_HTTPHEADER, $headers );
 		curl_setopt( $ch, CURLOPT_USERPWD, $shared_id . ':' );
 		curl_setopt( $ch, CURLOPT_POST, true );
-		curl_setopt( $ch, CURLOPT_POSTFIELDS, 'grant_type=authorization_code&code=' . $auth_code . '&code_verifier=' . $seller_nonce );
+		curl_setopt( $ch, CURLOPT_POSTFIELDS, 'grant_type=authorization_code&code=' . rawurlencode( $auth_code ) . '&code_verifier=' . rawurlencode( $seller_nonce ) );
 
 		$result = curl_exec( $ch );
 		// phpcs:enable WordPress.WP.AlternativeFunctions
@@ -2587,6 +2598,12 @@ jQuery( document ).ready( function( $ ) {
 					)
 				);
 				exit();
+			}
+
+			// The cart and the entry must be the ones shown on the confirmation page ( the order data saved under the transaction key ).
+			if ( false === USCES_ACTING_RETURN_GUARD::is_content_matched_acting_data( $tracking_id ) ) {
+				USCES_ACTING_RETURN_GUARD::save_amount_log( $tracking_id, 'CONTENT MISMATCH (cart, tracking_id)', $this->paymod_id );
+				usces_confirm_changed_redirect();
 			}
 
 			$acting_opts     = $this->get_acting_settings();
@@ -3840,7 +3857,7 @@ jQuery( document ).ready( function( $ ) {
 		if ( ! empty( $payment_token_id ) ) {
 			$response = wp_remote_get( $api_request_url . '/v2/vault/payment-tokens/' . $payment_token_id, $params );
 		} else {
-			$response = wp_remote_get( $api_request_url . '/v2/vault/payment-tokens?customer_id=' . $card_prefix . $customer_id . '&total_required=true', $params );
+			$response = wp_remote_get( $api_request_url . '/v2/vault/payment-tokens?customer_id=' . rawurlencode( $card_prefix . $customer_id ) . '&total_required=true', $params );
 		}
 		if ( is_wp_error( $response ) ) {
 			$response_data = array();
@@ -4457,6 +4474,9 @@ jQuery.event.add( window, "load", function() {
 		switch ( $mode ) {
 			/* Upfront Onboarding */
 			case 'upfront_onboarding':
+				if ( ! current_user_can( 'wel_manage_setting' ) ) {
+					wp_send_json_error( array( 'message' => 'Forbidden' ), 403 );
+				}
 				check_admin_referer( 'admin_settlement', 'wc_nonce' );
 
 				/* Get Access Token */
@@ -7539,13 +7559,6 @@ jQuery.event.add( window, "load", function() {
 		if ( 0 === strlen( $prefix ) ) {
 			return true;
 		}
-		$check = false;
-		if ( 1 > strlen( $prefix ) || 4 < strlen( $prefix ) ) {
-			return $check;
-		}
-		if ( preg_match( '/[A-Z0-9]/', $prefix ) ) {
-			$check = true;
-		}
-		return $check;
+		return ( 1 === preg_match( '/\A[A-Z0-9]{1,4}\z/', $prefix ) );
 	}
 }

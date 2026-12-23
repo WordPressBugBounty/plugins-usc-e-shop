@@ -82,16 +82,7 @@ $chk_ord           = ( isset( $usces_opt_order['chk_ord'] ) ) ? $usces_opt_order
 $applyform         = usces_get_apply_addressform( $this->options['system']['addressform'] );
 $settlement_backup = ( isset( $this->options['system']['settlement_backup'] ) ) ? $this->options['system']['settlement_backup'] : 0;
 $settlement_notice = get_option( 'usces_settlement_notice' );
-$orderPeriod       = isset( $_COOKIE['orderPeriod'] ) ? $_COOKIE['orderPeriod'] : ''; // phpcs:ignore
-if ( empty( $orderPeriod ) ) { // phpcs:ignore
-	$period = array(
-		'period' => 0,
-		'start'  => '',
-		'end'    => '',
-	);
-} else {
-	parse_str( $orderPeriod, $period ); // phpcs:ignore
-}
+$period            = $DT->period;
 if ( 0 == $period['period'] ) {
 	$datepic_title = __( 'All of period', 'usces' );
 } elseif ( 1 == $period['period'] ) {
@@ -482,7 +473,7 @@ foreach ( (array) $rows as $data ) :
 			case 'deli_method':
 				if ( -1 != $value ) {
 					$delivery_method_index = $this->get_delivery_method_index( $value );
-					$deli_method           = ( isset( $this->options['delivery_method'][ $delivery_method_index ]['name'] ) ) ? esc_html( $this->options['delivery_method'][ $delivery_method_index ]['name'] ) : '&nbsp;';
+					$deli_method           = ( isset( $this->options['delivery_method'][ $delivery_method_index ]['name'] ) ) ? esc_html( wel_get_delivery_method_name( $this->options['delivery_method'][ $delivery_method_index ]['name'] ) ) : '&nbsp;';
 					$deli_method_class     = apply_filters( 'usces_filter_orderlist_deli_method_class', '', $value, $delivery_method_index );
 					$detail                = '<td' . $deli_method_class . '>' . $deli_method . '</td>';
 				} else {
@@ -511,7 +502,7 @@ foreach ( (array) $rows as $data ) :
 				break;
 
 			case 'country':
-				$detail = '<td>' . esc_html( $usces_country[ $value ] ) . '</td>';
+				$detail = '<td>' . esc_html( $usces_country[ $value ] ?? '' ) . '</td>';
 				break;
 
 			case 'pref':
@@ -1223,7 +1214,7 @@ endforeach;
 				html += '</select>';
 
 			} else {
-				html = '<input name="search[order_word][0]" type="text" value="'+ (!(is_change) ? "<?php echo esc_attr( $arr_search['order_word'][0] ); ?>" : "") +'" class="regular-text" maxlength="50" />';
+				html = '<input name="search[order_word][0]" type="text" value="'+ (!(is_change) ? <?php echo wp_json_encode( esc_attr( $arr_search['order_word'][0] ) ); ?> : "") +'" class="regular-text" maxlength="50" />';
 			}
 
 			html += '<select name="search[order_word_term][0]" class="termselect">';
@@ -1333,7 +1324,7 @@ endforeach;
 				html += '</select>';
 
 			} else {
-				html = '<input name="search[order_word][1]" type="text" value="'+ (!(is_change) ? "<?php echo esc_attr( $orderword1 ); ?>" : "") +'" class="regular-text" maxlength="50" />';
+				html = '<input name="search[order_word][1]" type="text" value="'+ (!(is_change) ? <?php echo wp_json_encode( esc_attr( $orderword1 ) ); ?> : "") +'" class="regular-text" maxlength="50" />';
 			}
 
 			html += '<select name="search[order_word_term][1]" class="termselect">';
@@ -1358,11 +1349,11 @@ endforeach;
 
 			if( column == 'item_option' ) {
 
-				html = '<?php esc_html_e( 'option name', 'usces' ); ?>:<input name="search[product_word][0]" type="text" value="<?php echo esc_attr( $arr_search['product_word'][0] ); ?>" class="text" maxlength="50" /> <?php esc_html_e( 'option value', 'usces' ); ?>:<input name="search[option_word][0]" type="text" value="<?php echo esc_attr( $arr_search['option_word'][0] ); ?>" class="text" maxlength="50" />';
+				html = '<?php esc_html_e( 'option name', 'usces' ); ?>:<input name="search[product_word][0]" type="text" value="' + <?php echo wp_json_encode( esc_attr( $arr_search['product_word'][0] ) ); ?> + '" class="text" maxlength="50" /> <?php esc_html_e( 'option value', 'usces' ); ?>:<input name="search[option_word][0]" type="text" value="' + <?php echo wp_json_encode( esc_attr( $arr_search['option_word'][0] ) ); ?> + '" class="text" maxlength="50" />';
 
 			}else{
 
-				html = '<input name="search[product_word][0]" type="text" value="<?php echo esc_attr( $arr_search['product_word'][0] ); ?>" class="regular-text" maxlength="50" />';
+				html = '<input name="search[product_word][0]" type="text" value="' + <?php echo wp_json_encode( esc_attr( $arr_search['product_word'][0] ) ); ?> + '" class="regular-text" maxlength="50" />';
 				html += '<select name="search[product_word_term][0]" class="termselect">';
 				html += '<option value="contain"<?php echo ( 'contain' == $arr_search['product_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Contain', 'usces' ); ?></option>';
 				html += '<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['product_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Not Contain', 'usces' ); ?></option>';
@@ -1386,11 +1377,11 @@ endforeach;
 
 			if( column == 'item_option' ) {
 
-				html = '<?php esc_html_e( 'option name', 'usces' ); ?>:<input name="search[product_word][1]" type="text" value="<?php echo esc_attr( $arr_search['product_word'][1] ); ?>" class="text" maxlength="50" /> <?php esc_html_e( 'option value', 'usces' ); ?>:<input name="search[option_word][1]" type="text" value="<?php echo esc_attr( $arr_search['option_word'][1] ); ?>" class="text" maxlength="50" />';
+				html = '<?php esc_html_e( 'option name', 'usces' ); ?>:<input name="search[product_word][1]" type="text" value="' + <?php echo wp_json_encode( esc_attr( $arr_search['product_word'][1] ) ); ?> + '" class="text" maxlength="50" /> <?php esc_html_e( 'option value', 'usces' ); ?>:<input name="search[option_word][1]" type="text" value="' + <?php echo wp_json_encode( esc_attr( $arr_search['option_word'][1] ) ); ?> + '" class="text" maxlength="50" />';
 
 			}else{
 
-				html = '<input name="search[product_word][1]" type="text" value="<?php echo esc_attr( $arr_search['product_word'][1] ); ?>" class="regular-text" maxlength="50" />';
+				html = '<input name="search[product_word][1]" type="text" value="' + <?php echo wp_json_encode( esc_attr( $arr_search['product_word'][1] ) ); ?> + '" class="regular-text" maxlength="50" />';
 				html += '<select name="search[product_word_term][1]" class="termselect">';
 				html += '<option value="contain"<?php echo ( 'contain' == $arr_search['product_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Contain', 'usces' ); ?></option>';
 				html += '<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['product_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php esc_html_e( 'Not Contain', 'usces' ); ?></option>';
@@ -1543,12 +1534,12 @@ endforeach;
 		if( '' == $("#startdate").val() ){
 			sdate = '<?php esc_html_e( 'first day', 'usces' ); ?>';
 		}else{
-			sdate = $("#startdate").val();
+			sdate = $( '<div>' ).text( $( "#startdate" ).val() ).html();
 		}
 		if( '' == $("#enddate").val() ){
 			edate = '<?php esc_html_e( 'today', 'usces' ); ?>';
 		}else{
-			edate = $("#enddate").val();
+			edate = $( '<div>' ).text( $( "#enddate" ).val() ).html();
 		}
 		$("#datepic_title").html('<span class="dashicons dashicons-calendar-alt"></span>' + sdate + ' <?php esc_html_e( 'to', 'usces' ); ?> ' + edate);
 	}
@@ -1594,7 +1585,7 @@ $data_cookie['arr_search']         = $DT->arr_search;
 // phpcs:enable
 ?>
 		$.cookie('<?php echo esc_js( $DT->table . '_path' ); ?>', '<?php echo esc_url( $usces_admin_path ); ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
-		$.cookie('<?php echo esc_js( $DT->table ); ?>', '<?php echo str_replace( "'", "\'", json_encode( $data_cookie ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON in a JavaScript string literal. esc_js() would break the JSON. ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
+		$.cookie('<?php echo esc_js( $DT->table ); ?>', <?php echo wp_json_encode( wp_json_encode( $data_cookie ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- A JavaScript string literal made by wp_json_encode(). ?>, { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
 		// save list current_page_ids to localStorage.
 		window.localStorage.setItem('wel_order_current_page_ids', <?php echo wp_json_encode( $DT->currentPageIds ); ?>);
 	})();

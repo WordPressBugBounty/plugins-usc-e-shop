@@ -185,7 +185,7 @@ class USCES_DATALIST_UPGRADE {
 		if ( ! current_user_can( 'wel_manage_order' ) ) {
 			wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
 		}
-		check_admin_referer( 'member_list', 'wc_nonce' );
+		check_admin_referer( 'member_list_post', 'wc_nonce' );
 
 		require_once USCES_PLUGIN_DIR . '/classes/memberList.class.php';
 
@@ -247,7 +247,7 @@ class USCES_DATALIST_UPGRADE {
 				continue;
 			}
 			if ( isset( $_REQUEST['check'][ $key ] ) ) {
-				$line_col .= $th_h . usces_entity_decode( $label, $ext ) . $th_f;
+				$line_col .= $th_h . usces_entity_decode( usces_csv_text_value( $label ), $ext ) . $th_f;
 			}
 		}
 		$line_col = ltrim( $line_col, ',' );
@@ -898,7 +898,7 @@ class USCES_DATALIST_UPGRADE {
 					$line_row .= $td_h . $data['mem_id'] . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['email'] ) ) {
-					$line_row .= $td_h . usces_entity_decode( $data['email'], $ext ) . $td_f;
+					$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['email'] ), $ext ) . $td_f;
 				}
 				if ( ! empty( $cscs_meta ) ) {
 					foreach ( $cscs_meta as $key => $entry ) {
@@ -919,7 +919,7 @@ class USCES_DATALIST_UPGRADE {
 									}
 									$value = $concatval;
 								}
-								$line_row .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+								$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 							}
 						}
 					}
@@ -928,16 +928,16 @@ class USCES_DATALIST_UPGRADE {
 				switch ( $applyform ) {
 					case 'JP':
 						if ( isset( $_REQUEST['check']['name'] ) ) {
-							$line_row .= $td_h . usces_entity_decode( $data['name1'] . ' ' . $data['name2'], $ext ) . $td_f;
+							$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['name1'] . ' ' . $data['name2'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['kana'] ) ) {
-							$line_row .= $td_h . usces_entity_decode( $data['name3'] . ' ' . $data['name4'], $ext ) . $td_f;
+							$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['name3'] . ' ' . $data['name4'] ), $ext ) . $td_f;
 						}
 						break;
 					case 'US':
 					default:
 						if ( isset( $_REQUEST['check']['name'] ) ) {
-							$line_row .= $td_h . usces_entity_decode( $data['name2'] . ' ' . $data['name1'], $ext ) . $td_f;
+							$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['name2'] . ' ' . $data['name1'] ), $ext ) . $td_f;
 						}
 						break;
 				}
@@ -961,7 +961,7 @@ class USCES_DATALIST_UPGRADE {
 									}
 									$value = $concatval;
 								}
-								$line_row .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+								$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 							}
 						}
 					}
@@ -971,55 +971,55 @@ class USCES_DATALIST_UPGRADE {
 				switch ( $applyform ) {
 					case 'JP':
 						if ( isset( $_REQUEST['check']['zip'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $data['zipcode'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['zipcode'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['country'] ) ) {
 							$address_info .= $td_h . ( isset( $usces_settings['country'][ $data['country'] ] ) ? $usces_settings['country'][ $data['country'] ] : '' ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['pref'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $data['pref'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['pref'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['address1'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $data['address1'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['address1'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['address2'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $data['address2'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['address2'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['address3'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $data['address3'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['address3'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['tel'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $data['tel'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['tel'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['fax'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $data['fax'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['fax'] ), $ext ) . $td_f;
 						}
 						break;
 					case 'US':
 					default:
 						if ( isset( $_REQUEST['check']['address2'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $data['address2'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['address2'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['address3'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $data['address3'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['address3'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['address1'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $data['address1'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['address1'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['pref'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $data['pref'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['pref'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['country'] ) ) {
 							$address_info .= $td_h . ( isset( $usces_settings['country'][ $data['country'] ] ) ? $usces_settings['country'][ $data['country'] ] : '' ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['zip'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $data['zipcode'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['zipcode'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['tel'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $data['tel'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['tel'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['fax'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $data['fax'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['fax'] ), $ext ) . $td_f;
 						}
 						break;
 				}
@@ -1045,7 +1045,7 @@ class USCES_DATALIST_UPGRADE {
 									}
 									$value = $concatval;
 								}
-								$line_row .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+								$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 							}
 						}
 					}
@@ -1071,7 +1071,7 @@ class USCES_DATALIST_UPGRADE {
 									}
 									$value = $concatval;
 								}
-								$line_row .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+								$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 							}
 						}
 					}
@@ -1080,16 +1080,16 @@ class USCES_DATALIST_UPGRADE {
 				switch ( $applyform ) {
 					case 'JP':
 						if ( isset( $_REQUEST['check']['delivery_name'] ) ) {
-							$line_row .= $td_h . usces_entity_decode( $deli['name1'] . ' ' . $deli['name2'], $ext ) . $td_f;
+							$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['name1'] . ' ' . $deli['name2'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_kana'] ) ) {
-							$line_row .= $td_h . usces_entity_decode( $deli['name3'] . ' ' . $deli['name4'], $ext ) . $td_f;
+							$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['name3'] . ' ' . $deli['name4'] ), $ext ) . $td_f;
 						}
 						break;
 					case 'US':
 					default:
 						if ( isset( $_REQUEST['check']['delivery_name'] ) ) {
-							$line_row .= $td_h . usces_entity_decode( $deli['name2'] . ' ' . $deli['name1'], $ext ) . $td_f;
+							$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['name2'] . ' ' . $deli['name1'] ), $ext ) . $td_f;
 						}
 						break;
 				}
@@ -1113,7 +1113,7 @@ class USCES_DATALIST_UPGRADE {
 									}
 									$value = $concatval;
 								}
-								$line_row .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+								$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 							}
 						}
 					}
@@ -1123,55 +1123,55 @@ class USCES_DATALIST_UPGRADE {
 				switch ( $applyform ) {
 					case 'JP':
 						if ( isset( $_REQUEST['check']['delivery_zip'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $deli['zipcode'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['zipcode'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_country'] ) ) {
 							$address_info .= $td_h . ( isset( $usces_settings['country'][ $deli['country'] ] ) ? $usces_settings['country'][ $deli['country'] ] : '' ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_pref'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $deli['pref'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['pref'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_address1'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $deli['address1'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['address1'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_address2'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $deli['address2'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['address2'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_address3'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $deli['address3'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['address3'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_tel'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $deli['tel'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['tel'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_fax'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $deli['fax'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['fax'] ), $ext ) . $td_f;
 						}
 						break;
 					case 'US':
 					default:
 						if ( isset( $_REQUEST['check']['delivery_address2'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $deli['address2'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['address2'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_address3'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $deli['address3'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['address3'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_address1'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $deli['address1'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['address1'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_pref'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $deli['pref'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['pref'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_country'] ) ) {
 							$address_info .= $td_h . ( isset( $usces_settings['country'][ $deli['country'] ] ) ? $usces_settings['country'][ $deli['country'] ] : '' ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_zip'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $deli['zipcode'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['zipcode'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_tel'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $deli['tel'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['tel'] ), $ext ) . $td_f;
 						}
 						if ( isset( $_REQUEST['check']['delivery_fax'] ) ) {
-							$address_info .= $td_h . usces_entity_decode( $deli['fax'], $ext ) . $td_f;
+							$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['fax'] ), $ext ) . $td_f;
 						}
 						break;
 				}
@@ -1196,7 +1196,7 @@ class USCES_DATALIST_UPGRADE {
 									}
 									$value = $concatval;
 								}
-								$line_row .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+								$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 							}
 						}
 					}
@@ -1207,10 +1207,10 @@ class USCES_DATALIST_UPGRADE {
 					$line_row .= $td_h . $data['order_modified'] . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['peyment_method'] ) ) {
-					$line_row .= $td_h . $data['payment_name'] . $td_f;
+					$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['payment_name'] ), $ext ) . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['wc_trans_id'] ) ) {
-					$line_row .= $td_h . $data['wc_trans_id'] . $td_f;
+					$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['wc_trans_id'] ), $ext ) . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['delivery_method'] ) ) {
 					$delivery_method = '';
@@ -1219,18 +1219,18 @@ class USCES_DATALIST_UPGRADE {
 					} else {
 						foreach ( (array) $usces->options['delivery_method'] as $dkey => $delivery ) {
 							if ( $delivery['id'] == $data['deli_method'] ) {
-								$delivery_method = $delivery['name'];
+								$delivery_method = wel_get_delivery_method_name( $delivery['name'] );
 								break;
 							}
 						}
 					}
-					$line_row .= $td_h . $delivery_method . $td_f;
+					$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $delivery_method ), $ext ) . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['delivery_date'] ) ) {
-					$line_row .= $td_h . $data['deli_date'] . $td_f;
+					$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['deli_date'] ), $ext ) . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['delivery_time'] ) ) {
-					$line_row .= $td_h . $data['deli_time'] . $td_f;
+					$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['deli_time'] ), $ext ) . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['delidue_date'] ) ) {
 					$order_delidue_date = ( '#NONE#' === strtoupper( $data['delidue_date'] ) ) ? '' : $data['delidue_date'];
@@ -1247,7 +1247,7 @@ class USCES_DATALIST_UPGRADE {
 					$line_row .= $td_h . trim( $status, $sp ) . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['tracking_number'] ) ) {
-					$line_row .= $td_h . $data['tracking_number'] . $td_f;
+					$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['tracking_number'] ), $ext ) . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['total_amount'] ) ) {
 					$line_row .= $td_h . usces_crform( $data['total_price'], false, false, 'return', false ) . $td_f;
@@ -1379,7 +1379,7 @@ class USCES_DATALIST_UPGRADE {
 					}
 				}
 				if ( isset( $_REQUEST['check']['note'] ) ) {
-					$line_row .= $td_h . usces_entity_decode( $data['note'], $ext ) . $td_f;
+					$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['note'] ), $ext ) . $td_f;
 				}
 				if ( ! empty( $csod_meta ) ) {
 					foreach ( $csod_meta as $key => $entry ) {
@@ -1399,23 +1399,23 @@ class USCES_DATALIST_UPGRADE {
 								}
 								$value = $concatval;
 							}
-							$line_row .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+							$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 						}
 					}
 				}
 				$line_row .= apply_filters( 'usces_filter_chk_pro_data_order', null, $usces_opt_order, $order_id, $data, $cart_row );
 
 				if ( isset( $_REQUEST['check']['item_code'] ) ) {
-					$line_row .= $td_h . $cart_row['item_code'] . $td_f;
+					$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $cart_row['item_code'] ), $ext ) . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['sku_code'] ) ) {
-					$line_row .= $td_h . $cart_row['sku_code'] . $td_f;
+					$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $cart_row['sku_code'] ), $ext ) . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['item_name'] ) ) {
-					$line_row .= $td_h . usces_entity_decode( $cart_row['item_name'], $ext ) . $td_f;
+					$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $cart_row['item_name'] ), $ext ) . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['sku_name'] ) ) {
-					$line_row .= $td_h . usces_entity_decode( $cart_row['sku_name'], $ext ) . $td_f;
+					$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $cart_row['sku_name'] ), $ext ) . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['options'] ) ) {
 					$options = usces_get_ordercart_meta( 'option', $cart_row['cart_id'] );
@@ -1427,17 +1427,17 @@ class USCES_DATALIST_UPGRADE {
 								if ( is_array( $meta_value ) ) {
 									$meta_vals = '';
 									foreach ( $meta_value as $array_val ) {
-										$meta_vals .= $nb . urldecode( $array_val );
+										$meta_vals .= $nb . $array_val;
 									}
-									$optstr .= usces_entity_decode( urldecode( $value['meta_key'] ) . $sp . $meta_vals, $ext ) . $nb;
+									$optstr .= usces_entity_decode( $value['meta_key'] . $sp . $meta_vals, $ext ) . $nb;
 								} else {
-									$optstr .= usces_entity_decode( urldecode( $value['meta_key'] ) . $sp . urldecode( $value['meta_value'] ), $ext ) . $nb;
+									$optstr .= usces_entity_decode( $value['meta_key'] . $sp . $value['meta_value'], $ext ) . $nb;
 								}
 							}
 						}
 					}
 					$optstr    = apply_filters( 'usces_filter_csvpro_itemopt_value', $optstr, $options, $cart_row, $usces_opt_order, $order_id, $data );
-					$line_row .= $td_h . $optstr . $td_f;
+					$line_row .= $td_h . usces_csv_text_value( $optstr ) . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['quantity'] ) ) {
 					$line_row .= $td_h . $cart_row['quantity'] . $td_f;
@@ -1446,10 +1446,10 @@ class USCES_DATALIST_UPGRADE {
 					$line_row .= $td_h . usces_crform( $cart_row['price'], false, false, 'return', false ) . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['unit'] ) ) {
-					$line_row .= $td_h . usces_entity_decode( $cart_row['unit'], $ext ) . $td_f;
+					$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $cart_row['unit'] ), $ext ) . $td_f;
 				}
 				if ( isset( $_REQUEST['check']['admin_memo'] ) ) {
-					$line_row .= $td_h . usces_entity_decode( $data['admin_memo'], $ext ) . $td_f;
+					$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['admin_memo'] ), $ext ) . $td_f;
 				}
 				$line_row = preg_replace( "/\n,/", "\n", ltrim( $line_row, ',' ) );
 				$line_row = apply_filters( 'usces_filter_chk_pro_data_detail_line_row', $line_row, $usces_opt_order, $data, $cart_row );
@@ -2031,7 +2031,7 @@ class USCES_DATALIST_UPGRADE {
 				$line_row .= $td_h . $data['mem_id'] . $td_f;
 			}
 			if ( isset( $_REQUEST['check']['email'] ) ) {
-				$line_row .= $td_h . usces_entity_decode( $data['email'], $ext ) . $td_f;
+				$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['email'] ), $ext ) . $td_f;
 			}
 			if ( ! empty( $cscs_meta ) ) {
 				foreach ( $cscs_meta as $key => $entry ) {
@@ -2052,7 +2052,7 @@ class USCES_DATALIST_UPGRADE {
 								}
 								$value = $concatval;
 							}
-							$line_row .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+							$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 						}
 					}
 				}
@@ -2061,16 +2061,16 @@ class USCES_DATALIST_UPGRADE {
 			switch ( $applyform ) {
 				case 'JP':
 					if ( isset( $_REQUEST['check']['name'] ) ) {
-						$line_row .= $td_h . usces_entity_decode( $data['name1'] . ' ' . $data['name2'], $ext ) . $td_f;
+						$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['name1'] . ' ' . $data['name2'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['kana'] ) ) {
-						$line_row .= $td_h . usces_entity_decode( $data['name3'] . ' ' . $data['name4'], $ext ) . $td_f;
+						$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['name3'] . ' ' . $data['name4'] ), $ext ) . $td_f;
 					}
 					break;
 				case 'US':
 				default:
 					if ( isset( $_REQUEST['check']['name'] ) ) {
-						$line_row .= $td_h . usces_entity_decode( $data['name2'] . ' ' . $data['name1'], $ext ) . $td_f;
+						$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['name2'] . ' ' . $data['name1'] ), $ext ) . $td_f;
 					}
 					break;
 			}
@@ -2094,7 +2094,7 @@ class USCES_DATALIST_UPGRADE {
 								}
 								$value = $concatval;
 							}
-							$line_row .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+							$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 						}
 					}
 				}
@@ -2104,55 +2104,55 @@ class USCES_DATALIST_UPGRADE {
 			switch ( $applyform ) {
 				case 'JP':
 					if ( isset( $_REQUEST['check']['zip'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $data['zipcode'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['zipcode'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['country'] ) ) {
 						$address_info .= $td_h . ( isset( $usces_settings['country'][ $data['country'] ] ) ? $usces_settings['country'][ $data['country'] ] : '' ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['pref'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $data['pref'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['pref'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['address1'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $data['address1'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['address1'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['address2'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $data['address2'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['address2'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['address3'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $data['address3'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['address3'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['tel'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $data['tel'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['tel'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['fax'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $data['fax'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['fax'] ), $ext ) . $td_f;
 					}
 					break;
 				case 'US':
 				default:
 					if ( isset( $_REQUEST['check']['address2'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $data['address2'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['address2'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['address3'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $data['address3'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['address3'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['address1'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $data['address1'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['address1'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['pref'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $data['pref'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['pref'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['country'] ) ) {
 						$address_info .= $td_h . ( isset( $usces_settings['country'][ $data['country'] ] ) ? $usces_settings['country'][ $data['country'] ] : '' ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['zip'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $data['zipcode'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['zipcode'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['tel'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $data['tel'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['tel'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['fax'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $data['fax'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $data['fax'] ), $ext ) . $td_f;
 					}
 					break;
 			}
@@ -2178,7 +2178,7 @@ class USCES_DATALIST_UPGRADE {
 								}
 								$value = $concatval;
 							}
-							$line_row .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+							$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 						}
 					}
 				}
@@ -2204,7 +2204,7 @@ class USCES_DATALIST_UPGRADE {
 								}
 								$value = $concatval;
 							}
-							$line_row .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+							$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 						}
 					}
 				}
@@ -2213,16 +2213,16 @@ class USCES_DATALIST_UPGRADE {
 			switch ( $applyform ) {
 				case 'JP':
 					if ( isset( $_REQUEST['check']['delivery_name'] ) ) {
-						$line_row .= $td_h . usces_entity_decode( $deli['name1'] . ' ' . $deli['name2'], $ext ) . $td_f;
+						$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['name1'] . ' ' . $deli['name2'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_kana'] ) ) {
-						$line_row .= $td_h . usces_entity_decode( $deli['name3'] . ' ' . $deli['name4'], $ext ) . $td_f;
+						$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['name3'] . ' ' . $deli['name4'] ), $ext ) . $td_f;
 					}
 					break;
 				case 'US':
 				default:
 					if ( isset( $_REQUEST['check']['delivery_name'] ) ) {
-						$line_row .= $td_h . usces_entity_decode( $deli['name2'] . ' ' . $deli['name1'], $ext ) . $td_f;
+						$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['name2'] . ' ' . $deli['name1'] ), $ext ) . $td_f;
 					}
 					break;
 			}
@@ -2246,7 +2246,7 @@ class USCES_DATALIST_UPGRADE {
 								}
 								$value = $concatval;
 							}
-							$line_row .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+							$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 						}
 					}
 				}
@@ -2256,55 +2256,55 @@ class USCES_DATALIST_UPGRADE {
 			switch ( $applyform ) {
 				case 'JP':
 					if ( isset( $_REQUEST['check']['delivery_zip'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $deli['zipcode'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['zipcode'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_country'] ) ) {
 						$address_info .= $td_h . ( isset( $usces_settings['country'][ $deli['country'] ] ) ? $usces_settings['country'][ $deli['country'] ] : '' ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_pref'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $deli['pref'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['pref'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_address1'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $deli['address1'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['address1'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_address2'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $deli['address2'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['address2'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_address3'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $deli['address3'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['address3'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_tel'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $deli['tel'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['tel'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_fax'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $deli['fax'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['fax'] ), $ext ) . $td_f;
 					}
 					break;
 				case 'US':
 				default:
 					if ( isset( $_REQUEST['check']['delivery_address2'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $deli['address2'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['address2'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_address3'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $deli['address3'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['address3'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_address1'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $deli['address1'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['address1'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_pref'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $deli['pref'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['pref'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_country'] ) ) {
 						$address_info .= $td_h . ( isset( $usces_settings['country'][ $deli['country'] ] ) ? $usces_settings['country'][ $deli['country'] ] : '' ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_zip'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $deli['zipcode'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['zipcode'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_tel'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $deli['tel'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['tel'] ), $ext ) . $td_f;
 					}
 					if ( isset( $_REQUEST['check']['delivery_fax'] ) ) {
-						$address_info .= $td_h . usces_entity_decode( $deli['fax'], $ext ) . $td_f;
+						$address_info .= $td_h . usces_entity_decode( usces_csv_text_value( $deli['fax'] ), $ext ) . $td_f;
 					}
 					break;
 			}
@@ -2329,7 +2329,7 @@ class USCES_DATALIST_UPGRADE {
 								}
 								$value = $concatval;
 							}
-							$line_row .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+							$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 						}
 					}
 				}
@@ -2340,10 +2340,10 @@ class USCES_DATALIST_UPGRADE {
 				$line_row .= $td_h . $data['order_modified'] . $td_f;
 			}
 			if ( isset( $_REQUEST['check']['peyment_method'] ) ) {
-				$line_row .= $td_h . $data['payment_name'] . $td_f;
+				$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['payment_name'] ), $ext ) . $td_f;
 			}
 			if ( isset( $_REQUEST['check']['wc_trans_id'] ) ) {
-				$line_row .= $td_h . $data['wc_trans_id'] . $td_f;
+				$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['wc_trans_id'] ), $ext ) . $td_f;
 			}
 			if ( isset( $_REQUEST['check']['delivery_method'] ) ) {
 				$delivery_method = '';
@@ -2352,18 +2352,18 @@ class USCES_DATALIST_UPGRADE {
 				} else {
 					foreach ( (array) $usces->options['delivery_method'] as $dkey => $delivery ) {
 						if ( $delivery['id'] == $data['deli_method'] ) {
-							$delivery_method = $delivery['name'];
+							$delivery_method = wel_get_delivery_method_name( $delivery['name'] );
 							break;
 						}
 					}
 				}
-				$line_row .= $td_h . $delivery_method . $td_f;
+				$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $delivery_method ), $ext ) . $td_f;
 			}
 			if ( isset( $_REQUEST['check']['delivery_date'] ) ) {
-				$line_row .= $td_h . $data['deli_date'] . $td_f;
+				$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['deli_date'] ), $ext ) . $td_f;
 			}
 			if ( isset( $_REQUEST['check']['delivery_time'] ) ) {
-				$line_row .= $td_h . $data['deli_time'] . $td_f;
+				$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['deli_time'] ), $ext ) . $td_f;
 			}
 			if ( isset( $_REQUEST['check']['delidue_date'] ) ) {
 				$order_delidue_date = ( '#NONE#' === strtoupper( $data['delidue_date'] ) ) ? '' : $data['delidue_date'];
@@ -2380,7 +2380,7 @@ class USCES_DATALIST_UPGRADE {
 				$line_row .= $td_h . trim( $status, $sp ) . $td_f;
 			}
 			if ( isset( $_REQUEST['check']['tracking_number'] ) ) {
-				$line_row .= $td_h . $data['tracking_number'] . $td_f;
+				$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['tracking_number'] ), $ext ) . $td_f;
 			}
 			if ( isset( $_REQUEST['check']['total_amount'] ) ) {
 				$line_row .= $td_h . usces_crform( $data['total_price'], false, false, 'return', false ) . $td_f;
@@ -2513,7 +2513,7 @@ class USCES_DATALIST_UPGRADE {
 			}
 			if ( isset( $_REQUEST['check']['note'] ) ) {
 				$note      = apply_filters( 'usces_filter_newordercsv_note_value', $data['note'], $data );
-				$line_row .= $td_h . usces_entity_decode( $note, $ext ) . $td_f;
+				$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $note ), $ext ) . $td_f;
 			}
 			if ( ! empty( $csod_meta ) ) {
 				foreach ( $csod_meta as $key => $entry ) {
@@ -2533,12 +2533,12 @@ class USCES_DATALIST_UPGRADE {
 							}
 							$value = $concatval;
 						}
-						$line_row .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+						$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 					}
 				}
 			}
 			if ( isset( $_REQUEST['check']['admin_memo'] ) ) {
-				$line_row .= $td_h . usces_entity_decode( $data['admin_memo'], $ext ) . $td_f;
+				$line_row .= $td_h . usces_entity_decode( usces_csv_text_value( $data['admin_memo'] ), $ext ) . $td_f;
 			}
 			$line_row = preg_replace( "/\n,/", "\n", ltrim( $line_row, ',' ) );
 			$line_row = apply_filters( 'usces_filter_chk_ord_data_detail_line_row', $line_row, $usces_opt_order, $data );

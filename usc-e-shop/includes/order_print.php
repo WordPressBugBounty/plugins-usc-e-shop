@@ -16,6 +16,10 @@ require_once USCES_PLUGIN_DIR . '/classes/orderData.class.php';
 
 define( 'USCES_PDF_FONT_FILE_NAME', 'msgothic.php' );
 
+$usces_pdf_type = isset( $_REQUEST['type'] ) ? wp_unslash( $_REQUEST['type'] ) : '';
+if ( ! is_string( $usces_pdf_type ) || '' === $usces_pdf_type ) {
+	die();
+}
 $pdf        = new TCPDF( PDF_PAGE_ORIENTATION, PDF_UNIT, 'B5', true, 'UTF-8' );
 $usces_pdfo = new orderDataObject( $_REQUEST['order_id'] );
 $usces_pdfo = apply_filters( 'usces_filter_pdf_order_data', $usces_pdfo );
@@ -277,6 +281,12 @@ function usces_pdfSetHeader( $pdf, $data, $page, $font ) {
 	$fontsizes = apply_filters( 'useces_filter_order_pdfheader_fontsize', $fontsizes, $data );
 	$fontsizes = apply_filters( 'usces_filter_pdf_header_fontsize', $fontsizes, $data ); // alias.
 
+	// Defaults for types other than the four built-in ones.
+	$title          = '';
+	$message        = '';
+	$juchubi        = '';
+	$siharai        = '';
+	$effective_date = '';
 	switch ( $type ) {
 		case 'mitumori':
 			$title          = apply_filters( 'usces_filter_pdf_estimate_title', __( 'Quotation', 'usces' ), $data );
@@ -591,12 +601,12 @@ function usces_pdfSetHeader( $pdf, $data, $page, $font ) {
 			}
 
 			/* 配送先情報 */
-			$customer_name    = trim( $data->customer['name1'] ) . trim( $data->customer['name2'] );
-			$deliveri_name    = trim( $data->deliveri['name1'] ) . trim( $data->deliveri['name2'] );
-			$customer_zip     = trim( $data->customer['zip'] );
-			$deliveri_zip     = trim( $data->deliveri['zipcode'] );
-			$customer_address = trim( $data->customer['address1'] ) . trim( $data->customer['address2'] ) . trim( $data->customer['address3'] );
-			$deliveri_address = trim( $data->deliveri['address1'] ) . trim( $data->deliveri['address2'] ) . trim( $data->deliveri['address3'] );
+			$customer_name    = trim( (string) $data->customer['name1'] ) . trim( (string) $data->customer['name2'] );
+			$deliveri_name    = trim( (string) $data->deliveri['name1'] ) . trim( (string) $data->deliveri['name2'] );
+			$customer_zip     = trim( (string) $data->customer['zip'] );
+			$deliveri_zip     = trim( (string) $data->deliveri['zipcode'] );
+			$customer_address = trim( (string) $data->customer['address1'] ) . trim( (string) $data->customer['address2'] ) . trim( (string) $data->customer['address3'] );
+			$deliveri_address = trim( (string) $data->deliveri['address1'] ) . trim( (string) $data->deliveri['address2'] ) . trim( (string) $data->deliveri['address3'] );
 
 			/* 発送先情報があるか */
 			if ( ! empty( $deliveri_address ) ) {

@@ -240,6 +240,11 @@ function wel_sanitize_item_data( $data ) {
 		}
 	}
 
+	// The item name column holds up to 250 characters.
+	if ( isset( $data['itemName'] ) && is_string( $data['itemName'] ) ) {
+		$data['itemName'] = mb_substr( $data['itemName'], 0, 250 );
+	}
+
 	return $data;
 }
 

@@ -78,8 +78,16 @@ class USCES_STRUCTURED_DATA_PRODUCT {
 				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
-			self::$opts['default_price']                  = ( isset( $_POST['default_price'] ) ) ? $_POST['default_price'] : 'first';
-			self::$opts['status']                         = ( isset( $_POST['structured_data_product_status'] ) ) ? (int) $_POST['structured_data_product_status'] : 0;
+			if ( ! isset( $_POST['default_price'] ) ) {
+				self::$opts['default_price'] = 'first';
+			} elseif ( in_array( $_POST['default_price'], self::$default_option['default_price'], true ) ) {
+				self::$opts['default_price'] = $_POST['default_price'];
+			}
+			if ( ! isset( $_POST['structured_data_product_status'] ) ) {
+				self::$opts['status'] = 0;
+			} elseif ( in_array( $_POST['structured_data_product_status'], array( '0', '1' ), true ) ) {
+				self::$opts['status'] = (int) $_POST['structured_data_product_status'];
+			}
 			$options                                      = get_option( 'usces_ex', array() );
 			$options['system']['structured_data_product'] = self::$opts;
 			if ( isset( $options['system']['structured_data_product']['error_message'] ) ) {

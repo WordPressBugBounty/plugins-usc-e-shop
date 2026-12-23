@@ -209,8 +209,10 @@ jQuery(document).ready( function($) {
 			if( 0 < fee_amounts.length ) {
 				var amount = parseInt($("#fee_first_amount").val()) + 1;
 				for( var i = 0; i < fee_amounts.length; i++ ) {
-					html = '<tr id="row_'+i+'"><td class="cod_f"><span id="amount_'+i+'">'+amount+'</span></td><td class="cod_m"><?php esc_html_e( ' - ', 'usces' ); ?></td><td class="cod_e"><input name="fee_amounts['+i+']" type="text" class="short_str num" value="'+fee_amounts[i]+'" /></td><td class="cod_cod"><input name="fee_fees['+i+']" type="text" class="short_str num" value="'+fee_fees[i]+'" /></td></tr>';
+					html = '<tr id="row_'+i+'"><td class="cod_f"><span id="amount_'+i+'">'+amount+'</span></td><td class="cod_m"><?php esc_html_e( ' - ', 'usces' ); ?></td><td class="cod_e"><input name="fee_amounts['+i+']" type="text" class="short_str num" value="" /></td><td class="cod_cod"><input name="fee_fees['+i+']" type="text" class="short_str num" value="" /></td></tr>';
 					$("#fee_change_field").append(html);
+					$("#fee_change_field tr:last .cod_e input").val(fee_amounts[i]);
+					$("#fee_change_field tr:last .cod_cod input").val(fee_fees[i]);
 					amount = parseInt(fee_amounts[i]) + 1;
 				}
 				$("#end_amount").html(amount);
@@ -404,33 +406,61 @@ jQuery(document).ready( function($) {
 		$this->error_mes = '';
 		$options         = get_option( 'usces', array() );
 		$payment_method  = usces_get_system_option( 'usces_payment_method', 'settlement' );
-		$post_data       = wp_unslash( $_POST );
+		$post_data       = $_POST;
+		$str             = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice          = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
+		$number          = function ( $key, $fallback = '' ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			$value = is_string( $post_data[ $key ] ) ? trim( $post_data[ $key ] ) : '';
+			return ( '' !== $value && ctype_digit( $value ) ) ? $value : '';
+		};
+		$numbers         = function ( $key ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) || ! is_string( $post_data[ $key ] ) ) {
+				return array();
+			}
+			$values = explode( '|', $post_data[ $key ] );
+			foreach ( $values as $i => $value ) {
+				$value        = trim( $value );
+				$values[ $i ] = ( '' !== $value && ctype_digit( $value ) ) ? $value : '';
+			}
+			return $values;
+		};
+		$on_off          = array( 'on', 'off' );
 
 		unset( $options['acting_settings']['escott'] );
-		$options['acting_settings']['escott']['merchant_id']           = ( isset( $post_data['merchant_id'] ) ) ? trim( $post_data['merchant_id'] ) : '';
-		$options['acting_settings']['escott']['merchant_pass']         = ( isset( $post_data['merchant_pass'] ) ) ? trim( $post_data['merchant_pass'] ) : '';
-		$options['acting_settings']['escott']['tenant_id']             = ( isset( $post_data['tenant_id'] ) ) ? trim( $post_data['tenant_id'] ) : '';
-		$options['acting_settings']['escott']['ope']                   = ( isset( $post_data['ope'] ) ) ? $post_data['ope'] : '';
-		$options['acting_settings']['escott']['card_activate']         = ( isset( $post_data['card_activate'] ) ) ? $post_data['card_activate'] : 'off';
-		$options['acting_settings']['escott']['card_key_aes']          = ( isset( $post_data['card_key_aes'] ) ) ? $post_data['card_key_aes'] : '';
-		$options['acting_settings']['escott']['card_key_iv']           = ( isset( $post_data['card_key_iv'] ) ) ? $post_data['card_key_iv'] : '';
-		$options['acting_settings']['escott']['seccd']                 = ( isset( $post_data['seccd'] ) ) ? $post_data['seccd'] : 'on';
-		$options['acting_settings']['escott']['sec3d_activate']        = ( isset( $post_data['sec3d_activate'] ) ) ? $post_data['sec3d_activate'] : 'off';
-		$options['acting_settings']['escott']['token_code']            = ( isset( $post_data['token_code'] ) ) ? trim( $post_data['token_code'] ) : '';
-		$options['acting_settings']['escott']['quickpay']              = ( isset( $post_data['quickpay'] ) ) ? $post_data['quickpay'] : '';
-		$options['acting_settings']['escott']['chooseable_quickpay']   = ( isset( $post_data['chooseable_quickpay'] ) ) ? $post_data['chooseable_quickpay'] : 'on';
-		$options['acting_settings']['escott']['operateid']             = ( isset( $post_data['operateid'] ) ) ? $post_data['operateid'] : '1Gathering';
-		$options['acting_settings']['escott']['howtopay']              = ( isset( $post_data['howtopay'] ) ) ? $post_data['howtopay'] : '';
-		$options['acting_settings']['escott']['conv_activate']         = ( isset( $post_data['conv_activate'] ) ) ? $post_data['conv_activate'] : 'off';
-		$options['acting_settings']['escott']['conv_limit']            = ( ! empty( $post_data['conv_limit'] ) ) ? $post_data['conv_limit'] : '7';
-		$options['acting_settings']['escott']['conv_fee_type']         = ( isset( $post_data['conv_fee_type'] ) ) ? $post_data['conv_fee_type'] : '';
-		$options['acting_settings']['escott']['conv_fee']              = ( isset( $post_data['conv_fee'] ) ) ? $post_data['conv_fee'] : '';
-		$options['acting_settings']['escott']['conv_fee_limit_amount'] = ( isset( $post_data[ 'conv_fee_limit_amount_' . $options['acting_settings']['escott']['conv_fee_type'] ] ) ) ? $post_data[ 'conv_fee_limit_amount_' . $options['acting_settings']['escott']['conv_fee_type'] ] : '';
-		$options['acting_settings']['escott']['conv_fee_first_amount'] = ( isset( $post_data['conv_fee_first_amount'] ) ) ? $post_data['conv_fee_first_amount'] : '';
-		$options['acting_settings']['escott']['conv_fee_first_fee']    = ( isset( $post_data['conv_fee_first_fee'] ) ) ? $post_data['conv_fee_first_fee'] : '';
-		$options['acting_settings']['escott']['conv_fee_amounts']      = ( isset( $post_data['conv_fee_amounts'] ) ) ? explode( '|', $post_data['conv_fee_amounts'] ) : array();
-		$options['acting_settings']['escott']['conv_fee_fees']         = ( isset( $post_data['conv_fee_fees'] ) ) ? explode( '|', $post_data['conv_fee_fees'] ) : array();
-		$options['acting_settings']['escott']['conv_fee_end_fee']      = ( isset( $post_data['conv_fee_end_fee'] ) ) ? $post_data['conv_fee_end_fee'] : '';
+		$options['acting_settings']['escott']['merchant_id']           = trim( $str( 'merchant_id' ) );
+		$options['acting_settings']['escott']['merchant_pass']         = trim( $str( 'merchant_pass' ) );
+		$options['acting_settings']['escott']['tenant_id']             = trim( $str( 'tenant_id' ) );
+		$options['acting_settings']['escott']['ope']                   = $choice( 'ope', array( 'test', 'public' ), '' );
+		$options['acting_settings']['escott']['card_activate']         = $choice( 'card_activate', $on_off, 'off' );
+		$options['acting_settings']['escott']['card_key_aes']          = $str( 'card_key_aes' );
+		$options['acting_settings']['escott']['card_key_iv']           = $str( 'card_key_iv' );
+		$options['acting_settings']['escott']['seccd']                 = $choice( 'seccd', $on_off, 'on' );
+		$options['acting_settings']['escott']['sec3d_activate']        = $choice( 'sec3d_activate', $on_off, 'off' );
+		$options['acting_settings']['escott']['token_code']            = trim( $str( 'token_code' ) );
+		$options['acting_settings']['escott']['quickpay']              = $choice( 'quickpay', $on_off, '' );
+		$options['acting_settings']['escott']['chooseable_quickpay']   = $choice( 'chooseable_quickpay', $on_off, 'on' );
+		$options['acting_settings']['escott']['operateid']             = $choice( 'operateid', array( '1Auth', '1Gathering' ), '1Gathering' );
+		$options['acting_settings']['escott']['howtopay']              = $choice( 'howtopay', array( '1', '2', '3' ), '' );
+		$options['acting_settings']['escott']['conv_activate']         = $choice( 'conv_activate', $on_off, 'off' );
+		$options['acting_settings']['escott']['conv_limit']            = ( ! empty( $number( 'conv_limit' ) ) ) ? $number( 'conv_limit' ) : '7';
+		$options['acting_settings']['escott']['conv_fee_type']         = $choice( 'conv_fee_type', array( 'fix', 'change' ), '' );
+		$options['acting_settings']['escott']['conv_fee']              = $number( 'conv_fee' );
+		$options['acting_settings']['escott']['conv_fee_limit_amount'] = ( '' !== $options['acting_settings']['escott']['conv_fee_type'] ) ? $number( 'conv_fee_limit_amount_' . $options['acting_settings']['escott']['conv_fee_type'] ) : '';
+		$options['acting_settings']['escott']['conv_fee_first_amount'] = $number( 'conv_fee_first_amount' );
+		$options['acting_settings']['escott']['conv_fee_first_fee']    = $number( 'conv_fee_first_fee' );
+		$options['acting_settings']['escott']['conv_fee_amounts']      = $numbers( 'conv_fee_amounts' );
+		$options['acting_settings']['escott']['conv_fee_fees']         = $numbers( 'conv_fee_fees' );
+		$options['acting_settings']['escott']['conv_fee_end_fee']      = $number( 'conv_fee_end_fee' );
 
 		if ( 'on' === $options['acting_settings']['escott']['card_activate'] || 'on' === $options['acting_settings']['escott']['conv_activate'] ) {
 			$unavailable_activate = false;
@@ -443,24 +473,32 @@ jQuery(document).ready( function($) {
 			if ( $unavailable_activate ) {
 				$this->error_mes .= __( '* Settlement that can not be used together is activated.', 'usces' ) . '<br />';
 			} else {
-				if ( WCUtils::is_blank( $post_data['merchant_id'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['escott']['merchant_id'] ) ) {
 					$this->error_mes .= __( '* Please enter the Merchant ID.', 'usces' ) . '<br />';
 				}
-				if ( WCUtils::is_blank( $post_data['merchant_pass'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['escott']['merchant_pass'] ) ) {
 					$this->error_mes .= __( '* Please enter the Merchant Password.', 'usces' ) . '<br />';
 				}
-				if ( WCUtils::is_blank( $post_data['tenant_id'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['escott']['tenant_id'] ) ) {
 					$this->error_mes .= __( '* Please enter the Tenant ID.', 'usces' ) . '<br />';
 				}
-				if ( WCUtils::is_blank( $post_data['ope'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['escott']['ope'] ) ) {
 					$this->error_mes .= __( '* Please select the operating environment.', 'usces' ) . '<br />';
 				}
-				if ( WCUtils::is_blank( $post_data['operateid'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['escott']['operateid'] ) ) {
 					$this->error_mes .= __( '* Please select the processing classification.', 'usces' ) . '<br />';
 				}
 				if ( 'on' === $options['acting_settings']['escott']['card_activate'] ) {
-					if ( WCUtils::is_blank( $post_data['token_code'] ) ) {
+					if ( WCUtils::is_blank( $options['acting_settings']['escott']['token_code'] ) ) {
 						$this->error_mes .= __( '* Please enter the Token auth code.', 'usces' ) . '<br />';
+					}
+					if ( 'public' === $options['acting_settings']['escott']['ope'] && 'on' === $options['acting_settings']['escott']['sec3d_activate'] ) {
+						if ( WCUtils::is_blank( $options['acting_settings']['escott']['card_key_aes'] ) ) {
+							$this->error_mes .= __( '* Please enter the 3D Secure Encryption Key.', 'usces' ) . '<br />';
+						}
+						if ( WCUtils::is_blank( $options['acting_settings']['escott']['card_key_iv'] ) ) {
+							$this->error_mes .= __( '* Please enter the 3D Secure Initialization Vector.', 'usces' ) . '<br />';
+						}
 					}
 				}
 			}
@@ -607,7 +645,7 @@ jQuery(document).ready( function($) {
 			<tr id="ex_merchant_id_escott" class="explanation"><td colspan="2"><?php esc_html_e( 'Merchant ID (single-byte numbers only) issued from e-SCOTT.', 'usces' ); ?></td></tr>
 			<tr>
 				<th><a class="explanation-label" id="label_ex_merchant_pass_escott"><?php esc_html_e( 'Merchant Password', 'usces' ); /* マーチャントパスワード */ ?></a></th>
-				<td><input name="merchant_pass" type="text" id="merchant_pass_escott" value="<?php echo esc_attr( $acting_opts['merchant_pass'] ); ?>" class="regular-text" /></td>
+				<td><input name="merchant_pass" type="password" autocomplete="new-password" id="merchant_pass_escott" value="<?php echo esc_attr( $acting_opts['merchant_pass'] ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_merchant_pass_escott" class="explanation"><td colspan="2"><?php esc_html_e( 'Merchant Password (single-byte alphanumeric characters only) issued from e-SCOTT.', 'usces' ); ?></td></tr>
 			<tr>
@@ -639,12 +677,12 @@ jQuery(document).ready( function($) {
 			<tr id="ex_sec3d_activate" class="explanation card_escott"><td colspan="2"><?php esc_html_e( '3D secure authentication at the time of payment. If you want to use it, you need to apply to SP.LINKS Inc.', 'usces' ); ?></td></tr>
 			<tr class="card_escott card_sec3d_escott">
 				<th><a class="explanation-label" id="label_ex_card_key_aes_escott"><?php esc_html_e( 'Encryption Key', 'usces' ); /* 暗号化キー */ ?></a></th>
-				<td><input name="card_key_aes" type="text" id="card_key_aes_escott" value="<?php echo esc_attr( $acting_opts['card_key_aes'] ); ?>" class="regular-text" /></td>
+				<td><input name="card_key_aes" type="password" autocomplete="new-password" id="card_key_aes_escott" value="<?php echo esc_attr( $acting_opts['card_key_aes'] ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_card_key_aes_escott" class="explanation card_escott card_sec3d_escott"><td colspan="2"><?php esc_html_e( 'Encryption key (single-byte alphanumeric characters only) issued by e-SCOTT.', 'usces' ); ?><?php esc_html_e( 'If you want to use 3D Secure Authentication, please apply to SP.LINKS Inc.', 'usces' ); ?></td></tr>
 			<tr class="card_escott card_sec3d_escott">
 				<th><a class="explanation-label" id="label_ex_card_key_iv_escott"><?php esc_html_e( 'Initialization Vector', 'usces' ); /* 初期化ベクトル */ ?></a></th>
-				<td><input name="card_key_iv" type="text" id="card_key_iv_escott" value="<?php echo esc_attr( $acting_opts['card_key_iv'] ); ?>" class="regular-text" /></td>
+				<td><input name="card_key_iv" type="password" autocomplete="new-password" id="card_key_iv_escott" value="<?php echo esc_attr( $acting_opts['card_key_iv'] ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_card_key_iv_escott" class="explanation card_escott card_sec3d_escott"><td colspan="2"><?php esc_html_e( 'Initialization vector (single-byte alphanumeric characters only) issued by e-SCOTT.', 'usces' ); ?><?php esc_html_e( 'If you want to use 3D Secure Authentication, please apply to SP.LINKS Inc.', 'usces' ); ?></td></tr>
 			<tr class="card_escott">

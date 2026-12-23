@@ -351,6 +351,7 @@ function usces_get_admin_script_message() {
 	$message[] = __( 'The same value as the field key exists.', 'usces' ); /* 23 */
 	$message[] = __( 'The same value as the field name exists.', 'usces' ); /* 24 */
 	$message[] = __( 'Delete SKU (********). Are you sure?', 'usces' ); /* 25 */
+	$message[] = __( 'The payment method name cannot contain a backslash.', 'usces' ); /* 26 */
 	$message   = apply_filters( 'usces_filter_admin_script_message', $message );
 	foreach ( (array) $message as $key => $mes ) {
 		$mes_str .= "'" . $mes . "',";

@@ -652,6 +652,9 @@
 			if( '' == name ){
 				mes += '<p>'+uscesL10n.message[11]+'</p>';
 			}
+			if( -1 != name.indexOf( '\\' ) ){
+				mes += '<p>'+uscesL10n.message[26]+'</p>';
+			}
 			if( '#NONE#' == settlement ) {
 				mes += '<p>'+uscesL10n.message[12]+'</p>';
 			}
@@ -675,6 +678,8 @@
 				$("table#payment-table").removeAttr("style");
 				if( -1 == data.meta_id ){
 					$("#payment_ajax-response").html('<div class="error"><p>'+uscesL10n.message[14]+'</p></div>');
+				}else if( -3 == data.meta_id ){
+					$("#payment_ajax-response").html('<div class="error"><p>'+uscesL10n.message[26]+'</p></div>');
 				}else{
 					$("tbody#payment-list").html( data.meta_row );
 					$("#newname").val("");
@@ -711,6 +716,9 @@
 			if( '' == name ){
 				mes += '<p>'+uscesL10n.message[11]+'</p>';
 			}
+			if( -1 != name.indexOf( '\\' ) ){
+				mes += '<p>'+uscesL10n.message[26]+'</p>';
+			}
 			if( '#NONE#' == settlement && 'activate' == use ) {
 				mes += '<p>'+uscesL10n.message[12]+'</p>';
 			}
@@ -732,6 +740,8 @@
 				$("#payment_ajax-response").html("");
 				if( -1 == data.meta_id ){
 					$("#payment_ajax-response").html('<div class="error"><p>'+uscesL10n.message[14]+'</p></div>');
+				}else if( -3 == data.meta_id ){
+					$("#payment_ajax-response").html('<div class="error"><p>'+uscesL10n.message[26]+'</p></div>');
 				}else{
 					$("tbody#payment-list").html( data.meta_row );
 					$("#payment-" + id).css({'background-color': '#FF4'});

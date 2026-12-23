@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 function wel_db_check() {
 
-	if ( ! is_admin() ) {
+	if ( ! is_admin() || wp_doing_ajax() ) {
 		return;
 	}
 
@@ -75,6 +75,8 @@ function wel_db_check() {
 	if ( $notice_flag ) {
 		add_action( 'admin_notices', 'wel_db_notice' );
 	}
+
+	wel_protect_upload_temp_dir( WP_CONTENT_DIR . USCES_UPLOAD_TEMP );
 }
 
 /**
@@ -84,6 +86,10 @@ function wel_db_check() {
  */
 function wel_db_notice() {
 	global $current_screen;
+
+	if ( ! current_user_can( 'wel_manage_setting' ) ) {
+		return;
+	}
 	$update_history = get_option( 'usces_db_version' );
 	$update_number  = 0;
 	foreach ( $update_history as $key => $flag ) {
@@ -149,7 +155,9 @@ function wel_db_update_ajax() {
 		$function_name = 'wel_update_db_';
 		if ( 0 === $flag ) {
 			$function_name .= str_replace( '.', '_', $version );
-			$function_name( $version );
+			if ( function_exists( $function_name ) ) {
+				$function_name( $version );
+			}
 			break;
 		}
 	}
@@ -500,13 +508,9 @@ function wel_update_db_2_7( $version ) {
 	if ( 0 === (int) $time_start ) {
 		$time_start = microtime( true );
 	}
-	$get_ini      = ini_get_all();
-	$memory_limit = str_replace( 'M', '', $get_ini['memory_limit']['global_value'] );
-	if ( false !== strpos( $memory_limit, 'G' ) ) {
-		$memory_limit = str_replace( 'G', '', $memory_limit );
-		$memory_limit = $memory_limit * 1024;
-	}
-	$mlmit = ceil( $memory_limit * 0.5 );
+	$memory_limit = wp_convert_hr_to_bytes( ini_get( 'memory_limit' ) );
+	$memory_limit = ( 0 < $memory_limit ) ? (int) floor( $memory_limit / ( 1024 * 1024 ) ) : -1;
+	$mlmit        = ( 0 < $memory_limit ) ? ceil( $memory_limit * 0.5 ) : 150;
 	if ( 150 < $mlmit ) {
 		$mlmit = 150;
 	}
@@ -516,7 +520,7 @@ function wel_update_db_2_7( $version ) {
 	 */
 	$log         = '';
 	$total_num   = 0;
-	$work_number = filter_input( INPUT_POST, 'work_number', FILTER_VALIDATE_INT, array( 'options' => array( 'default' => 0 ) ) );
+	$work_number = (int) get_option( 'usces_db_update_work_number', 0 );
 	$comp_num    = filter_input( INPUT_POST, 'comp_num', FILTER_VALIDATE_INT, array( 'options' => array( 'default' => 0 ) ) );
 	$err_num     = filter_input( INPUT_POST, 'err_num', FILTER_VALIDATE_INT, array( 'options' => array( 'default' => 0 ) ) );
 	$line_num    = 0;
@@ -537,7 +541,7 @@ function wel_update_db_2_7( $version ) {
 	 */
 
 	// Common Option data.
-	$com_opt = $wpdb->get_results(
+	$com_opt = ( 0 < $work_number ) ? array() : $wpdb->get_results(
 		$wpdb->prepare(
 			"SELECT * FROM {$wpdb->postmeta} WHERE `post_id` = %d AND `meta_key` = %s",
 			USCES_CART_NUMBER,
@@ -557,7 +561,7 @@ function wel_update_db_2_7( $version ) {
 		$wpdb->prepare(
 			"SELECT ID FROM $wpdb->posts 
 			WHERE (post_status = %s OR post_status = %s OR post_status = %s OR post_status = %s OR post_status LIKE %s ) 
-			AND post_type = %s AND post_mime_type = %s",
+			AND post_type = %s AND post_mime_type = %s ORDER BY ID ASC",
 			'publish',
 			'private',
 			'future',
@@ -656,7 +660,8 @@ function wel_update_db_2_7( $version ) {
 				wel_record_progress( $progress );
 			}
 
-			if ( $mlmit < $memory ) {
+			if ( $mlmit < $memory || 500 <= ( $line_num + 1 - $work_number ) ) {
+				update_option( 'usces_db_update_work_number', $line_num + 1, false );
 				$con = array(
 					'work_number' => $line_num + 1,
 					'comp_num'    => $comp_num,
@@ -704,6 +709,9 @@ function wel_update_db_2_7( $version ) {
 		$wpdb->delete( $wpdb->postmeta, $where, $format );
 
 		$wpdb->query( "OPTIMIZE TABLE `{$wpdb->postmeta}`" );
+
+		delete_option( 'usces_db_update_work_number' );
+		wel_backup_remove_data( array(), 'clear' );
 
 		/**
 		 * Final processing.
@@ -810,6 +818,8 @@ function wel_backup_remove_data( $db_data, $flag = null ) {
 	$data          = wp_json_encode( $db_data ) . "\n";
 
 	if ( $mkdir ) {
+
+		wel_protect_upload_temp_dir( $upload_folder );
 
 		if ( 'clear' === $flag ) {
 			file_put_contents( $backup_file, '', LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, PluginCheck.CodeAnalysis.WriteFile.PluginDirectoryWrite -- Clears the backup of the migrated item data in wp-content/uploads/welcart-uptemp, not in the plugin folder.

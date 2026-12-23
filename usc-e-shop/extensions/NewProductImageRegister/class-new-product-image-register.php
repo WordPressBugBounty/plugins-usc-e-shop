@@ -58,7 +58,7 @@ class NEW_PRODUCT_IMAGE_REGISTER {
 				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
-			if ( isset( $_POST['newproductimage_switch_flag'] ) ) {
+			if ( isset( $_POST['newproductimage_switch_flag'] ) && in_array( $_POST['newproductimage_switch_flag'], array( '0', '1' ), true ) ) {
 				self::$opts['switch_flag'] = (int) $_POST['newproductimage_switch_flag'];
 			}
 
@@ -91,7 +91,7 @@ class NEW_PRODUCT_IMAGE_REGISTER {
 							<span class="screen-reader-text">
 								<?php
 								// translators: %s: Toggle panel name.
-								sprintf( esc_html__( 'Toggle panel: %s' ), esc_html__( 'New product image registration', 'usces' ) );
+								echo esc_html( sprintf( __( 'Toggle panel: %s' ), __( 'New product image registration', 'usces' ) ) );
 								?>
 							</span>
 							<span class="toggle-indicator"></span>

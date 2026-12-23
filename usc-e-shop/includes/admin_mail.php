@@ -71,7 +71,15 @@ if ( isset( $this->options['add_html_email_option'] ) && 1 == $this->options['ad
 	$add_html_email_option   = false;
 }
 $put_email_attach_file_extension = ( ! isset( $this->options['email_attach_file_extension'] ) || empty( $this->options['email_attach_file_extension'] ) ) ? 'jpg,png,pdf' : $this->options['email_attach_file_extension'];
-$put_email_attach_file_size      = ( ! isset( $this->options['email_attach_file_size'] ) || empty( $this->options['email_attach_file_size'] ) ) ? 3 : $this->options['email_attach_file_size'];
+$put_email_attach_file_size      = isset( $this->options['email_attach_file_size'] ) ? (int) $this->options['email_attach_file_size'] : 3;
+if ( ! $add_html_email_option ) {
+	// Prepare header and footer values for the textarea fields.
+	foreach ( array( 'header', 'footer' ) as $mail_field ) {
+		foreach ( (array) $mail_datas[ $mail_field ] as $mail_kind => $mail_value ) {
+			$mail_datas[ $mail_field ][ $mail_kind ] = is_string( $mail_value ) ? esc_textarea( $mail_value ) : '';
+		}
+	}
+}
 ?>
 <?php if ( $add_html_email_option ) { ?>
 <style>
@@ -1057,7 +1065,7 @@ usces_admin_mail = {
 			contentEmailHeader = jQuery("#"+elEmailHeader).val();
 		}
 		if (typeof tinymce !== 'undefined' && tinymce.get(elEmailfooter)) {
-			if ( jQuery("#"+elEmailHeader).is(':visible') ) {
+			if ( jQuery("#"+elEmailfooter).is(':visible') ) {
 				// TEXT TAB active.
 				contentEmailFooter = jQuery("#"+elEmailfooter).val();
 			} else {
@@ -1093,7 +1101,7 @@ usces_admin_mail = {
 		}).fail(function(msg) {
 			jQuery("#wrap_icon_loading").remove();
 			jQuery(element_preview).removeAttr('disabled');
-			usces_admin_mail.contentPreviewErrorShow( msg );
+			usces_admin_mail.contentPreviewErrorShow( '<?php echo esc_js( __( 'Failure preview email.', 'usces' ) ); ?>' );
 		});
 	},
 	contentHtmlShow: function( contentEmailHeader, contentEmailFooter ) {

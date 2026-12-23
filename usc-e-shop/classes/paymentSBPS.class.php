@@ -984,47 +984,65 @@ jQuery( document ).ready( function( $ ) {
 	public function settlement_update() {
 		global $usces;
 
-		if ( 'sbps' !== wp_unslash( $_POST['acting'] ) ) {
+		if ( 'sbps' !== $_POST['acting'] ) {
 			return;
 		}
 
 		$this->error_mes = '';
 		$options         = get_option( 'usces', array() );
 		$payment_method  = usces_get_system_option( 'usces_payment_method', 'settlement' );
-		$post_data       = wp_unslash( $_POST );
+		$post_data       = $_POST;
+		$str             = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice          = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
+		$number          = function ( $key, $fallback = '' ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			$value = is_string( $post_data[ $key ] ) ? trim( $post_data[ $key ] ) : '';
+			return ( '' !== $value && ctype_digit( $value ) ) ? $value : '';
+		};
+		$on_off          = array( 'on', 'off' );
+		$sales           = array( 'manual', 'auto' );
 
 		unset( $options['acting_settings']['sbps'] );
-		$options['acting_settings']['sbps']['merchant_id']          = ( isset( $post_data['merchant_id'] ) ) ? trim( $post_data['merchant_id'] ) : '';
-		$options['acting_settings']['sbps']['service_id']           = ( isset( $post_data['service_id'] ) ) ? trim( $post_data['service_id'] ) : '';
-		$options['acting_settings']['sbps']['hash_key']             = ( isset( $post_data['hash_key'] ) ) ? trim( $post_data['hash_key'] ) : '';
-		$options['acting_settings']['sbps']['ope']                  = ( isset( $post_data['ope'] ) ) ? $post_data['ope'] : '';
-		$options['acting_settings']['sbps']['card_activate']        = ( isset( $post_data['card_activate'] ) ) ? $post_data['card_activate'] : 'off';
-		$options['acting_settings']['sbps']['3d_secure']            = ( isset( $post_data['3d_secure'] ) ) ? $post_data['3d_secure'] : 'off';
-		$options['acting_settings']['sbps']['cust_manage']          = ( isset( $post_data['cust_manage'] ) ) ? $post_data['cust_manage'] : 'off';
-		$options['acting_settings']['sbps']['sales']                = ( isset( $post_data['sales'] ) ) ? $post_data['sales'] : 'manual';
-		$options['acting_settings']['sbps']['sales_dlseller']       = ( isset( $post_data['sales_dlseller'] ) ) ? $post_data['sales_dlseller'] : 'manual';
-		$options['acting_settings']['sbps']['auto_settlement_mail'] = ( isset( $post_data['auto_settlement_mail'] ) ) ? $post_data['auto_settlement_mail'] : 'off';
-		$options['acting_settings']['sbps']['3des_key']             = ( isset( $post_data['3des_key'] ) ) ? trim( $post_data['3des_key'] ) : '';
-		$options['acting_settings']['sbps']['3desinit_key']         = ( isset( $post_data['3desinit_key'] ) ) ? trim( $post_data['3desinit_key'] ) : '';
-		$options['acting_settings']['sbps']['basic_id']             = ( isset( $post_data['basic_id'] ) ) ? trim( $post_data['basic_id'] ) : '';
-		$options['acting_settings']['sbps']['basic_password']       = ( isset( $post_data['basic_password'] ) ) ? trim( $post_data['basic_password'] ) : '';
-		$options['acting_settings']['sbps']['conv_activate']        = ( isset( $post_data['conv_activate'] ) ) ? $post_data['conv_activate'] : 'off';
-		$options['acting_settings']['sbps']['conv_limit']           = ( isset( $post_data['conv_limit'] ) ) ? $post_data['conv_limit'] : '';
-		$options['acting_settings']['sbps']['payeasy_activate']     = ( isset( $post_data['payeasy_activate'] ) ) ? $post_data['payeasy_activate'] : 'off';
-		$options['acting_settings']['sbps']['wallet_yahoowallet']   = ( isset( $post_data['wallet_yahoowallet'] ) ) ? $post_data['wallet_yahoowallet'] : 'off';
-		$options['acting_settings']['sbps']['wallet_rakuten']       = ( isset( $post_data['wallet_rakuten'] ) ) ? $post_data['wallet_rakuten'] : 'off';
-		$options['acting_settings']['sbps']['wallet_rakutenv2']     = ( isset( $post_data['wallet_rakutenv2'] ) ) ? $post_data['wallet_rakutenv2'] : 'off';
-		$options['acting_settings']['sbps']['wallet_paypal']        = ( isset( $post_data['wallet_paypal'] ) ) ? $post_data['wallet_paypal'] : 'off';
+		$options['acting_settings']['sbps']['merchant_id']          = trim( $str( 'merchant_id' ) );
+		$options['acting_settings']['sbps']['service_id']           = trim( $str( 'service_id' ) );
+		$options['acting_settings']['sbps']['hash_key']             = trim( $str( 'hash_key' ) );
+		$options['acting_settings']['sbps']['ope']                  = $choice( 'ope', array( 'check', 'test', 'public' ), '' );
+		$options['acting_settings']['sbps']['card_activate']        = $choice( 'card_activate', array( 'on', 'token', 'off' ), 'off' );
+		$options['acting_settings']['sbps']['3d_secure']            = $choice( '3d_secure', $on_off, 'off' );
+		$options['acting_settings']['sbps']['cust_manage']          = $choice( 'cust_manage', array( 'on', 'choice', 'off' ), 'off' );
+		$options['acting_settings']['sbps']['sales']                = $choice( 'sales', $sales, 'manual' );
+		$options['acting_settings']['sbps']['sales_dlseller']       = $choice( 'sales_dlseller', $sales, 'manual' );
+		$options['acting_settings']['sbps']['auto_settlement_mail'] = $choice( 'auto_settlement_mail', $on_off, 'off' );
+		$options['acting_settings']['sbps']['3des_key']             = trim( $str( '3des_key' ) );
+		$options['acting_settings']['sbps']['3desinit_key']         = trim( $str( '3desinit_key' ) );
+		$options['acting_settings']['sbps']['basic_id']             = trim( $str( 'basic_id' ) );
+		$options['acting_settings']['sbps']['basic_password']       = trim( $str( 'basic_password' ) );
+		$options['acting_settings']['sbps']['conv_activate']        = $choice( 'conv_activate', $on_off, 'off' );
+		$options['acting_settings']['sbps']['conv_limit']           = $number( 'conv_limit' );
+		$options['acting_settings']['sbps']['payeasy_activate']     = $choice( 'payeasy_activate', $on_off, 'off' );
+		$options['acting_settings']['sbps']['wallet_yahoowallet']   = $choice( 'wallet_yahoowallet', $on_off, 'off' );
+		$options['acting_settings']['sbps']['wallet_rakuten']       = $choice( 'wallet_rakuten', $on_off, 'off' );
+		$options['acting_settings']['sbps']['wallet_rakutenv2']     = $choice( 'wallet_rakutenv2', $on_off, 'off' );
+		$options['acting_settings']['sbps']['wallet_paypal']        = $choice( 'wallet_paypal', $on_off, 'off' );
 		$options['acting_settings']['sbps']['wallet_netmile']       = 'off';
-		$options['acting_settings']['sbps']['wallet_alipay']        = ( isset( $post_data['wallet_alipay'] ) ) ? $post_data['wallet_alipay'] : 'off';
-		$options['acting_settings']['sbps']['wallet_activate']      = ( isset( $post_data['wallet_activate'] ) ) ? $post_data['wallet_activate'] : 'off';
-		$options['acting_settings']['sbps']['mobile_docomo']        = ( isset( $post_data['mobile_docomo'] ) ) ? $post_data['mobile_docomo'] : 'off';
-		$options['acting_settings']['sbps']['mobile_auone']         = ( isset( $post_data['mobile_auone'] ) ) ? $post_data['mobile_auone'] : 'off';
+		$options['acting_settings']['sbps']['wallet_alipay']        = $choice( 'wallet_alipay', $on_off, 'off' );
+		$options['acting_settings']['sbps']['wallet_activate']      = $choice( 'wallet_activate', $on_off, 'off' );
+		$options['acting_settings']['sbps']['mobile_docomo']        = $choice( 'mobile_docomo', $on_off, 'off' );
+		$options['acting_settings']['sbps']['mobile_auone']         = $choice( 'mobile_auone', $on_off, 'off' );
 		$options['acting_settings']['sbps']['mobile_mysoftbank']    = 'off';
-		$options['acting_settings']['sbps']['mobile_softbank2']     = ( isset( $post_data['mobile_softbank2'] ) ) ? $post_data['mobile_softbank2'] : 'off';
-		$options['acting_settings']['sbps']['mobile_activate']      = ( isset( $post_data['mobile_activate'] ) ) ? $post_data['mobile_activate'] : 'off';
-		$options['acting_settings']['sbps']['paypay_activate']      = ( isset( $post_data['paypay_activate'] ) ) ? $post_data['paypay_activate'] : 'off';
-		$options['acting_settings']['sbps']['paypay_sales']         = ( isset( $post_data['paypay_sales'] ) ) ? $post_data['paypay_sales'] : 'manual';
+		$options['acting_settings']['sbps']['mobile_softbank2']     = $choice( 'mobile_softbank2', $on_off, 'off' );
+		$options['acting_settings']['sbps']['mobile_activate']      = $choice( 'mobile_activate', $on_off, 'off' );
+		$options['acting_settings']['sbps']['paypay_activate']      = $choice( 'paypay_activate', $on_off, 'off' );
+		$options['acting_settings']['sbps']['paypay_sales']         = $choice( 'paypay_sales', $sales, 'manual' );
 
 		if ( ( 'on' === $options['acting_settings']['sbps']['card_activate'] || 'token' === $options['acting_settings']['sbps']['card_activate'] ) ||
 			'on' === $options['acting_settings']['sbps']['conv_activate'] ||
@@ -1042,29 +1060,29 @@ jQuery( document ).ready( function( $ ) {
 			if ( $unavailable_activate ) {
 				$this->error_mes .= __( '* Settlement that can not be used together is activated.', 'usces' ) . '<br />';
 			} else {
-				if ( WCUtils::is_blank( $post_data['merchant_id'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['sbps']['merchant_id'] ) ) {
 					$this->error_mes .= '※マーチャントID を入力してください<br />';
 				}
-				if ( WCUtils::is_blank( $post_data['service_id'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['sbps']['service_id'] ) ) {
 					$this->error_mes .= '※サービスID を入力してください<br />';
 				}
-				if ( WCUtils::is_blank( $post_data['hash_key'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['sbps']['hash_key'] ) ) {
 					$this->error_mes .= '※ハッシュキーを入力してください<br />';
 				}
 				if ( ( 'on' === $options['acting_settings']['sbps']['card_activate'] || 'token' === $options['acting_settings']['sbps']['card_activate'] ) ||
 					'on' === $options['acting_settings']['sbps']['paypay_activate'] ) {
-					if ( WCUtils::is_blank( $post_data['3des_key'] ) ) {
+					if ( WCUtils::is_blank( $options['acting_settings']['sbps']['3des_key'] ) ) {
 						$this->error_mes .= '※3DES 暗号化キーを入力してください<br />';
 					}
-					if ( WCUtils::is_blank( $post_data['3desinit_key'] ) ) {
+					if ( WCUtils::is_blank( $options['acting_settings']['sbps']['3desinit_key'] ) ) {
 						$this->error_mes .= '※3DES 初期化キーを入力してください<br />';
 					}
 				}
 				if ( 'token' === $options['acting_settings']['sbps']['card_activate'] ) {
-					if ( WCUtils::is_blank( $post_data['basic_id'] ) ) {
+					if ( WCUtils::is_blank( $options['acting_settings']['sbps']['basic_id'] ) ) {
 						$this->error_mes .= '※Basic認証ID を入力してください<br />';
 					}
-					if ( WCUtils::is_blank( $post_data['basic_password'] ) ) {
+					if ( WCUtils::is_blank( $options['acting_settings']['sbps']['basic_password'] ) ) {
 						$this->error_mes .= '※Basic認証 Password を入力してください<br />';
 					}
 				}
@@ -1274,17 +1292,17 @@ jQuery( document ).ready( function( $ ) {
 			<tr id="ex_service_id_sbps" class="explanation"><td colspan="2">契約時にSBペイメントサービスから発行されるサービスID（半角数字）</td></tr>
 			<tr>
 				<th><a class="explanation-label" id="label_ex_hash_key_sbps">ハッシュキー</a></th>
-				<td><input name="hash_key" type="text" id="hash_key_sbps" value="<?php echo esc_attr( $hash_key ); ?>" class="regular-text" maxlength="40" /></td>
+				<td><input name="hash_key" type="password" autocomplete="new-password" id="hash_key_sbps" value="<?php echo esc_attr( $hash_key ); ?>" class="regular-text" maxlength="40" /></td>
 			</tr>
 			<tr id="ex_hash_key_sbps" class="explanation"><td colspan="2">契約時にSBペイメントサービスから発行されるハッシュキー（半角英数）</td></tr>
 			<tr>
 				<th><a class="explanation-label" id="label_ex_3des_key_sbps">3DES<br />暗号化キー</a></th>
-				<td><input name="3des_key" type="text" id="3des_key_sbps" value="<?php echo esc_attr( $threedes_key ); ?>" class="regular-text" maxlength="40" /></td>
+				<td><input name="3des_key" type="password" autocomplete="new-password" id="3des_key_sbps" value="<?php echo esc_attr( $threedes_key ); ?>" class="regular-text" maxlength="40" /></td>
 			</tr>
 			<tr id="ex_3des_key_sbps" class="explanation"><td colspan="2">契約時にSBペイメントサービスから発行される 3DES 暗号化キー（半角英数）</td></tr>
 			<tr>
 				<th><a class="explanation-label" id="label_ex_3desinit_key_sbps">3DES<br />初期化キー</a></th>
-				<td><input name="3desinit_key" type="text" id="3desinit_key_sbps" value="<?php echo esc_attr( $threedesinit_key ); ?>" class="regular-text" maxlength="40" /></td>
+				<td><input name="3desinit_key" type="password" autocomplete="new-password" id="3desinit_key_sbps" value="<?php echo esc_attr( $threedesinit_key ); ?>" class="regular-text" maxlength="40" /></td>
 			</tr>
 			<tr id="ex_3desinit_key_sbps" class="explanation"><td colspan="2">契約時にSBペイメントサービスから発行される 3DES 初期化キー（半角英数）</td></tr>
 			<tr>
@@ -1350,7 +1368,7 @@ jQuery( document ).ready( function( $ ) {
 			<tr id="ex_basic_id_sbps" class="explanation"><td colspan="2">契約時にSBペイメントサービスから発行される Basic認証ID（半角数字）</td></tr>
 			<tr>
 				<th><a class="explanation-label" id="label_ex_basic_password_sbps">Basic認証Password</a></th>
-				<td><input name="basic_password" type="text" id="basic_password_sbps" value="<?php echo esc_attr( $basic_password ); ?>" class="regular-text" maxlength="40" /></td>
+				<td><input name="basic_password" type="password" autocomplete="new-password" id="basic_password_sbps" value="<?php echo esc_attr( $basic_password ); ?>" class="regular-text" maxlength="40" /></td>
 			</tr>
 			<tr id="ex_basic_password_sbps" class="explanation"><td colspan="2">契約時にSBペイメントサービスから発行される Basic認証 Password（半角英数）</td></tr>
 			<tr class="card_link_sbps">

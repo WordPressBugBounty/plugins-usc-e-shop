@@ -71,10 +71,22 @@ class USCES_CREDITCARD_SECURITY {
 				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
-			self::$option['active']       = ( isset( $_POST['credit_security_active'] ) ) ? (int) $_POST['credit_security_active'] : 1;
-			self::$option['time_frame']   = ( isset( $_POST['credit_security_time_frame'] ) ) ? (int) $_POST['credit_security_time_frame'] : self::$default_option['time_frame'][0];
-			self::$option['set_count']    = ( isset( $_POST['credit_security_set_count'] ) ) ? (int) $_POST['credit_security_set_count'] : self::$default_option['set_count'][1];
-			self::$option['lockout_time'] = ( isset( $_POST['credit_security_lockout_time'] ) ) ? (int) $_POST['credit_security_lockout_time'] : self::$default_option['lockout_time'][0];
+			$choice_value = function ( $key, $choices, $fallback ) {
+				$post_key = 'credit_security_' . $key;
+				$value    = isset( $_POST[ $post_key ] ) ? $_POST[ $post_key ] : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Only compared with the defined values.
+				if ( null === $value ) {
+					return $fallback;
+				}
+				if ( in_array( $value, array_map( 'strval', $choices ), true ) ) {
+					return (int) $value;
+				}
+				return self::$option[ $key ];
+			};
+
+			self::$option['active']       = $choice_value( 'active', array( 0, 1 ), 1 );
+			self::$option['time_frame']   = $choice_value( 'time_frame', self::$default_option['time_frame'], self::$default_option['time_frame'][0] );
+			self::$option['set_count']    = $choice_value( 'set_count', self::$default_option['set_count'], self::$default_option['set_count'][1] );
+			self::$option['lockout_time'] = $choice_value( 'lockout_time', self::$default_option['lockout_time'], self::$default_option['lockout_time'][0] );
 
 			$ex_option                              = get_option( 'usces_ex', array() );
 			$ex_option['system']['credit_security'] = self::$option;

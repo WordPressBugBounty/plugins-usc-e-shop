@@ -125,7 +125,7 @@ $itemDeliveryMethod    = $product['itemDeliveryMethod'];
 $itemShippingCharge    = $product['itemShippingCharge'];
 $itemIndividualSCharge = $product['itemIndividualSCharge'];
 /*************************************** 30 */
-$usces_referer = ( isset( $_REQUEST['usces_referer'] ) ) ? $_REQUEST['usces_referer'] : '';
+$usces_referer = ( isset( $_REQUEST['usces_referer'] ) ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_REQUEST['usces_referer'] ) ), '' ) : '';
 ?>
 
 <?php wp_nonce_field( $nonce_action ); ?>
@@ -174,7 +174,7 @@ $nonce_url    = wp_nonce_url( $url, $nonce_action );
 </tr>
 <tr>
 <th><?php esc_html_e( 'item name', 'usces' ); ?></th>
-<td><input type="text" name="itemName" id="itemName" class="itemName" value="<?php echo esc_attr( $itemName ); ?>" />
+<td><input type="text" name="itemName" id="itemName" class="itemName" value="<?php echo esc_attr( $itemName ); ?>" maxlength="250" />
 <input type="hidden" name="itemName_nonce" id="itemName_nonce" value="<?php echo esc_attr( wp_create_nonce( 'itemName_nonce' ) ); ?>" /></td>
 </tr>
 <tr>
@@ -243,7 +243,7 @@ if ( count( $delivery_methods ) === 0 ) {
 		if ( in_array( $deli['id'], (array) $itemDeliveryMethod ) ) {
 			$second_section .= ' checked="checked"';
 		}
-		$second_section .= ' />' . esc_html( $deli['name'] ) . '</label>';
+		$second_section .= ' />' . esc_html( wel_get_delivery_method_name( $deli['name'] ) ) . '</label>';
 	}
 }
 $second_section .= '</td>

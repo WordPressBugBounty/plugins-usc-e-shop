@@ -64,7 +64,11 @@ class USCES_GANBARE_TENCHO {
 				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
-			self::$opts['activate_flag'] = isset( $_POST['ganbare_activate_flag'] ) ? (int) $_POST['ganbare_activate_flag'] : 0;
+			if ( ! isset( $_POST['ganbare_activate_flag'] ) ) {
+				self::$opts['activate_flag'] = 0;
+			} elseif ( in_array( $_POST['ganbare_activate_flag'], array( '0', '1' ), true ) ) {
+				self::$opts['activate_flag'] = (int) $_POST['ganbare_activate_flag'];
+			}
 
 			$options                      = get_option( 'usces_ex', array( 'system' => array( 'ganbare' => array() ) ) );
 			$options['system']['ganbare'] = self::$opts;
@@ -330,7 +334,11 @@ class USCES_GANBARE_TENCHO {
 				$ldata = apply_filters( 'usces_filter_ganbare_tencho_data', $ldata, $args );
 
 				foreach ( $ldata as $lkey => $lvalue ) {
-					$line .= '"' . $lvalue . '",';
+					$lvalue = (string) $lvalue;
+					if ( ! is_numeric( str_replace( ',', '', $lvalue ) ) ) {
+						$lvalue = usces_csv_text_value( $lvalue );
+					}
+					$line .= '"' . str_replace( '"', '""', $lvalue ) . '",';
 				}
 				$line = trim( $line, ',' );
 				$line .= "\r\n";

@@ -62,7 +62,7 @@ jQuery( function($) {';
 		$selected_delivery_method = $usces_entries['order']['delivery_method'];
 	}
 	$html .= '
-	selected_delivery_method = \'' . $selected_delivery_method . '\';';
+	selected_delivery_method = \'' . ( ( null === $selected_delivery_method || '' === $selected_delivery_method ) ? '' : (int) $selected_delivery_method ) . '\';';
 	if ( isset( $usces_entries['order']['delivery_date'] ) ) {
 		$html .= '
 	selected_delivery_date = \'' . esc_js( $usces_entries['order']['delivery_date'] ) . '\';';
@@ -86,10 +86,10 @@ jQuery( function($) {';
 	}
 	$html .= "\n\t" . 'var shipping = ' . (string) $shipping . ';';
 	/* 配送業務締時間 */
-	$hour  = ( ! empty( $usces->options['delivery_time_limit']['hour'] ) ) ? $usces->options['delivery_time_limit']['hour'] : '00';
-	$min   = ( ! empty( $usces->options['delivery_time_limit']['min'] ) ) ? $usces->options['delivery_time_limit']['min'] : '00';
-	$html .= "\n\t" . 'var delivery_time_limit_hour = "' . $hour . '";';
-	$html .= "\n\t" . 'var delivery_time_limit_min = "' . $min . '";';
+	$hour  = ( ! empty( $usces->options['delivery_time_limit']['hour'] ) && is_string( $usces->options['delivery_time_limit']['hour'] ) ) ? $usces->options['delivery_time_limit']['hour'] : '00';
+	$min   = ( ! empty( $usces->options['delivery_time_limit']['min'] ) && is_string( $usces->options['delivery_time_limit']['min'] ) ) ? $usces->options['delivery_time_limit']['min'] : '00';
+	$html .= "\n\t" . 'var delivery_time_limit_hour = "' . esc_js( $hour ) . '";';
+	$html .= "\n\t" . 'var delivery_time_limit_min = "' . esc_js( $min ) . '";';
 	/* 最短宅配時間帯 */
 	$html .= "\n\t" . 'var shortest_delivery_time = ' . (int) $usces->options['shortest_delivery_time'] . ';';
 	/* 配送希望日を何日後まで表示するか */
@@ -105,10 +105,15 @@ jQuery( function($) {';
 	/* 選択可能な配送方法に設定されている配達日数 */
 	$html_days = "\n\t" . 'var delivery_days = [];';
 	foreach ( (array) $default_deli as $deli_id ) {
-		$index = $usces->get_delivery_method_index( $deli_id );
+		// Skip a delivery method without a numeric ID.
+		if ( ! is_numeric( $deli_id ) ) {
+			continue;
+		}
+		$deli_id = (int) $deli_id;
+		$index   = $usces->get_delivery_method_index( $deli_id );
 		if ( 0 <= $index ) {
 			$html_days .= "\n\t" . 'delivery_days[' . $deli_id . '] = [];';
-			$html_days .= "\n\t" . 'delivery_days[' . $deli_id . '].push("' . $usces->options['delivery_method'][ $index ]['days'] . '");';
+			$html_days .= "\n\t" . 'delivery_days[' . $deli_id . '].push("' . (int) $usces->options['delivery_method'][ $index ]['days'] . '");';
 		}
 	}
 	/* 配達日数に設定されている県毎の日数 */
@@ -129,12 +134,12 @@ jQuery( function($) {';
 					if ( (int) $delivery_days[ $i ]['id'] == $days ) {
 						$html_days .= "\n\t" . 'delivery_days_value[' . $days . '] = [];';
 						foreach ( (array) $target_market as $tm ) {
-							$html_days .= "\n\t" . 'delivery_days_value[' . $days . ']["' . $tm . '"] = [];';
+							$html_days .= "\n\t" . 'delivery_days_value[' . $days . ']["' . esc_js( $tm ) . '"] = [];';
 							foreach ( (array) $prefs[ $tm ] as $pref ) {
 								$pref = esc_js( $pref );
-								$html_days .= "\n\t" . 'delivery_days_value[' . $days . ']["' . $tm . '"]["' . $pref . '"] = [];';
+								$html_days .= "\n\t" . 'delivery_days_value[' . $days . ']["' . esc_js( $tm ) . '"]["' . $pref . '"] = [];';
 								if ( isset( $delivery_days[ $i ][ $tm ][ $pref ] ) ) {
-									$html_days .= "\n\t" . 'delivery_days_value[' . $days . ']["' . $tm . '"]["' . $pref . '"].push("' . (int) $delivery_days[ $i ][ $tm ][ $pref ] . '");';
+									$html_days .= "\n\t" . 'delivery_days_value[' . $days . ']["' . esc_js( $tm ) . '"]["' . $pref . '"].push("' . (int) $delivery_days[ $i ][ $tm ][ $pref ] . '");';
 								}
 							}
 						}
@@ -150,7 +155,7 @@ jQuery( function($) {';
 	while ( 1 !== (int) $business ) {
 		$business_days++;
 		list( $yy, $mm, $dd ) = getNextDay( $yy, $mm, $dd );
-		$business             = $usces->options['business_days'][ $yy ][ $mm ][ $dd ];
+		$business             = ( isset( $usces->options['business_days'][ $yy ][ $mm ][ $dd ] ) ) ? $usces->options['business_days'][ $yy ][ $mm ][ $dd ] : 1;
 	}
 	$html .= "\n\t" . 'var business_days = ' . $business_days . ';';
 
@@ -158,12 +163,16 @@ jQuery( function($) {';
 
 	$html_time = "\n\t" . 'var delivery_time = [];delivery_time[0] = [];';
 	foreach ( (array) $usces->options['delivery_method'] as $dmid => $dm ) {
+		// Skip a row without a numeric ID.
+		if ( ! isset( $dm['id'] ) || ! is_numeric( $dm['id'] ) ) {
+			continue;
+		}
 		$dm['time'] = usces_change_line_break( $dm['time'] );
 		$lines      = explode( "\n", $dm['time'] );
-		$html_time .= "\n\t" . 'delivery_time[' . $dm['id'] . '] = [];';
+		$html_time .= "\n\t" . 'delivery_time[' . (int) $dm['id'] . '] = [];';
 		foreach ( (array) $lines as $line ) {
 			if ( '' !== trim( $line ) ) {
-				$html_time .= "\n\t" . 'delivery_time[' . $dm['id'] . '].push("' . trim( $line ) . '");';
+				$html_time .= "\n\t" . 'delivery_time[' . (int) $dm['id'] . '].push("' . trim( $line ) . '");';
 			}
 		}
 	}
@@ -308,13 +317,20 @@ foreach ( (array) $payments as $array ) {
 	$payments_str = apply_filters( 'usces_filter_payments_str', $payments_str, $array );
 	$payments_arr = apply_filters( 'usces_filter_payments_arr', $payments_arr, $array );
 }
+$payment_keys = array();
+foreach ( (array) $payments as $array ) {
+	$payment_keys[] = wp_json_encode( wel_get_payment_raw_name( $array ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ": '" . $array['name'] . "'";
+}
 $payments_str = rtrim( $payments_str, ', ' );
-$html        .= "\n\tvar uscesPaymod = { " . $payments_str . " };
+$html        .= "\n\tvar uscesPaymod = { " . $payments_str . ' };'
+	. "\n\tvar uscesPaykeys = { " . implode( ', ', $payment_keys ) . ' };'
+	. "
 	$(document).on( 'click', \"input[name='offer\\[payment_name\\]']\", function() {";
 foreach ( $payments_arr as $pm ) {
 	$html .= "\n\t\t$(\"#" . $pm . "\").css({\"display\":\"none\"});\n";
 }
 $html .= "\n\t\tvar chk_pay = $(\"input[name='offer\\[payment_name\\]']:checked\").val();
+		if ( undefined === uscesPaymod[chk_pay] && undefined !== uscesPaykeys[chk_pay] ) { chk_pay = uscesPaykeys[chk_pay]; }
 		if( uscesPaymod[chk_pay] != '' ) {
 			$(\"#\"+uscesPaymod[chk_pay]).css({\"display\":\"table\"});
 		}
@@ -325,6 +341,7 @@ foreach ( $payments_arr as $pn => $pm ) {
 	$html  .= apply_filters( 'usces_filter_howpay', $howpay, $pm, $payments_arr );
 }
 $html .= "\n\tch_pay = $(\"input[name='offer\\[payment_name\\]']:checked\").val();
+	if ( undefined === uscesPaymod[ch_pay] && undefined !== uscesPaykeys[ch_pay] ) { ch_pay = uscesPaykeys[ch_pay]; }
 	if( uscesPaymod[ch_pay] != '' ) {
 		$(\"#\"+uscesPaymod[ch_pay]).css({\"display\":\"\"});
 	}";

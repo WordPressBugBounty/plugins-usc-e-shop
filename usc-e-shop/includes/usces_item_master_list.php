@@ -143,7 +143,7 @@ jQuery(function($){
 					$zselected = '';
 				}
 				?>
-				html += '<option value="<?php echo esc_attr( $zkey ); ?>"<?php echo esc_attr( $zselected ); ?>><?php echo esc_html( $zvalue ); ?></option>';
+				html += '<option value="<?php echo esc_attr( $zkey ); ?>"<?php echo esc_attr( $zselected ); ?>><?php echo esc_js( $zvalue ); ?></option>';
 			<?php } ?>
 				html += '</select>';
 			}else if( column == 'category' ) {
@@ -189,7 +189,7 @@ jQuery(function($){
 				label = '';
 				html = '<select name="change[word][zaiko]" class="searchselect">';
 		<?php foreach ( $zaiko_status as $zkey => $zvalue ) { ?>
-				html += '<option value="<?php echo esc_html( $zkey ); ?>"><?php echo esc_html( $zvalue ); ?></option>';
+				html += '<option value="<?php echo esc_html( $zkey ); ?>"><?php echo esc_js( $zvalue ); ?></option>';
 		<?php } ?>
 				html += '</select>';
 			}else if( column == 'display_status' ) {

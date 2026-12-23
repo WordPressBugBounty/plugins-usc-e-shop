@@ -20,17 +20,17 @@ $pos_item_name  = $this->options['pos_item_name'];
 foreach ( (array) $indi_item_name as $key => $value ) {
 	$checked_item_name[ $key ] = ( 1 == $indi_item_name[ $key ] ) ? ' checked="checked"' : '';
 }
-$cart_header       = ( isset( $cart_page_datas['header']['cart'] ) ) ? $cart_page_datas['header']['cart'] : '';
-$cart_footer       = ( isset( $cart_page_datas['footer']['cart'] ) ) ? $cart_page_datas['footer']['cart'] : '';
-$customer_header   = ( isset( $cart_page_datas['header']['customer'] ) ) ? $cart_page_datas['header']['customer'] : '';
-$customer_footer   = ( isset( $cart_page_datas['footer']['customer'] ) ) ? $cart_page_datas['footer']['customer'] : '';
-$delivery_header   = ( isset( $cart_page_datas['header']['delivery'] ) ) ? $cart_page_datas['header']['delivery'] : '';
-$delivery_footer   = ( isset( $cart_page_datas['footer']['delivery'] ) ) ? $cart_page_datas['footer']['delivery'] : '';
-$confirm_header    = ( isset( $cart_page_datas['header']['confirm'] ) ) ? $cart_page_datas['header']['confirm'] : '';
-$confirm_footer    = ( isset( $cart_page_datas['footer']['confirm'] ) ) ? $cart_page_datas['footer']['confirm'] : '';
-$completion_header = ( isset( $cart_page_datas['header']['completion'] ) ) ? $cart_page_datas['header']['completion'] : '';
-$completion_footer = ( isset( $cart_page_datas['footer']['completion'] ) ) ? $cart_page_datas['footer']['completion'] : '';
-$confirm_notes     = ( isset( $cart_page_datas['confirm_notes'] ) ) ? $cart_page_datas['confirm_notes'] : '';
+$cart_header       = ( isset( $cart_page_datas['header']['cart'] ) && is_string( $cart_page_datas['header']['cart'] ) ) ? esc_textarea( $cart_page_datas['header']['cart'] ) : '';
+$cart_footer       = ( isset( $cart_page_datas['footer']['cart'] ) && is_string( $cart_page_datas['footer']['cart'] ) ) ? esc_textarea( $cart_page_datas['footer']['cart'] ) : '';
+$customer_header   = ( isset( $cart_page_datas['header']['customer'] ) && is_string( $cart_page_datas['header']['customer'] ) ) ? esc_textarea( $cart_page_datas['header']['customer'] ) : '';
+$customer_footer   = ( isset( $cart_page_datas['footer']['customer'] ) && is_string( $cart_page_datas['footer']['customer'] ) ) ? esc_textarea( $cart_page_datas['footer']['customer'] ) : '';
+$delivery_header   = ( isset( $cart_page_datas['header']['delivery'] ) && is_string( $cart_page_datas['header']['delivery'] ) ) ? esc_textarea( $cart_page_datas['header']['delivery'] ) : '';
+$delivery_footer   = ( isset( $cart_page_datas['footer']['delivery'] ) && is_string( $cart_page_datas['footer']['delivery'] ) ) ? esc_textarea( $cart_page_datas['footer']['delivery'] ) : '';
+$confirm_header    = ( isset( $cart_page_datas['header']['confirm'] ) && is_string( $cart_page_datas['header']['confirm'] ) ) ? esc_textarea( $cart_page_datas['header']['confirm'] ) : '';
+$confirm_footer    = ( isset( $cart_page_datas['footer']['confirm'] ) && is_string( $cart_page_datas['footer']['confirm'] ) ) ? esc_textarea( $cart_page_datas['footer']['confirm'] ) : '';
+$completion_header = ( isset( $cart_page_datas['header']['completion'] ) && is_string( $cart_page_datas['header']['completion'] ) ) ? esc_textarea( $cart_page_datas['header']['completion'] ) : '';
+$completion_footer = ( isset( $cart_page_datas['footer']['completion'] ) && is_string( $cart_page_datas['footer']['completion'] ) ) ? esc_textarea( $cart_page_datas['footer']['completion'] ) : '';
+$confirm_notes     = ( isset( $cart_page_datas['confirm_notes'] ) && is_string( $cart_page_datas['confirm_notes'] ) ) ? esc_textarea( $cart_page_datas['confirm_notes'] ) : '';
 ?>
 <script type="text/javascript">
 jQuery(function($) {
@@ -673,7 +673,7 @@ jQuery(function($) {
 </div><!--cart_page_setting_1-->
 <?php
 $csod_meta        = usces_has_custom_field_meta( 'order' );
-$csod_display     = ( empty( $csod_meta ) ) ? ' style="display: none;"' : '';
+$csod_display     = ( empty( $csod_meta ) ) ? 'display: none;' : '';
 $csod_means       = get_option( 'usces_custom_order_select' );
 $csod_meansoption = '';
 foreach ( $csod_means as $meankey => $meanvalue ) {
@@ -685,7 +685,7 @@ foreach ( $csod_means as $meankey => $meanvalue ) {
 	<h3><span><?php esc_html_e( 'Custom order field', 'usces' ); ?><a style="cursor:pointer;" onclick="toggleVisibility('ex_custom_order');"><?php esc_html_e( '(Explain)', 'usces' ); ?></a></span></h3>
 	<div class="inside">
 	<div id="postoptcustomstuff">
-	<table id="csod-list-table" class="list"<?php echo esc_attr( $csod_display ); ?>>
+	<table id="csod-list-table" class="list" style="<?php echo esc_attr( $csod_display ); ?>">
 		<thead>
 		<tr>
 		<th class="left"><?php esc_html_e( 'key name', 'usces' ); ?></th>
@@ -744,7 +744,7 @@ if ( is_array( $csod_meta ) ) {
 </div><!--cart_page_setting_3-->
 <?php
 $cscs_meta        = usces_has_custom_field_meta( 'customer' );
-$cscs_display     = ( empty( $cscs_meta ) ) ? ' style="display: none;"' : '';
+$cscs_display     = ( empty( $cscs_meta ) ) ? 'display: none;' : '';
 $cscs_means       = get_option( 'usces_custom_customer_select' );
 $cscs_meansoption = '';
 foreach ( $cscs_means as $meankey => $meanvalue ) {
@@ -761,7 +761,7 @@ foreach ( $positions as $poskey => $posvalue ) {
 	<h3><span><?php esc_html_e( 'Custom customer field', 'usces' ); ?><a style="cursor:pointer;" onclick="toggleVisibility('ex_custom_customer');"><?php esc_html_e( '(Explain)', 'usces' ); ?></a></span></h3>
 	<div class="inside">
 	<div id="postoptcustomstuff">
-	<table id="cscs-list-table" class="list"<?php echo esc_attr( $cscs_display ); ?>>
+	<table id="cscs-list-table" class="list" style="<?php echo esc_attr( $cscs_display ); ?>">
 		<thead>
 		<tr>
 		<th class="left"><?php esc_html_e( 'key name', 'usces' ); ?></th>
@@ -821,7 +821,7 @@ if ( is_array( $cscs_meta ) ) {
 </div><!--cart_page_setting_4-->
 <?php
 $csde_meta        = usces_has_custom_field_meta( 'delivery' );
-$csde_display     = ( empty( $csde_meta ) ) ? ' style="display: none;"' : '';
+$csde_display     = ( empty( $csde_meta ) ) ? 'display: none;' : '';
 $csde_means       = get_option( 'usces_custom_delivery_select' );
 $csde_meansoption = '';
 foreach ( $csde_means as $meankey => $meanvalue ) {
@@ -833,7 +833,7 @@ foreach ( $csde_means as $meankey => $meanvalue ) {
 	<h3><span><?php esc_html_e( 'Custom delivery field', 'usces' ); ?><a style="cursor:pointer;" onclick="toggleVisibility('ex_custom_delivery');"><?php esc_html_e( '(Explain)', 'usces' ); ?></a></span></h3>
 	<div class="inside">
 	<div id="postoptcustomstuff">
-	<table id="csde-list-table" class="list"<?php echo esc_attr( $csde_display ); ?>>
+	<table id="csde-list-table" class="list" style="<?php echo esc_attr( $csde_display ); ?>">
 		<thead>
 		<tr>
 		<th class="left"><?php esc_html_e( 'key name', 'usces' ); ?></th>

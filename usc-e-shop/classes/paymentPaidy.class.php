@@ -130,7 +130,7 @@ class PAIDY_SETTLEMENT {
 		$options = get_option( 'usces', array() );
 		$options['acting_settings']['paidy']['activate']       = ( isset( $options['acting_settings']['paidy']['activate'] ) ) ? $options['acting_settings']['paidy']['activate'] : 'off';
 		$options['acting_settings']['paidy']['paidy_activate'] = ( isset( $options['acting_settings']['paidy']['paidy_activate'] ) ) ? $options['acting_settings']['paidy']['paidy_activate'] : 'off';
-		if ( false !== strpos( $options['acting_settings']['paidy']['public_key'], '_test_' ) ) {
+		if ( isset( $options['acting_settings']['paidy']['public_key'] ) && is_string( $options['acting_settings']['paidy']['public_key'] ) && false !== strpos( $options['acting_settings']['paidy']['public_key'], '_test_' ) && empty( $options['acting_settings']['paidy']['public_key_test'] ) ) {
 			$options['acting_settings']['paidy']['environment']     = 'test';
 			$options['acting_settings']['paidy']['public_key']      = ( ! empty( $options['acting_settings']['paidy']['public_key'] ) ) ? $options['acting_settings']['paidy']['public_key'] : '';
 			$options['acting_settings']['paidy']['secret_key']      = ( ! empty( $options['acting_settings']['paidy']['secret_key'] ) ) ? $options['acting_settings']['paidy']['secret_key'] : '';
@@ -488,15 +488,24 @@ jQuery(document).ready( function($) {
 		$this->error_mes = '';
 		$payment_method  = usces_get_system_option( 'usces_payment_method', 'settlement' );
 		$options         = get_option( 'usces', array() );
-		$post_data       = wp_unslash( $_POST );
+		$post_data       = $_POST;
+		$str             = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice          = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
 
 		unset( $options['acting_settings']['paidy'] );
-		$options['acting_settings']['paidy']['paidy_activate']  = ( isset( $post_data['paidy_activate'] ) ) ? $post_data['paidy_activate'] : 'off';
-		$options['acting_settings']['paidy']['environment']     = ( isset( $post_data['environment'] ) ) ? $post_data['environment'] : 'live';
-		$options['acting_settings']['paidy']['public_key']      = ( isset( $post_data['public_key'] ) ) ? $post_data['public_key'] : '';
-		$options['acting_settings']['paidy']['secret_key']      = ( isset( $post_data['secret_key'] ) ) ? $post_data['secret_key'] : '';
-		$options['acting_settings']['paidy']['public_key_test'] = ( isset( $post_data['public_key_test'] ) ) ? $post_data['public_key_test'] : '';
-		$options['acting_settings']['paidy']['secret_key_test'] = ( isset( $post_data['secret_key_test'] ) ) ? $post_data['secret_key_test'] : '';
+		$options['acting_settings']['paidy']['paidy_activate']  = $choice( 'paidy_activate', array( 'on', 'off' ), 'off' );
+		$options['acting_settings']['paidy']['environment']     = $choice( 'environment', array( 'live', 'test' ), 'live' );
+		$options['acting_settings']['paidy']['public_key']      = $str( 'public_key' );
+		$options['acting_settings']['paidy']['secret_key']      = $str( 'secret_key' );
+		$options['acting_settings']['paidy']['public_key_test'] = $str( 'public_key_test' );
+		$options['acting_settings']['paidy']['secret_key_test'] = $str( 'secret_key_test' );
 
 		if ( 'on' === $options['acting_settings']['paidy']['paidy_activate'] ) {
 			if ( 'live' === $options['acting_settings']['paidy']['environment'] ) {
@@ -639,7 +648,7 @@ jQuery(document).ready( function($) {
 			<tr id="ex_public_key_paidy" class="explanation paidy_form"><td colspan="2">ペイディ加盟店管理画面の設定より本番用の「パブリックキー」を取得してください。（半角英数字）</td></tr>
 			<tr class="paidy_form">
 				<th><a class="explanation-label" id="label_ex_secret_key_paidy">本番用シークレットキー</a></th>
-				<td><input name="secret_key" type="text" id="secret_key_paidy" value="<?php echo esc_attr( $options['acting_settings']['paidy']['secret_key'] ); ?>" class="regular-text" /></td>
+				<td><input name="secret_key" type="password" autocomplete="new-password" id="secret_key_paidy" value="<?php echo esc_attr( $options['acting_settings']['paidy']['secret_key'] ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_secret_key_paidy" class="explanation paidy_form"><td colspan="2">ペイディ加盟店管理画面の設定より本番用の「シークレットキー」を取得してください。（半角英数字）</td></tr>
 			<tr class="paidy_form">
@@ -649,7 +658,7 @@ jQuery(document).ready( function($) {
 			<tr id="ex_public_key_test_paidy" class="explanation paidy_form"><td colspan="2">ペイディ加盟店管理画面の設定よりテスト用の「パブリックキー」を取得してください。（半角英数字）</td></tr>
 			<tr class="paidy_form">
 				<th><a class="explanation-label" id="label_ex_secret_key_test_paidy">テスト用シークレットキー</a></th>
-				<td><input name="secret_key_test" type="text" id="secret_key_test_paidy" value="<?php echo esc_attr( $options['acting_settings']['paidy']['secret_key_test'] ); ?>" class="regular-text" /></td>
+				<td><input name="secret_key_test" type="password" autocomplete="new-password" id="secret_key_test_paidy" value="<?php echo esc_attr( $options['acting_settings']['paidy']['secret_key_test'] ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_secret_key_test_paidy" class="explanation paidy_form"><td colspan="2">ペイディ加盟店管理画面の設定よりテスト用の「シークレットキー」を取得してください。（半角英数字）</td></tr>
 		</table>
@@ -1402,6 +1411,11 @@ jQuery(document).ready( function($) {
 				);
 				exit();
 			}
+			// The cart and the entry must be the ones shown on the confirmation page ( the order data saved under the transaction key ).
+			if ( true === $verified && false === USCES_ACTING_RETURN_GUARD::is_content_matched_acting_data( $trans_id ) ) {
+				$this->reject_payment( $response_data, $trans_id, 'PAIDY CONTENT MISMATCH' );
+				usces_confirm_changed_redirect();
+			}
 			if ( isset( $response_data['status'] ) && 'authorized' === $response_data['status'] ) {
 				$res = $usces->order_processing( $response_data, (string) $trans_id );
 				if ( 'ordercompletion' === $res ) {
@@ -1762,7 +1776,7 @@ jQuery(document).ready( function($) {
 <script type="text/javascript" src="<?php echo esc_url( $acting_opts['apps_url'] ); ?>"></script>
 <script type="text/javascript">
 var config = {
-	"api_key": "<?php echo esc_html( $acting_opts['public_key'] ); ?>",
+	"api_key": <?php echo wp_json_encode( $acting_opts['public_key'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>,
 	"closed": function(callbackData) {
 		if( 'closed' == callbackData.status ) {
 			document.getElementById("paidy-checkout-button").style.pointerEvents = "auto";
@@ -1957,7 +1971,7 @@ function paidyPay() {
 	}
 
 	/**
-	 * Log a payment that does not match the order. When only the amount differs, the payment is closed at Paidy ( as Paidy recommends ).
+	 * Log a payment that does not match the order. When only the amount or the content of the order differs, the payment is closed at Paidy ( as Paidy recommends ).
 	 *
 	 * @param array  $payment   Payment retrieved from Paidy.
 	 * @param string $order_ref The transaction key.
@@ -1971,7 +1985,7 @@ function paidyPay() {
 			'data'   => $payment,
 		);
 		usces_save_order_acting_error( $log );
-		if ( 'PAIDY AMOUNT MISMATCH' === $reason && ! empty( $payment['id'] ) ) {
+		if ( in_array( $reason, array( 'PAIDY AMOUNT MISMATCH', 'PAIDY CONTENT MISMATCH' ), true ) && ! empty( $payment['id'] ) ) {
 			$this->api_close( $payment['id'] );
 		}
 	}

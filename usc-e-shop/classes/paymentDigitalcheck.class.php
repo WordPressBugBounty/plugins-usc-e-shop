@@ -146,9 +146,10 @@ class DIGITALCHECK_SETTLEMENT {
 			$options['acting_settings']['digitalcheck']['conv_kigen']    = '14';
 			update_option( 'usces', $options );
 		} else {
+			$current = $options;
 			$options['acting_settings']['digitalcheck']['card_activate'] = ( isset( $options['acting_settings']['digitalcheck']['card_activate'] ) ) ? $options['acting_settings']['digitalcheck']['card_activate'] : 'off';
 			$options['acting_settings']['digitalcheck']['conv_activate'] = ( isset( $options['acting_settings']['digitalcheck']['conv_activate'] ) ) ? $options['acting_settings']['digitalcheck']['conv_activate'] : 'off';
-			if ( 'on' === $options['acting_settings']['digitalcheck']['card_activate'] || 'on' === $options['acting_settings']['digitalcheck']['card_activate'] ) {
+			if ( 'on' === $options['acting_settings']['digitalcheck']['card_activate'] || 'on' === $options['acting_settings']['digitalcheck']['conv_activate'] ) {
 				$options['acting_settings']['digitalcheck']['card_ip']          = ( isset( $options['acting_settings']['digitalcheck']['card_ip'] ) ) ? $options['acting_settings']['digitalcheck']['card_ip'] : '';
 				$options['acting_settings']['digitalcheck']['card_pass']        = ( isset( $options['acting_settings']['digitalcheck']['card_pass'] ) ) ? $options['acting_settings']['digitalcheck']['card_pass'] : '';
 				$options['acting_settings']['digitalcheck']['card_kakutei']     = ( isset( $options['acting_settings']['digitalcheck']['card_kakutei'] ) ) ? $options['acting_settings']['digitalcheck']['card_kakutei'] : '0';
@@ -159,7 +160,9 @@ class DIGITALCHECK_SETTLEMENT {
 				$options['acting_settings']['digitalcheck']['conv_store']       = ( isset( $options['acting_settings']['digitalcheck']['conv_store'] ) ) ? $options['acting_settings']['digitalcheck']['conv_store'] : array();
 				$options['acting_settings']['digitalcheck']['conv_kigen']       = ( isset( $options['acting_settings']['digitalcheck']['conv_kigen'] ) ) ? $options['acting_settings']['digitalcheck']['conv_kigen'] : '14';
 				$options['acting_settings']['digitalcheck']['send_url_conv']    = 'https://www.paydesign.jp/settle/settle3/bp3.dll';
-				update_option( 'usces', $options );
+				if ( $current !== $options ) {
+					update_option( 'usces', $options );
+				}
 			}
 		}
 	}
@@ -259,40 +262,58 @@ class DIGITALCHECK_SETTLEMENT {
 	public function settlement_update() {
 		global $usces;
 
-		if ( $this->paymod_id != wp_unslash( $_POST['acting'] ) ) {
+		if ( $this->paymod_id !== $_POST['acting'] ) {
 			return;
 		}
 
 		$this->error_mes = '';
 		$options         = get_option( 'usces', array() );
 		$payment_method  = usces_get_system_option( 'usces_payment_method', 'settlement' );
+		$post_data       = $_POST;
+		$str             = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice          = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
+		$on_off          = array( 'on', 'off' );
 
 		unset( $options['acting_settings']['digitalcheck'] );
-		$options['acting_settings']['digitalcheck']['card_activate'] = ( isset( $_POST['card_activate'] ) ) ? $_POST['card_activate'] : 'off';
-		$options['acting_settings']['digitalcheck']['card_ip']       = ( isset( $_POST['card_ip'] ) ) ? $_POST['card_ip'] : '';
-		$options['acting_settings']['digitalcheck']['card_pass']     = ( isset( $_POST['card_pass'] ) ) ? $_POST['card_pass'] : '';
-		$options['acting_settings']['digitalcheck']['card_kakutei']  = ( isset( $_POST['card_kakutei'] ) ) ? $_POST['card_kakutei'] : '0';
-		$options['acting_settings']['digitalcheck']['card_user_id']  = ( isset( $_POST['card_user_id'] ) ) ? $_POST['card_user_id'] : 'off';
-		$options['acting_settings']['digitalcheck']['conv_activate'] = ( isset( $_POST['conv_activate'] ) ) ? $_POST['conv_activate'] : 'off';
-		$options['acting_settings']['digitalcheck']['conv_ip']       = ( isset( $_POST['conv_ip'] ) ) ? $_POST['conv_ip'] : '';
-		$options['acting_settings']['digitalcheck']['conv_store']    = ( isset( $_POST['conv_store'] ) ) ? $_POST['conv_store'] : array();
-		$options['acting_settings']['digitalcheck']['conv_kigen']    = ( isset( $_POST['conv_kigen'] ) ) ? $_POST['conv_kigen'] : '14';
+		$options['acting_settings']['digitalcheck']['card_activate'] = $choice( 'card_activate', $on_off, 'off' );
+		$options['acting_settings']['digitalcheck']['card_ip']       = $str( 'card_ip' );
+		$options['acting_settings']['digitalcheck']['card_pass']     = $str( 'card_pass' );
+		$options['acting_settings']['digitalcheck']['card_kakutei']  = $choice( 'card_kakutei', array( '0', '1' ), '0' );
+		$options['acting_settings']['digitalcheck']['card_user_id']  = $choice( 'card_user_id', $on_off, 'off' );
+		$options['acting_settings']['digitalcheck']['conv_activate'] = $choice( 'conv_activate', $on_off, 'off' );
+		$options['acting_settings']['digitalcheck']['conv_ip']       = $str( 'conv_ip' );
+		$options['acting_settings']['digitalcheck']['conv_store']    = array();
+		if ( isset( $post_data['conv_store'] ) && is_array( $post_data['conv_store'] ) ) {
+			foreach ( $post_data['conv_store'] as $conv_store_code ) {
+				if ( in_array( $conv_store_code, array( '1', '2', '3', '73' ), true ) ) {
+					$options['acting_settings']['digitalcheck']['conv_store'][] = $conv_store_code;
+				}
+			}
+		}
+		$options['acting_settings']['digitalcheck']['conv_kigen'] = $choice( 'conv_kigen', array_map( 'strval', range( 1, 30 ) ), '14' );
 
 		if ( 'on' == $options['acting_settings']['digitalcheck']['card_activate'] ) {
-			if ( WCUtils::is_blank( $_POST['card_ip'] ) ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['digitalcheck']['card_ip'] ) ) {
 				$this->error_mes .= '※加盟店コードを入力してください<br />';
 			}
 			if ( 'on' == $options['acting_settings']['digitalcheck']['card_user_id'] ) {
-				if ( WCUtils::is_blank( $_POST['card_pass'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['digitalcheck']['card_pass'] ) ) {
 					$this->error_mes .= '※加盟店パスワードを入力してください<br />';
 				}
 			}
 		}
 		if ( 'on' == $options['acting_settings']['digitalcheck']['conv_activate'] ) {
-			if ( WCUtils::is_blank( $_POST['conv_ip'] ) ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['digitalcheck']['conv_ip'] ) ) {
 				$this->error_mes .= '※加盟店コードを入力してください<br />';
 			}
-			if ( empty( $_POST['conv_store'] ) ) {
+			if ( empty( $options['acting_settings']['digitalcheck']['conv_store'] ) ) {
 				$this->error_mes .= '※利用コンビニを選択してください<br />';
 			}
 		}
@@ -440,7 +461,7 @@ class DIGITALCHECK_SETTLEMENT {
 			<tr id="ex_card_ip_digitalcheck" class="explanation"><td colspan="2">契約時に<?php echo esc_html( $this->acting_name ); ?>から発行される加盟店コード（半角英数字）</td></tr>
 			<tr>
 				<th><a class="explanation-label" id="label_ex_card_pass_digitalcheck">加盟店パスワード</a></th>
-				<td><input name="card_pass" type="text" id="card_pass_digitalcheck" value="<?php echo esc_html( $card_pass ); ?>" class="regular-text" maxlength="10" /></td>
+				<td><input name="card_pass" type="password" autocomplete="new-password" id="card_pass_digitalcheck" value="<?php echo esc_html( $card_pass ); ?>" class="regular-text" maxlength="10" /></td>
 			</tr>
 			<tr id="ex_card_pass_digitalcheck" class="explanation"><td colspan="2">契約時に<?php echo esc_html( $this->acting_name ); ?>から発行される加盟店パスワード（半角英数字）<br />ユーザID決済をご利用の場合は、必須となります。</td></tr>
 			<tr>
@@ -489,8 +510,8 @@ class DIGITALCHECK_SETTLEMENT {
 				<td>
 			<?php
 			$selected = array_fill( 1, 30, '' );
-			if ( isset( $acting_opts['conv_kigen'] ) ) {
-				$selected[ $acting_opts['conv_kigen'] ] = ' selected="selected"';
+			if ( isset( $acting_opts['conv_kigen'] ) && is_scalar( $acting_opts['conv_kigen'] ) ) {
+				$selected[ (int) $acting_opts['conv_kigen'] ] = ' selected="selected"';
 			} else {
 				$selected[14] = ' selected="selected"';
 			}
@@ -758,7 +779,7 @@ class DIGITALCHECK_SETTLEMENT {
 		$payment = usces_get_payments_by_name( $entry['order']['payment_name'] );
 		if ( isset( $payment['settlement'] ) && 'acting_digitalcheck_conv' == $payment['settlement'] ) {
 			$acting_opts    = $this->get_acting_settings();
-			$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), $acting_opts['conv_kigen'] ) . __( ')', 'usces' );
+			$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), (int) $acting_opts['conv_kigen'] ) . __( ')', 'usces' );
 			$str            = apply_filters( 'usces_filter_digitalcheck_payment_limit_conv', $payment_detail, $acting_opts['conv_kigen'] );
 		}
 		return $str;

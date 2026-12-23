@@ -819,6 +819,11 @@ function usces_delete_settlement_log( $log_key = '' ) {
 function usces_revival_order_data( $log_key, $register_date = 0 ) {
 	global $usces;
 
+	$acting_data = usces_get_acting_data( $log_key );
+	if ( empty( $acting_data['datetime'] ) || ! empty( $acting_data['revival'] ) ) {
+		wp_send_json( array( 'status' => 'NG' ) );
+	}
+
 	$order_data = usces_restore_order_acting_data( $log_key );
 	$results    = array();
 	if ( 1 === (int) $register_date ) {

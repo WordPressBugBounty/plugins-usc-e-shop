@@ -479,8 +479,10 @@ jQuery(document).ready( function($) {
 			if( 0 < fee_amounts.length ) {
 				var amount = parseInt($("#fee_first_amount").val()) + 1;
 				for( var i = 0; i < fee_amounts.length; i++ ) {
-					html = '<tr id="row_'+i+'"><td class="cod_f"><span id="amount_'+i+'">'+amount+'</span></td><td class="cod_m"><?php esc_html_e( ' - ', 'usces' ); ?></td><td class="cod_e"><input name="fee_amounts['+i+']" type="text" class="short_str num" value="'+fee_amounts[i]+'" /></td><td class="cod_cod"><input name="fee_fees['+i+']" type="text" class="short_str num" value="'+fee_fees[i]+'" /></td></tr>';
+					html = '<tr id="row_'+i+'"><td class="cod_f"><span id="amount_'+i+'">'+amount+'</span></td><td class="cod_m"><?php esc_html_e( ' - ', 'usces' ); ?></td><td class="cod_e"><input name="fee_amounts['+i+']" type="text" class="short_str num" value="" /></td><td class="cod_cod"><input name="fee_fees['+i+']" type="text" class="short_str num" value="" /></td></tr>';
 					$("#fee_change_field").append(html);
+					$("#fee_change_field tr:last .cod_e input").val(fee_amounts[i]);
+					$("#fee_change_field tr:last .cod_cod input").val(fee_fees[i]);
 					amount = parseInt(fee_amounts[i]) + 1;
 				}
 				$("#end_amount").html(amount);
@@ -1302,63 +1304,96 @@ jQuery(document).ready( function( $ ) {
 		$this->error_mes = '';
 		$options         = get_option( 'usces', array() );
 		$payment_method  = usces_get_system_option( 'usces_payment_method', 'settlement' );
-		$post_data       = wp_unslash( $_POST );
+		$post_data       = $_POST;
+		$str             = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice          = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
+		$number          = function ( $key, $fallback = '' ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			$value = is_string( $post_data[ $key ] ) ? trim( $post_data[ $key ] ) : '';
+			return ( '' !== $value && ctype_digit( $value ) ) ? $value : '';
+		};
+		$numbers         = function ( $key ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) || ! is_string( $post_data[ $key ] ) ) {
+				return array();
+			}
+			$values = explode( '|', $post_data[ $key ] );
+			foreach ( $values as $i => $value ) {
+				$value        = trim( $value );
+				$values[ $i ] = ( '' !== $value && ctype_digit( $value ) ) ? $value : '';
+			}
+			return $values;
+		};
+		$on_off          = array( 'on', 'off' );
+		$operateid       = array( '1Auth', '1Gathering' );
 
 		unset( $options['acting_settings']['welcart'] );
-		$options['acting_settings']['welcart']['merchant_id']                   = ( isset( $post_data['merchant_id'] ) ) ? trim( $post_data['merchant_id'] ) : '';
-		$options['acting_settings']['welcart']['merchant_pass']                 = ( isset( $post_data['merchant_pass'] ) ) ? trim( $post_data['merchant_pass'] ) : '';
-		$options['acting_settings']['welcart']['tenant_id']                     = ( isset( $post_data['tenant_id'] ) ) ? trim( $post_data['tenant_id'] ) : '0001';
-		$options['acting_settings']['welcart']['auth_key']                      = ( isset( $post_data['auth_key'] ) ) ? trim( $post_data['auth_key'] ) : '';
-		$options['acting_settings']['welcart']['ope']                           = ( isset( $post_data['ope'] ) ) ? $post_data['ope'] : '';
-		$options['acting_settings']['welcart']['card_activate']                 = ( isset( $post_data['card_activate'] ) ) ? $post_data['card_activate'] : 'off';
-		$options['acting_settings']['welcart']['card_key_aes']                  = ( isset( $post_data['card_key_aes'] ) ) ? $post_data['card_key_aes'] : '';
-		$options['acting_settings']['welcart']['card_key_iv']                   = ( isset( $post_data['card_key_iv'] ) ) ? $post_data['card_key_iv'] : '';
-		$options['acting_settings']['welcart']['foreign_activate']              = ( isset( $post_data['foreign_activate'] ) ) ? $post_data['foreign_activate'] : '';
-		$options['acting_settings']['welcart']['seccd']                         = ( isset( $post_data['seccd'] ) ) ? $post_data['seccd'] : 'on';
-		$options['acting_settings']['welcart']['sec3d_activate']                = ( isset( $post_data['sec3d_activate'] ) ) ? $post_data['sec3d_activate'] : 'off';
-		$options['acting_settings']['welcart']['token_code']                    = ( isset( $post_data['token_code'] ) ) ? trim( $post_data['token_code'] ) : '';
-		$options['acting_settings']['welcart']['quickpay']                      = ( isset( $post_data['quickpay'] ) ) ? $post_data['quickpay'] : '';
-		$options['acting_settings']['welcart']['chooseable_quickpay']           = ( isset( $post_data['chooseable_quickpay'] ) ) ? $post_data['chooseable_quickpay'] : 'on';
-		$options['acting_settings']['welcart']['operateid']                     = ( isset( $post_data['operateid'] ) ) ? $post_data['operateid'] : '1Gathering';
-		$options['acting_settings']['welcart']['operateid_dlseller']            = ( isset( $post_data['operateid_dlseller'] ) ) ? $post_data['operateid_dlseller'] : '1Gathering';
-		$options['acting_settings']['welcart']['auto_settlement_mail']          = ( isset( $post_data['auto_settlement_mail'] ) ) ? $post_data['auto_settlement_mail'] : 'off';
-		$options['acting_settings']['welcart']['howtopay']                      = ( isset( $post_data['howtopay'] ) ) ? $post_data['howtopay'] : '';
-		$options['acting_settings']['welcart']['conv_activate']                 = ( isset( $post_data['conv_activate'] ) ) ? $post_data['conv_activate'] : 'off';
-		$options['acting_settings']['welcart']['conv_limit']                    = ( ! empty( $post_data['conv_limit'] ) ) ? $post_data['conv_limit'] : '7';
-		$options['acting_settings']['welcart']['conv_fee_type']                 = ( isset( $post_data['conv_fee_type'] ) ) ? $post_data['conv_fee_type'] : '';
-		$options['acting_settings']['welcart']['conv_fee']                      = ( isset( $post_data['conv_fee'] ) ) ? $post_data['conv_fee'] : '';
-		$options['acting_settings']['welcart']['conv_fee_limit_amount']         = ( isset( $post_data[ 'conv_fee_limit_amount_' . $options['acting_settings']['welcart']['conv_fee_type'] ] ) ) ? $post_data[ 'conv_fee_limit_amount_' . $options['acting_settings']['welcart']['conv_fee_type'] ] : '';
-		$options['acting_settings']['welcart']['conv_fee_first_amount']         = ( isset( $post_data['conv_fee_first_amount'] ) ) ? $post_data['conv_fee_first_amount'] : '';
-		$options['acting_settings']['welcart']['conv_fee_first_fee']            = ( isset( $post_data['conv_fee_first_fee'] ) ) ? $post_data['conv_fee_first_fee'] : '';
-		$options['acting_settings']['welcart']['conv_fee_amounts']              = ( isset( $post_data['conv_fee_amounts'] ) ) ? explode( '|', $post_data['conv_fee_amounts'] ) : array();
-		$options['acting_settings']['welcart']['conv_fee_fees']                 = ( isset( $post_data['conv_fee_fees'] ) ) ? explode( '|', $post_data['conv_fee_fees'] ) : array();
-		$options['acting_settings']['welcart']['conv_fee_end_fee']              = ( isset( $post_data['conv_fee_end_fee'] ) ) ? $post_data['conv_fee_end_fee'] : '';
-		$options['acting_settings']['welcart']['atodene_activate']              = ( isset( $post_data['atodene_activate'] ) ) ? $post_data['atodene_activate'] : 'off';
-		$options['acting_settings']['welcart']['atodene_byitem']                = ( isset( $post_data['atodene_byitem'] ) ) ? $post_data['atodene_byitem'] : 'off';
-		$options['acting_settings']['welcart']['atodene_billing_method']        = ( isset( $post_data['atodene_billing_method'] ) ) ? $post_data['atodene_billing_method'] : '2';
-		$options['acting_settings']['welcart']['atodene_fee_type']              = ( isset( $post_data['atodene_fee_type'] ) ) ? $post_data['atodene_fee_type'] : '';
-		$options['acting_settings']['welcart']['atodene_fee']                   = ( isset( $post_data['atodene_fee'] ) ) ? $post_data['atodene_fee'] : '';
-		$options['acting_settings']['welcart']['atodene_fee_limit_amount']      = ( isset( $post_data[ 'atodene_fee_limit_amount_' . $options['acting_settings']['welcart']['atodene_fee_type'] ] ) ) ? $post_data[ 'atodene_fee_limit_amount_' . $options['acting_settings']['welcart']['atodene_fee_type'] ] : '';
-		$options['acting_settings']['welcart']['atodene_fee_first_amount']      = ( isset( $post_data['atodene_fee_first_amount'] ) ) ? $post_data['atodene_fee_first_amount'] : '';
-		$options['acting_settings']['welcart']['atodene_fee_first_fee']         = ( isset( $post_data['atodene_fee_first_fee'] ) ) ? $post_data['atodene_fee_first_fee'] : '';
-		$options['acting_settings']['welcart']['atodene_fee_amounts']           = ( isset( $post_data['atodene_fee_amounts'] ) ) ? explode( '|', $post_data['atodene_fee_amounts'] ) : array();
-		$options['acting_settings']['welcart']['atodene_fee_fees']              = ( isset( $post_data['atodene_fee_fees'] ) ) ? explode( '|', $post_data['atodene_fee_fees'] ) : array();
-		$options['acting_settings']['welcart']['atodene_fee_end_fee']           = ( isset( $post_data['atodene_fee_end_fee'] ) ) ? $post_data['atodene_fee_end_fee'] : '';
-		$options['acting_settings']['welcart']['applepay_activate']             = ( isset( $post_data['applepay_activate'] ) ) ? $post_data['applepay_activate'] : 'off';
-		$options['acting_settings']['welcart']['applepay_tenant_id']            = ( isset( $post_data['applepay_tenant_id'] ) ) ? $post_data['applepay_tenant_id'] : '';
-		$options['acting_settings']['welcart']['applepay_quickpay']             = ( isset( $post_data['applepay_quickpay'] ) ) ? $post_data['applepay_quickpay'] : '';
-		$options['acting_settings']['welcart']['applepay_operateid']            = ( isset( $post_data['applepay_operateid'] ) ) ? $post_data['applepay_operateid'] : '1Gathering';
-		$options['acting_settings']['welcart']['applepay_key_aes']              = ( isset( $post_data['applepay_key_aes'] ) ) ? $post_data['applepay_key_aes'] : '';
-		$options['acting_settings']['welcart']['applepay_key_iv']               = ( isset( $post_data['applepay_key_iv'] ) ) ? $post_data['applepay_key_iv'] : '';
-		$options['acting_settings']['welcart']['applepay_certificate_path']     = ( isset( $post_data['applepay_certificate_path'] ) ) ? $post_data['applepay_certificate_path'] : '';
-		$options['acting_settings']['welcart']['applepay_certificate_key_pass'] = ( isset( $post_data['applepay_certificate_key_pass'] ) ) ? $post_data['applepay_certificate_key_pass'] : '';
-		$options['acting_settings']['welcart']['applepay_merchantidentifier']   = ( isset( $post_data['applepay_merchantidentifier'] ) ) ? $post_data['applepay_merchantidentifier'] : '';
-		$options['acting_settings']['welcart']['unionpay_activate']             = ( isset( $post_data['unionpay_activate'] ) ) ? $post_data['unionpay_activate'] : 'off';
-		$options['acting_settings']['welcart']['unionpay_key_aes']              = ( isset( $post_data['unionpay_key_aes'] ) ) ? $post_data['unionpay_key_aes'] : '';
-		$options['acting_settings']['welcart']['unionpay_key_iv']               = ( isset( $post_data['unionpay_key_iv'] ) ) ? $post_data['unionpay_key_iv'] : '';
-		$options['acting_settings']['welcart']['unionpay_pagelanguage']         = ( isset( $post_data['unionpay_pagelanguage'] ) ) ? $post_data['unionpay_pagelanguage'] : '';
+		$options['acting_settings']['welcart']['merchant_id']                   = trim( $str( 'merchant_id' ) );
+		$options['acting_settings']['welcart']['merchant_pass']                 = trim( $str( 'merchant_pass' ) );
+		$options['acting_settings']['welcart']['tenant_id']                     = trim( $str( 'tenant_id', '0001' ) );
+		$options['acting_settings']['welcart']['auth_key']                      = trim( $str( 'auth_key' ) );
+		$options['acting_settings']['welcart']['ope']                           = $choice( 'ope', array( 'test', 'public' ), '' );
+		$options['acting_settings']['welcart']['card_activate']                 = $choice( 'card_activate', array( 'on', 'link', 'off' ), 'off' );
+		$options['acting_settings']['welcart']['card_key_aes']                  = $str( 'card_key_aes' );
+		$options['acting_settings']['welcart']['card_key_iv']                   = $str( 'card_key_iv' );
+		$options['acting_settings']['welcart']['foreign_activate']              = $choice( 'foreign_activate', $on_off, '' );
+		$options['acting_settings']['welcart']['seccd']                         = $choice( 'seccd', $on_off, 'on' );
+		$options['acting_settings']['welcart']['sec3d_activate']                = $choice( 'sec3d_activate', $on_off, 'off' );
+		$options['acting_settings']['welcart']['token_code']                    = trim( $str( 'token_code' ) );
+		$options['acting_settings']['welcart']['quickpay']                      = $choice( 'quickpay', $on_off, '' );
+		$options['acting_settings']['welcart']['chooseable_quickpay']           = $choice( 'chooseable_quickpay', $on_off, 'on' );
+		$options['acting_settings']['welcart']['operateid']                     = $choice( 'operateid', $operateid, '1Gathering' );
+		$options['acting_settings']['welcart']['operateid_dlseller']            = $choice( 'operateid_dlseller', $operateid, '1Gathering' );
+		$options['acting_settings']['welcart']['auto_settlement_mail']          = $choice( 'auto_settlement_mail', $on_off, 'off' );
+		$options['acting_settings']['welcart']['howtopay']                      = $choice( 'howtopay', array( '1', '2', '3' ), '' );
+		$options['acting_settings']['welcart']['conv_activate']                 = $choice( 'conv_activate', $on_off, 'off' );
+		$options['acting_settings']['welcart']['conv_limit']                    = ( ! empty( $number( 'conv_limit' ) ) ) ? $number( 'conv_limit' ) : '7';
+		$options['acting_settings']['welcart']['conv_fee_type']                 = $choice( 'conv_fee_type', array( 'fix', 'change' ), '' );
+		$options['acting_settings']['welcart']['conv_fee']                      = $number( 'conv_fee' );
+		$options['acting_settings']['welcart']['conv_fee_limit_amount']         = ( '' !== $options['acting_settings']['welcart']['conv_fee_type'] ) ? $number( 'conv_fee_limit_amount_' . $options['acting_settings']['welcart']['conv_fee_type'] ) : '';
+		$options['acting_settings']['welcart']['conv_fee_first_amount']         = $number( 'conv_fee_first_amount' );
+		$options['acting_settings']['welcart']['conv_fee_first_fee']            = $number( 'conv_fee_first_fee' );
+		$options['acting_settings']['welcart']['conv_fee_amounts']              = $numbers( 'conv_fee_amounts' );
+		$options['acting_settings']['welcart']['conv_fee_fees']                 = $numbers( 'conv_fee_fees' );
+		$options['acting_settings']['welcart']['conv_fee_end_fee']              = $number( 'conv_fee_end_fee' );
+		$options['acting_settings']['welcart']['atodene_activate']              = $choice( 'atodene_activate', $on_off, 'off' );
+		$options['acting_settings']['welcart']['atodene_byitem']                = $choice( 'atodene_byitem', $on_off, 'off' );
+		$options['acting_settings']['welcart']['atodene_billing_method']        = $choice( 'atodene_billing_method', array( '2', '3' ), '2' );
+		$options['acting_settings']['welcart']['atodene_fee_type']              = $choice( 'atodene_fee_type', array( 'fix', 'change' ), '' );
+		$options['acting_settings']['welcart']['atodene_fee']                   = $number( 'atodene_fee' );
+		$options['acting_settings']['welcart']['atodene_fee_limit_amount']      = ( '' !== $options['acting_settings']['welcart']['atodene_fee_type'] ) ? $number( 'atodene_fee_limit_amount_' . $options['acting_settings']['welcart']['atodene_fee_type'] ) : '';
+		$options['acting_settings']['welcart']['atodene_fee_first_amount']      = $number( 'atodene_fee_first_amount' );
+		$options['acting_settings']['welcart']['atodene_fee_first_fee']         = $number( 'atodene_fee_first_fee' );
+		$options['acting_settings']['welcart']['atodene_fee_amounts']           = $numbers( 'atodene_fee_amounts' );
+		$options['acting_settings']['welcart']['atodene_fee_fees']              = $numbers( 'atodene_fee_fees' );
+		$options['acting_settings']['welcart']['atodene_fee_end_fee']           = $number( 'atodene_fee_end_fee' );
+		$options['acting_settings']['welcart']['applepay_activate']             = $choice( 'applepay_activate', $on_off, 'off' );
+		$options['acting_settings']['welcart']['applepay_tenant_id']            = $str( 'applepay_tenant_id' );
+		$options['acting_settings']['welcart']['applepay_quickpay']             = $choice( 'applepay_quickpay', $on_off, '' );
+		$options['acting_settings']['welcart']['applepay_operateid']            = $choice( 'applepay_operateid', $operateid, '1Gathering' );
+		$options['acting_settings']['welcart']['applepay_key_aes']              = $str( 'applepay_key_aes' );
+		$options['acting_settings']['welcart']['applepay_key_iv']               = $str( 'applepay_key_iv' );
+		$options['acting_settings']['welcart']['applepay_certificate_path']     = $str( 'applepay_certificate_path' );
+		$options['acting_settings']['welcart']['applepay_certificate_key_pass'] = $str( 'applepay_certificate_key_pass' );
+		$options['acting_settings']['welcart']['applepay_merchantidentifier']   = $str( 'applepay_merchantidentifier' );
+		$options['acting_settings']['welcart']['unionpay_activate']             = $choice( 'unionpay_activate', $on_off, 'off' );
+		$options['acting_settings']['welcart']['unionpay_key_aes']              = $str( 'unionpay_key_aes' );
+		$options['acting_settings']['welcart']['unionpay_key_iv']               = $str( 'unionpay_key_iv' );
+		$options['acting_settings']['welcart']['unionpay_pagelanguage']         = $choice( 'unionpay_pagelanguage', array( '', 'zh_CN', 'zh_TW', 'en_US', 'ja_JP', 'ko_KR' ), '' );
 
-		if ( 'on' === $options['acting_settings']['welcart']['card_activate'] || 'on' === $options['acting_settings']['welcart']['conv_activate'] ) {
+		if ( 'on' === $options['acting_settings']['welcart']['card_activate'] || 'link' === $options['acting_settings']['welcart']['card_activate'] ||
+			'on' === $options['acting_settings']['welcart']['conv_activate'] ||
+			'on' === $options['acting_settings']['welcart']['atodene_activate'] ||
+			'on' === $options['acting_settings']['welcart']['applepay_activate'] ||
+			'on' === $options['acting_settings']['welcart']['unionpay_activate'] ) {
 			$unavailable_activate = false;
 			foreach ( $payment_method as $settlement => $payment ) {
 				if ( in_array( $settlement, $this->unavailable_method, true ) && 'activate' === $payment['use'] ) {
@@ -1369,42 +1404,51 @@ jQuery(document).ready( function( $ ) {
 			if ( $unavailable_activate ) {
 				$this->error_mes .= __( '* Settlement that can not be used together is activated.', 'usces' ) . '<br />';
 			} else {
-				if ( WCUtils::is_blank( $post_data['merchant_id'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['welcart']['merchant_id'] ) ) {
 					$this->error_mes .= __( '* Please enter the Merchant ID.', 'usces' ) . '<br />';
 				}
-				if ( WCUtils::is_blank( $post_data['merchant_pass'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['welcart']['merchant_pass'] ) ) {
 					$this->error_mes .= __( '* Please enter the Merchant Password.', 'usces' ) . '<br />';
 				}
-				if ( WCUtils::is_blank( $post_data['tenant_id'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['welcart']['tenant_id'] ) ) {
 					$this->error_mes .= __( '* Please enter the Tenant ID.', 'usces' ) . '<br />';
 				}
-				if ( WCUtils::is_blank( $post_data['auth_key'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['welcart']['auth_key'] ) ) {
 					$this->error_mes .= __( '* Please enter the Settlement auth key.', 'usces' ) . '<br />';
 				} else {
-					$auth_key        = md5( $post_data['auth_key'] );
+					$auth_key        = md5( $options['acting_settings']['welcart']['auth_key'] );
 					$welcartpay_keys = get_option( 'usces_welcartpay_keys', array() );
 					if ( ! in_array( $auth_key, $welcartpay_keys, true ) ) {
 						$this->error_mes .= __( '* The Settlement auth key is incorrect.', 'usces' ) . '<br />';
 					}
 				}
-				if ( WCUtils::is_blank( $post_data['ope'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['welcart']['ope'] ) ) {
 					$this->error_mes .= __( '* Please select the operating environment.', 'usces' ) . '<br />';
 				}
-				if ( WCUtils::is_blank( $post_data['operateid'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['welcart']['operateid'] ) ) {
 					$this->error_mes .= __( '* Please select the processing classification.', 'usces' ) . '<br />';
 				}
 				if ( 'on' === $options['acting_settings']['welcart']['card_activate'] ) {
-					if ( WCUtils::is_blank( $post_data['token_code'] ) ) {
+					if ( WCUtils::is_blank( $options['acting_settings']['welcart']['token_code'] ) ) {
 						$this->error_mes .= __( '* Please enter the Token auth code.', 'usces' ) . '<br />';
+					}
+				}
+				if ( 'public' === $options['acting_settings']['welcart']['ope'] &&
+					( ( 'on' === $options['acting_settings']['welcart']['card_activate'] && 'on' === $options['acting_settings']['welcart']['sec3d_activate'] ) || 'link' === $options['acting_settings']['welcart']['card_activate'] ) ) {
+					if ( WCUtils::is_blank( $options['acting_settings']['welcart']['card_key_aes'] ) ) {
+						$this->error_mes .= __( '* Please enter the 3D Secure Encryption Key.', 'usces' ) . '<br />';
+					}
+					if ( WCUtils::is_blank( $options['acting_settings']['welcart']['card_key_iv'] ) ) {
+						$this->error_mes .= __( '* Please enter the 3D Secure Initialization Vector.', 'usces' ) . '<br />';
 					}
 				}
 			}
 		}
 		if ( 'on' === $options['acting_settings']['welcart']['unionpay_activate'] ) {
-			if ( WCUtils::is_blank( $post_data['unionpay_key_aes'] ) ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['welcart']['unionpay_key_aes'] ) ) {
 				$this->error_mes .= __( '* Please enter the UnionPay tripartite encryption key.', 'usces' ) . '<br />';
 			}
-			if ( WCUtils::is_blank( $post_data['unionpay_key_iv'] ) ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['welcart']['unionpay_key_iv'] ) ) {
 				$this->error_mes .= __( '* Please enter the UnionPay tripartite initialization vector.', 'usces' ) . '<br />';
 			}
 		}
@@ -1594,7 +1638,7 @@ jQuery(document).ready( function( $ ) {
 			<tr id="ex_merchant_id_welcart" class="explanation"><td colspan="2"><?php esc_html_e( 'Merchant ID (single-byte numbers only) issued from e-SCOTT.', 'usces' ); ?></td></tr>
 			<tr>
 				<th><a class="explanation-label" id="label_ex_merchant_pass_welcart"><?php esc_html_e( 'Merchant Password', 'usces' ); /* マーチャントパスワード */ ?></a></th>
-				<td><input name="merchant_pass" type="text" id="merchant_pass_welcart" value="<?php echo esc_attr( $acting_opts['merchant_pass'] ); ?>" class="regular-text" /></td>
+				<td><input name="merchant_pass" type="password" autocomplete="new-password" id="merchant_pass_welcart" value="<?php echo esc_attr( $acting_opts['merchant_pass'] ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_merchant_pass_welcart" class="explanation"><td colspan="2"><?php esc_html_e( 'Merchant Password (single-byte alphanumeric characters only) issued from e-SCOTT.', 'usces' ); ?></td></tr>
 			<tr>
@@ -1604,7 +1648,7 @@ jQuery(document).ready( function( $ ) {
 			<tr id="ex_tenant_id_welcart" class="explanation"><td colspan="2"><?php echo wp_kses_post( __( 'Tenant ID issued from e-SCOTT.<br />If you have only one shop to contract, enter 0001.', 'usces' ) ); ?></td></tr>
 			<tr>
 				<th><a class="explanation-label" id="label_ex_auth_key_welcart"><?php esc_html_e( 'Settlement auth key', 'usces' ); /* 決済認証キー */ ?></a></th>
-				<td><input name="auth_key" type="text" id="auth_key_welcart" value="<?php echo esc_attr( $acting_opts['auth_key'] ); ?>" class="regular-text" /></td>
+				<td><input name="auth_key" type="password" autocomplete="new-password" id="auth_key_welcart" value="<?php echo esc_attr( $acting_opts['auth_key'] ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_auth_key_welcart" class="explanation"><td colspan="2"><?php esc_html_e( 'Settlement auth key (single-byte numbers only) issued from e-SCOTT.', 'usces' ); ?></td></tr>
 			<tr>
@@ -1632,12 +1676,12 @@ jQuery(document).ready( function( $ ) {
 			<tr id="ex_sec3d_activate" class="explanation card_welcart card_sec3d_welcart"><td colspan="2"><?php esc_html_e( '3D secure authentication at the time of payment. If you want to use it, you need to apply to SP.LINKS Inc.', 'usces' ); ?></td></tr>
 			<tr class="card_welcart card_key_welcart">
 				<th><a class="explanation-label" id="label_ex_card_key_aes_welcart"><?php esc_html_e( 'Encryption Key', 'usces' ); /* 暗号化キー */ ?></a></th>
-				<td><input name="card_key_aes" type="text" id="card_key_aes_welcart" value="<?php echo esc_attr( $acting_opts['card_key_aes'] ); ?>" class="regular-text" /></td>
+				<td><input name="card_key_aes" type="password" autocomplete="new-password" id="card_key_aes_welcart" value="<?php echo esc_attr( $acting_opts['card_key_aes'] ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_card_key_aes_welcart" class="explanation card_welcart card_key_welcart"><td colspan="2"><?php esc_html_e( 'Encryption key (single-byte alphanumeric characters only) issued by e-SCOTT.', 'usces' ); ?><?php esc_html_e( 'If you want to use 3D Secure Authentication or External Link Type Payment, please apply to SP.LINKS Inc.', 'usces' ); ?></td></tr>
 			<tr class="card_welcart card_key_welcart">
 				<th><a class="explanation-label" id="label_ex_card_key_iv_welcart"><?php esc_html_e( 'Initialization Vector', 'usces' ); /* 初期化ベクトル */ ?></a></th>
-				<td><input name="card_key_iv" type="text" id="card_key_iv_welcart" value="<?php echo esc_attr( $acting_opts['card_key_iv'] ); ?>" class="regular-text" /></td>
+				<td><input name="card_key_iv" type="password" autocomplete="new-password" id="card_key_iv_welcart" value="<?php echo esc_attr( $acting_opts['card_key_iv'] ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_card_key_iv_welcart" class="explanation card_welcart card_key_welcart"><td colspan="2"><?php esc_html_e( 'Initialization vector (single-byte alphanumeric characters only) issued by e-SCOTT.', 'usces' ); ?><?php esc_html_e( 'If you want to use 3D Secure Authentication or External Link Type Payment, please apply to SP.LINKS Inc.', 'usces' ); ?></td></tr>
 			<tr class="card_token_code_welcart">
@@ -1751,12 +1795,12 @@ jQuery(document).ready( function( $ ) {
 			</tr>
 			<tr class="unionpay_welcart">
 				<th><a class="explanation-label" id="label_ex_unionpay_key_aes_welcart"><?php esc_html_e( 'Encryption Key', 'usces' ); /* 銀聯暗号化キー */ ?></a></th>
-				<td><input name="unionpay_key_aes" type="text" id="unionpay_key_aes_welcart" value="<?php echo esc_attr( $acting_opts['unionpay_key_aes'] ); ?>" class="regular-text" /></td>
+				<td><input name="unionpay_key_aes" type="password" autocomplete="new-password" id="unionpay_key_aes_welcart" value="<?php echo esc_attr( $acting_opts['unionpay_key_aes'] ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_unionpay_key_aes_welcart" class="explanation unionpay_welcart"><td colspan="2"><?php esc_html_e( 'UnionPay encryption key (single-byte alphanumeric characters only) issued by e-SCOTT.', 'usces' ); ?></td></tr>
 			<tr class="unionpay_welcart">
 				<th><a class="explanation-label" id="label_ex_unionpay_key_iv_welcart"><?php esc_html_e( 'Initialization Vector', 'usces' ); /* 銀聯初期化ベクトル */ ?></a></th>
-				<td><input name="unionpay_key_iv" type="text" id="unionpay_key_iv_welcart" value="<?php echo esc_attr( $acting_opts['unionpay_key_iv'] ); ?>" class="regular-text" /></td>
+				<td><input name="unionpay_key_iv" type="password" autocomplete="new-password" id="unionpay_key_iv_welcart" value="<?php echo esc_attr( $acting_opts['unionpay_key_iv'] ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_unionpay_key_iv_welcart" class="explanation unionpay_welcart"><td colspan="2"><?php esc_html_e( 'UnionPay initialization vector (single-byte alphanumeric characters only) issued by e-SCOTT.', 'usces' ); ?></td></tr>
 			<tr class="unionpay_welcart">
@@ -7523,7 +7567,13 @@ jQuery.event.add( window, "load", function() {
 		$latest_log = array();
 		$log_data   = $this->get_acting_history_log( $log_key );
 		if ( ! empty( $log_data ) ) {
-			$latest_log = current( $log_data );
+			$history = current( $log_data );
+			$log     = usces_unserialize( $history['log'] );
+			// Keep only the fields shown in the operation log.
+			$latest_log = array(
+				'datetime' => $history['datetime'],
+				'log'      => is_array( $log ) ? array_intersect_key( $log, array_flip( array( 'TransactionId', 'OperateId', 'Amount', 'ResponseCd' ) ) ) : array(),
+			);
 		}
 
 		Logger::log( $order_id, 'orderedit', 'update', array( 'acting_welcart_card' => $latest_log ) );

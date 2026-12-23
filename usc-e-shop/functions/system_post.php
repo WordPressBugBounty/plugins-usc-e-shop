@@ -113,6 +113,9 @@ function usces_get_system_option( $option_name, $keyflag = 'sort' ) {
 	}
 
 	foreach ( $option_value as $id => $value ) {
+		if ( ! is_array( $value ) || ! isset( $value['name'] ) ) {
+			continue;
+		}
 		$key = isset( $value[ $keyflag ] ) ? $value[ $keyflag ] : $value['sort'];
 		switch ( $option_name ) {
 			case 'usces_payment_method':
@@ -134,6 +137,24 @@ function usces_get_system_option( $option_name, $keyflag = 'sort' ) {
 }
 
 /**
+ * Get the stored name of a payment method.
+ *
+ * @param array $payment Payment method from usces_get_system_option().
+ * @return string
+ */
+function wel_get_payment_raw_name( $payment ) {
+	$name = isset( $payment['name'] ) ? $payment['name'] : '';
+	if ( ! isset( $payment['id'] ) ) {
+		return $name;
+	}
+	$methods = get_option( 'usces_payment_method' );
+	if ( isset( $methods[ $payment['id'] ]['name'] ) && is_string( $methods[ $payment['id'] ]['name'] ) && esc_js( $methods[ $payment['id'] ]['name'] ) === $name ) {
+		return $methods[ $payment['id'] ]['name'];
+	}
+	return $name;
+}
+
+/**
  * Sort system option
  *
  * @param string $option_name Option name.
@@ -147,6 +168,9 @@ function usces_sort_system_option( $option_name, $idstr ) {
 		$ids = explode( ',', $idstr );
 		$c   = 0;
 		foreach ( (array) $ids as $id ) {
+			if ( ! isset( $option_value[ $id ] ) ) {
+				continue;
+			}
 			$option_value[ $id ]['sort'] = $c;
 			$c++;
 		}
@@ -245,7 +269,7 @@ function _payment_list_row( $value ) {
 	$r           = '';
 	$style       = '';
 	$id          = (int) $value['id'];
-	$name        = $value['name'];
+	$name        = wel_get_payment_raw_name( $value );
 	$explanation = ( ! empty( $value['explanation'] ) ) ? $value['explanation'] : '';
 	$settlement  = $value['settlement'];
 	$module      = ( ! empty( $value['module'] ) ) ? $value['module'] : '';
@@ -407,12 +431,21 @@ function add_payment_method() {
 	$newvalue['explanation'] = isset( $_POST['newexplanation'] ) ? trim( wp_unslash( $_POST['newexplanation'] ) ) : '';
 	$newvalue['settlement']  = isset( $_POST['newsettlement'] ) ? wp_unslash( $_POST['newsettlement'] ) : '';
 	$newvalue['module']      = isset( $_POST['newmodule'] ) ? trim( wp_unslash( $_POST['newmodule'] ) ) : '';
-	$newvalue                = apply_filters( 'usces_filter_add_payment_method', $newvalue );
+	if ( ! current_user_can( 'unfiltered_html' ) ) {
+		$newvalue['explanation'] = wp_kses_post( $newvalue['explanation'] );
+	}
+	if ( ! is_string( $newvalue['settlement'] ) || ! array_key_exists( $newvalue['settlement'], wel_get_payment_type() ) ) {
+		return false;
+	}
+	$newvalue = apply_filters( 'usces_filter_add_payment_method', $newvalue );
 	// if ( 'acting_paypal_ec' == $newvalue['settlement'] ) {
 	// 	$newvalue = usces_add_payment_method_paypal_explanation( $newvalue );
 	// }
+	if ( isset( $newvalue['name'] ) && is_string( $newvalue['name'] ) && false !== strpos( $newvalue['name'], '\\' ) ) {
+		return -3;
+	}
 	if ( ! empty( $newvalue['name'] ) ) {
-		$lid = usces_add_system_option( 'usces_payment_method', $newvalue );
+		$lid = usces_add_system_option( 'usces_payment_method', wp_slash( $newvalue ) );
 		// if ( USCES_JP && 0 <= $lid && 'acting_paypal_ec' == $newvalue['settlement'] ) {
 		// 	$lid = usces_add_payment_method_paypal_bank( $newvalue );
 		// }
@@ -435,11 +468,24 @@ function up_payment_method() {
 	$value['module']      = isset( $_POST['module'] ) ? trim( wp_unslash( $_POST['module'] ) ) : '';
 	$value['sort']        = isset( $_POST['sort'] ) ? (int) wp_unslash( $_POST['sort'] ) : 0;
 	$value['use']         = isset( $_POST['use'] ) ? wp_unslash( $_POST['use'] ) : 'activate';
-	$value                = apply_filters( 'usces_filter_up_payment_method', $value );
+	if ( ! current_user_can( 'unfiltered_html' ) ) {
+		$value['explanation'] = wp_kses_post( $value['explanation'] );
+	}
+	$payments       = get_option( 'usces_payment_method' );
+	$known_type     = is_string( $value['settlement'] ) && array_key_exists( $value['settlement'], wel_get_payment_type() );
+	$inactive_blank = ( '#NONE#' === $value['settlement'] && 'deactivate' === $value['use'] );
+	if ( ! is_scalar( $id ) || ! is_array( $payments ) || ! isset( $payments[ $id ] )
+		|| ! ( $known_type || $inactive_blank ) || ! in_array( $value['use'], array( 'activate', 'deactivate' ), true ) ) {
+		return -2;
+	}
+	$value = apply_filters( 'usces_filter_up_payment_method', $value );
+	if ( isset( $value['name'] ) && is_string( $value['name'] ) && false !== strpos( $value['name'], '\\' ) ) {
+		return -3;
+	}
 
 	if ( ! empty( $value['name'] ) && ! WCUtils::is_blank( $id ) ) {
 
-		$id = usces_update_system_option( 'usces_payment_method', $id, $value );
+		$id = usces_update_system_option( 'usces_payment_method', $id, wp_slash( $value ) );
 
 		return $id;
 	}
@@ -536,12 +582,16 @@ function update_delivery_method() {
 	$name    = trim( esc_js( $_POST['name'] ) );
 	$id      = (int) esc_js( $_POST['id'] );
 	$charge  = (int) esc_js( $_POST['charge'] );
-	$index   = 0;
+	$index   = -1;
 	$ct      = ( isset( $options['delivery_method'] ) && is_array( $options['delivery_method'] ) ) ? count( $options['delivery_method'] ) : 0;
 	for ( $i = 0; $i < $ct; $i++ ) {
 		if ( $options['delivery_method'][ $i ]['id'] === $id ) {
 			$index = $i;
 		}
+	}
+	// Only update an existing row.
+	if ( 0 > $index ) {
+		return false;
 	}
 	$time       = wel_esc_script( str_replace( "\r\n", "\n", wp_unslash( $_POST['timeband'] ) ) );
 	$time       = str_replace( "\r", "\n", $time );
@@ -582,12 +632,16 @@ function update_delivery_method() {
 function delete_delivery_method() {
 	$options = get_option( 'usces', array() );
 	$id      = (int) wp_unslash( $_POST['id'] );
-	$index   = 0;
+	$index   = -1;
 	$ct      = ( isset( $options['delivery_method'] ) && is_array( $options['delivery_method'] ) ) ? count( $options['delivery_method'] ) : 0;
 	for ( $i = 0; $i < $ct; $i++ ) {
 		if ( $options['delivery_method'][ $i ]['id'] === $id ) {
 			$index = $i;
 		}
+	}
+	// Only update an existing row.
+	if ( 0 > $index ) {
+		return false;
 	}
 	array_splice( $options['delivery_method'], $index, 1 );
 	update_option( 'usces', $options );
@@ -605,12 +659,16 @@ function delete_delivery_method() {
 function moveup_delivery_method() {
 	$options     = get_option( 'usces', array() );
 	$selected_id = (int) wp_unslash( $_POST['id'] );
-	$index       = 0;
+	$index       = -1;
 	$ct          = ( isset( $options['delivery_method'] ) && is_array( $options['delivery_method'] ) ) ? count( $options['delivery_method'] ) : 0;
 	for ( $i = 0; $i < $ct; $i++ ) {
 		if ( $options['delivery_method'][ $i ]['id'] === $selected_id ) {
 			$index = $i;
 		}
+	}
+	// Only update an existing row.
+	if ( 0 > $index ) {
+		return false;
 	}
 	if ( 0 !== $index ) {
 		$from_index = $index;
@@ -669,12 +727,16 @@ function moveup_delivery_method() {
 function movedown_delivery_method() {
 	$options     = get_option( 'usces', array() );
 	$selected_id = (int) wp_unslash( $_POST['id'] );
-	$index       = 0;
+	$index       = -1;
 	$ct          = ( isset( $options['delivery_method'] ) && is_array( $options['delivery_method'] ) ) ? count( $options['delivery_method'] ) : 0;
 	for ( $i = 0; $i < $ct; $i++ ) {
 		if ( $options['delivery_method'][ $i ]['id'] === $selected_id ) {
 			$index = $i;
 		}
+	}
+	// Only update an existing row.
+	if ( 0 > $index ) {
+		return false;
 	}
 	if ( $index < $ct - 1 ) {
 		$from_index = $index;
@@ -747,13 +809,22 @@ function add_shipping_charge() {
 	foreach ( (array) $target_market as $tm ) {
 		$prefs = get_usces_states( $tm );
 		array_shift( $prefs );
-		$value = wp_unslash( $_POST[ 'value_' . $tm ] );
+		$value = isset( $_POST[ 'value_' . $tm ] ) ? wp_unslash( $_POST[ 'value_' . $tm ] ) : array();
 
 		$options['shipping_charge'][ $index ]['id']   = $newid;
 		$options['shipping_charge'][ $index ]['name'] = esc_js( $name );
 		$prefs_count                                  = count( $prefs );
+		// Do not store values that are not posted as a list.
+		if ( ! is_array( $value ) ) {
+			return false;
+		}
 		for ( $i = 0; $i < $prefs_count; $i++ ) {
-			$options['shipping_charge'][ $index ][ $tm ][ $prefs[ $i ] ] = (float) $value[ $i ];
+			$v = isset( $value[ $i ] ) ? $value[ $i ] : '';
+			// Do not store a negative value.
+			if ( ! is_scalar( $v ) || 0 > (float) $v ) {
+				return false;
+			}
+			$options['shipping_charge'][ $index ][ $tm ][ $prefs[ $i ] ] = (float) $v;
 		}
 	}
 	update_option( 'usces', $options );
@@ -771,7 +842,7 @@ function update_shipping_charge() {
 	$options = get_option( 'usces', array() );
 	$name    = trim( wp_unslash( $_POST['name'] ) );
 	$id      = (int) wp_unslash( $_POST['id'] );
-	$index   = 0;
+	$index   = -1;
 
 	$shipping_charge_count = ( isset( $options['shipping_charge'] ) && is_array( $options['shipping_charge'] ) ) ? count( $options['shipping_charge'] ) : 0;
 	for ( $i = 0; $i < $shipping_charge_count; $i++ ) {
@@ -779,15 +850,28 @@ function update_shipping_charge() {
 			$index = $i;
 		}
 	}
+	// Only update an existing row.
+	if ( 0 > $index ) {
+		return false;
+	}
 	$options['shipping_charge'][ $index ]['name'] = esc_js( $name );
 	$target_market = ( isset( $options['system']['target_market'] ) && ! empty( $options['system']['target_market'] ) ) ? $options['system']['target_market'] : usces_get_local_target_market();
 	foreach ( (array) $target_market as $tm ) {
 		$prefs = get_usces_states( $tm );
 		array_shift( $prefs );
-		$value       = wp_unslash( $_POST[ 'value_' . $tm ] );
+		$value       = isset( $_POST[ 'value_' . $tm ] ) ? wp_unslash( $_POST[ 'value_' . $tm ] ) : array();
 		$prefs_count = count( $prefs );
+		// Do not store values that are not posted as a list.
+		if ( ! is_array( $value ) ) {
+			return false;
+		}
 		for ( $i = 0; $i < $prefs_count; $i++ ) {
-			$options['shipping_charge'][ $index ][ $tm ][ $prefs[ $i ] ] = (float) $value[ $i ];
+			$v = isset( $value[ $i ] ) ? $value[ $i ] : '';
+			// Do not store a negative value.
+			if ( ! is_scalar( $v ) || 0 > (float) $v ) {
+				return false;
+			}
+			$options['shipping_charge'][ $index ][ $tm ][ $prefs[ $i ] ] = (float) $v;
 		}
 	}
 	$options = apply_filters( 'usces_filter_update_shipping_charge', $options, $index, $name, $id );
@@ -806,13 +890,17 @@ function update_shipping_charge() {
 function delete_shipping_charge() {
 	$options = get_option( 'usces', array() );
 	$id      = (int) wp_unslash( $_POST['id'] );
-	$index   = 0;
+	$index   = -1;
 
 	$shipping_charge_count = ( isset( $options['shipping_charge'] ) && is_array( $options['shipping_charge'] ) ) ? count( $options['shipping_charge'] ) : 0;
 	for ( $i = 0; $i < $shipping_charge_count; $i++ ) {
 		if ( $options['shipping_charge'][ $i ]['id'] === $id ) {
 			$index = $i;
 		}
+	}
+	// Only update an existing row.
+	if ( 0 > $index ) {
+		return false;
 	}
 	array_splice( $options['shipping_charge'], $index, 1 );
 	update_option( 'usces', $options );
@@ -844,13 +932,22 @@ function add_delivery_days() {
 	foreach ( (array) $target_market as $tm ) {
 		$prefs = get_usces_states( $tm );
 		array_shift( $prefs );
-		$value = wp_unslash( $_POST[ 'value_' . $tm ] );
+		$value = isset( $_POST[ 'value_' . $tm ] ) ? wp_unslash( $_POST[ 'value_' . $tm ] ) : array();
 
 		$options['delivery_days'][ $index ]['id']   = $newid;
 		$options['delivery_days'][ $index ]['name'] = esc_js( $name );
 		$prefs_count                                = count( $prefs );
+		// Do not store values that are not posted as a list.
+		if ( ! is_array( $value ) ) {
+			return false;
+		}
 		for ( $i = 0; $i < $prefs_count; $i++ ) {
-			$options['delivery_days'][ $index ][ $tm ][ $prefs[ $i ] ] = (int) $value[ $i ];
+			$v = isset( $value[ $i ] ) ? $value[ $i ] : '';
+			// Do not store a negative value.
+			if ( ! is_scalar( $v ) || 0 > (int) $v ) {
+				return false;
+			}
+			$options['delivery_days'][ $index ][ $tm ][ $prefs[ $i ] ] = (int) $v;
 		}
 	}
 	update_option( 'usces', $options );
@@ -868,7 +965,7 @@ function update_delivery_days() {
 	$options = get_option( 'usces', array() );
 	$name    = trim( wp_unslash( $_POST['name'] ) );
 	$id      = (int) wp_unslash( $_POST['id'] );
-	$index   = 0;
+	$index   = -1;
 
 	$delivery_days_count = ( isset( $options['delivery_days'] ) && is_array( $options['delivery_days'] ) ) ? count( $options['delivery_days'] ) : 0;
 	for ( $i = 0; $i < $delivery_days_count; $i++ ) {
@@ -876,15 +973,28 @@ function update_delivery_days() {
 			$index = $i;
 		}
 	}
+	// Only update an existing row.
+	if ( 0 > $index ) {
+		return false;
+	}
 	$options['delivery_days'][ $index ]['name'] = esc_js( $name );
 	$target_market = ( isset( $options['system']['target_market'] ) && ! empty( $options['system']['target_market'] ) ) ? $options['system']['target_market'] : usces_get_local_target_market();
 	foreach ( (array) $target_market as $tm ) {
 		$prefs = get_usces_states( $tm );
 		array_shift( $prefs );
-		$value       = wp_unslash( $_POST[ 'value_' . $tm ] );
+		$value       = isset( $_POST[ 'value_' . $tm ] ) ? wp_unslash( $_POST[ 'value_' . $tm ] ) : array();
 		$prefs_count = count( $prefs );
+		// Do not store values that are not posted as a list.
+		if ( ! is_array( $value ) ) {
+			return false;
+		}
 		for ( $i = 0; $i < $prefs_count; $i++ ) {
-			$options['delivery_days'][ $index ][ $tm ][ $prefs[ $i ] ] = (int) $value[ $i ];
+			$v = isset( $value[ $i ] ) ? $value[ $i ] : '';
+			// Do not store a negative value.
+			if ( ! is_scalar( $v ) || 0 > (int) $v ) {
+				return false;
+			}
+			$options['delivery_days'][ $index ][ $tm ][ $prefs[ $i ] ] = (int) $v;
 		}
 	}
 	update_option( 'usces', $options );
@@ -901,12 +1011,16 @@ function update_delivery_days() {
 function delete_delivery_days() {
 	$options             = get_option( 'usces', array() );
 	$id                  = (int) wp_unslash( $_POST['id'] );
-	$index               = 0;
+	$index               = -1;
 	$delivery_days_count = ( isset( $options['delivery_days'] ) && is_array( $options['delivery_days'] ) ) ? count( $options['delivery_days'] ) : 0;
 	for ( $i = 0; $i < $delivery_days_count; $i++ ) {
 		if ( $options['delivery_days'][ $i ]['id'] === $id ) {
 			$index = $i;
 		}
+	}
+	// Only update an existing row.
+	if ( 0 > $index ) {
+		return false;
 	}
 	array_splice( $options['delivery_days'], $index, 1 );
 	update_option( 'usces', $options );
@@ -932,6 +1046,7 @@ function shop_options_ajax() {
 	}
 
 	$mode = ( isset( $_POST['mode'] ) ) ? wp_unslash( $_POST['mode'] ) : '';
+	$res  = '';
 	switch ( $mode ) {
 		case 'add_delivery_method':
 			$res = add_delivery_method();
@@ -966,6 +1081,9 @@ function shop_options_ajax() {
 		case 'delete_delivery_days':
 			$res = delete_delivery_days();
 			break;
+	}
+	if ( false === $res ) {
+		wp_die( '', '', array( 'response' => 400 ) );
 	}
 
 	die( $res ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Ajax response (JSON or an ID) read by JavaScript.

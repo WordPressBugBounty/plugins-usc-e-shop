@@ -56,10 +56,21 @@ class USCES_GOOGLE_RECAPTCHA {
 				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
-			self::$opts['status']     = filter_input( INPUT_POST, 'google_recaptcha_status', FILTER_VALIDATE_INT );
+			$status = filter_input( INPUT_POST, 'google_recaptcha_status' );
+			$score  = filter_input( INPUT_POST, 'score' );
+			if ( null === $status || false === $status ) {
+				self::$opts['status'] = 0;
+			} elseif ( in_array( $status, array( '0', '1' ), true ) ) {
+				self::$opts['status'] = (int) $status;
+			}
 			self::$opts['site_key']   = filter_input( INPUT_POST, 'site_key', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
 			self::$opts['secret_key'] = filter_input( INPUT_POST, 'secret_key', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
-			self::$opts['score']      = filter_input( INPUT_POST, 'score', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+			if ( in_array( $score, array( '1.0', '0.9', '0.8', '0.7', '0.6', '0.5', '0.4', '0.3', '0.2', '0.1', '0.0' ), true ) ) {
+				self::$opts['score'] = $score;
+			}
+			if ( empty( self::$opts['site_key'] ) || empty( self::$opts['secret_key'] ) ) {
+				self::$opts['status'] = 0;
+			}
 
 			if ( ! self::$opts['status'] ) {
 				update_option( 'usces_recaptcha_condition', '' );
@@ -109,7 +120,7 @@ class USCES_GOOGLE_RECAPTCHA {
 						</tr>
 						<tr height="35">
 							<th class="system_th"><a style="cursor:pointer;" onclick="toggleVisibility('ex_google_recaptcha_secret_key');"><?php esc_html_e( 'Secret Key', 'usces' ); ?></a></th>
-							<td width="10"><input name="secret_key" id="secret_key" type="text" value="<?php echo esc_attr( self::$opts['secret_key'] ); ?>" /></td>
+							<td width="10"><input name="secret_key" id="secret_key" type="password" autocomplete="new-password" value="<?php echo esc_attr( self::$opts['secret_key'] ); ?>" /></td>
 							<td><div id="ex_google_recaptcha_secret_key" class="explanation"><?php esc_html_e( 'The secret key used for validation. It must not be public.', 'usces' ); ?></div></td>
 							<td><div id="error_google_recaptcha_secret_key" class="explanation"><?php esc_html_e( 'Please enter the secret key.', 'usces' ); ?></div></td>
 						</tr>

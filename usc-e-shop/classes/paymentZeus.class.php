@@ -529,10 +529,13 @@ class ZEUS_SETTLEMENT {
 	 * admin_notices
 	 */
 	public function admin_notices() {
+		if ( ! current_user_can( 'wel_manage_setting' ) ) {
+			return;
+		}
 		$acting_opts = $this->get_acting_settings();
 		if ( isset( $acting_opts['activate'] ) && 'on' === $acting_opts['activate'] ) {
 			if ( ! isset( $acting_opts['vercheck'] ) || '115' !== $acting_opts['vercheck'] ) {
-				echo '<div class="error"><p>決済に「ゼウス」をご利用の場合は、<a href="' . esc_url( admin_url( 'admin.php?usces_page=usces_settlement' ) ) . '">「セキュリティーコード」の設定内容を確認</a>して更新ボタンを押してください。設定を更新するとこのメッセージは表示されなくなります。</p></div>';
+				echo '<div class="error"><p>決済に「ゼウス」をご利用の場合は、<a href="' . esc_url( admin_url( 'admin.php?page=usces_settlement' ) ) . '">「セキュリティーコード」の設定内容を確認</a>して更新ボタンを押してください。設定を更新するとこのメッセージは表示されなくなります。</p></div>';
 			}
 		}
 	}
@@ -653,8 +656,10 @@ jQuery(document).ready(function($) {
 			if( 0 < fee_amounts.length ) {
 				var amount = parseInt($("#fee_first_amount").val()) + 1;
 				for( var i = 0; i < fee_amounts.length; i++ ) {
-					html = '<tr id="row_'+i+'"><td class="cod_f"><span id="amount_'+i+'">'+amount+'</span></td><td class="cod_m"><?php esc_html_e( ' - ', 'usces' ); ?></td><td class="cod_e"><input name="fee_amounts['+i+']" type="text" class="short_str num" value="'+fee_amounts[i]+'" /></td><td class="cod_cod"><input name="fee_fees['+i+']" type="text" class="short_str num" value="'+fee_fees[i]+'" /></td></tr>';
+					html = '<tr id="row_'+i+'"><td class="cod_f"><span id="amount_'+i+'">'+amount+'</span></td><td class="cod_m"><?php esc_html_e( ' - ', 'usces' ); ?></td><td class="cod_e"><input name="fee_amounts['+i+']" type="text" class="short_str num" value="" /></td><td class="cod_cod"><input name="fee_fees['+i+']" type="text" class="short_str num" value="" /></td></tr>';
 					$("#fee_change_field").append(html);
+					$("#fee_change_field tr:last .cod_e input").val(fee_amounts[i]);
+					$("#fee_change_field tr:last .cod_cod input").val(fee_fees[i]);
 					amount = parseInt(fee_amounts[i]) + 1;
 				}
 				$("#end_amount").html(amount);
@@ -1377,59 +1382,95 @@ jQuery(document).ready(function($) {
 		$this->error_mes = '';
 		$options         = get_option( 'usces', array() );
 		$payment_method  = usces_get_system_option( 'usces_payment_method', 'settlement' );
-		$post_data       = wp_unslash( $_POST );
+		$post_data       = $_POST;
+		$str             = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice          = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
+		$number          = function ( $key, $fallback = '' ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			$value = is_string( $post_data[ $key ] ) ? trim( $post_data[ $key ] ) : '';
+			return ( '' !== $value && ctype_digit( $value ) ) ? $value : '';
+		};
+		$numbers         = function ( $key ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) || ! is_string( $post_data[ $key ] ) ) {
+				return array();
+			}
+			$values = explode( '|', $post_data[ $key ] );
+			foreach ( $values as $i => $value ) {
+				$value        = trim( $value );
+				$values[ $i ] = ( '' !== $value && ctype_digit( $value ) ) ? $value : '';
+			}
+			return $values;
+		};
+		$on_off          = array( 'on', 'off' );
+		$pay_cvs         = array();
+		if ( isset( $post_data['pay_cvs'] ) && is_array( $post_data['pay_cvs'] ) ) {
+			foreach ( $post_data['pay_cvs'] as $pay_cvs_code ) {
+				if ( in_array( $pay_cvs_code, array( 'D001', 'D002', 'D030', 'D015', 'D050', 'D060' ), true ) ) {
+					$pay_cvs[] = $pay_cvs_code;
+				}
+			}
+		}
 
 		unset( $options['acting_settings']['zeus'] );
-		$options['acting_settings']['zeus']['card_activate'] = ( isset( $post_data['card_activate'] ) ) ? $post_data['card_activate'] : '';
-		$options['acting_settings']['zeus']['clientip']      = ( isset( $post_data['clientip'] ) ) ? trim( $post_data['clientip'] ) : '';
-		$options['acting_settings']['zeus']['connection']    = ( isset( $post_data['connection'] ) ) ? $post_data['connection'] : 1;
-		$options['acting_settings']['zeus']['3dsecur']       = ( isset( $post_data['3dsecur'] ) ) ? $post_data['3dsecur'] : 2;
+		$options['acting_settings']['zeus']['card_activate'] = $choice( 'card_activate', $on_off, '' );
+		$options['acting_settings']['zeus']['clientip']      = trim( $str( 'clientip' ) );
+		$options['acting_settings']['zeus']['connection']    = $choice( 'connection', array( '1', '2' ), 1 );
+		$options['acting_settings']['zeus']['3dsecur']       = $choice( '3dsecur', array( '1', '2' ), 2 );
 		if ( isset( $post_data['3ds_pattern'] ) ) {
-			$options['acting_settings']['zeus']['3ds_pattern'] = $post_data['3ds_pattern'];
+			$options['acting_settings']['zeus']['3ds_pattern'] = $str( '3ds_pattern' );
 		}
-		$options['acting_settings']['zeus']['security'] = ( isset( $post_data['security'] ) ) ? $post_data['security'] : 2;
+		$options['acting_settings']['zeus']['security'] = $choice( 'security', array( '1', '2' ), 2 );
 		if ( isset( $post_data['authkey'] ) ) {
-			$options['acting_settings']['zeus']['authkey'] = trim( $post_data['authkey'] );
+			$options['acting_settings']['zeus']['authkey'] = trim( $str( 'authkey' ) );
 		}
-		$options['acting_settings']['zeus']['quickcharge']           = ( isset( $post_data['quickcharge'] ) ) ? $post_data['quickcharge'] : '';
-		$options['acting_settings']['zeus']['batch']                 = ( isset( $post_data['batch'] ) ) ? $post_data['batch'] : '';
-		$options['acting_settings']['zeus']['auto_settlement_mail']  = ( isset( $post_data['auto_settlement_mail'] ) ) ? $post_data['auto_settlement_mail'] : 'off';
-		$options['acting_settings']['zeus']['howpay']                = ( isset( $post_data['howpay'] ) ) ? $post_data['howpay'] : '';
-		$options['acting_settings']['zeus']['howpay_B1']             = ( isset( $post_data['howpay_B1'] ) ) ? $post_data['howpay_B1'] : '';
-		$options['acting_settings']['zeus']['howpay_02']             = ( isset( $post_data['howpay_02'] ) ) ? $post_data['howpay_02'] : '';
-		$options['acting_settings']['zeus']['bank_activate']         = ( isset( $post_data['bank_activate'] ) ) ? $post_data['bank_activate'] : '';
-		$options['acting_settings']['zeus']['bank_ope']              = ( isset( $post_data['bank_ope'] ) ) ? $post_data['bank_ope'] : '';
-		$options['acting_settings']['zeus']['clientip_bank']         = ( isset( $post_data['clientip_bank'] ) ) ? trim( $post_data['clientip_bank'] ) : '';
-		$options['acting_settings']['zeus']['testid_bank']           = ( isset( $post_data['testid_bank'] ) ) ? trim( $post_data['testid_bank'] ) : '';
-		$options['acting_settings']['zeus']['bank_expired_date']     = ( isset( $post_data['bank_expired_date'] ) ) ? trim( $post_data['bank_expired_date'] ) : '';
-		$options['acting_settings']['zeus']['conv_activate']         = ( isset( $post_data['conv_activate'] ) ) ? $post_data['conv_activate'] : '';
-		$options['acting_settings']['zeus']['conv_ope']              = ( isset( $post_data['conv_ope'] ) ) ? $post_data['conv_ope'] : '';
-		$options['acting_settings']['zeus']['clientip_conv']         = ( isset( $post_data['clientip_conv'] ) ) ? trim( $post_data['clientip_conv'] ) : '';
-		$options['acting_settings']['zeus']['testid_conv']           = ( isset( $post_data['testid_conv'] ) ) ? trim( $post_data['testid_conv'] ) : '';
-		$options['acting_settings']['zeus']['test_type_conv']        = ( ( isset( $post_data['testid_conv'] ) && WCUtils::is_blank( $post_data['testid_conv'] ) ) || ( ! isset( $post_data['test_type'] ) ) ) ? 0 : $post_data['test_type'];
-		$options['acting_settings']['zeus']['pay_cvs']               = ( isset( $post_data['pay_cvs'] ) ) ? $post_data['pay_cvs'] : array();
-		$options['acting_settings']['zeus']['conv_span']             = ( isset( $post_data['conv_span'] ) ) ? trim( $post_data['conv_span'] ) : '';
-		$options['acting_settings']['zeus']['bnpl_activate']         = ( isset( $post_data['bnpl_activate'] ) ) ? $post_data['bnpl_activate'] : '';
-		$options['acting_settings']['zeus']['clientip_bnpl']         = ( isset( $post_data['clientip_bnpl'] ) ) ? trim( $post_data['clientip_bnpl'] ) : '';
-		$options['acting_settings']['zeus']['bnpl_linkpassword']     = ( isset( $post_data['bnpl_linkpassword'] ) ) ? trim( $post_data['bnpl_linkpassword'] ) : '';
-		$options['acting_settings']['zeus']['bnpl_fee_type']         = ( isset( $post_data['bnpl_fee_type'] ) ) ? $post_data['bnpl_fee_type'] : '';
-		$options['acting_settings']['zeus']['bnpl_fee']              = ( isset( $post_data['bnpl_fee'] ) ) ? $post_data['bnpl_fee'] : '';
-		$options['acting_settings']['zeus']['bnpl_fee_limit_amount'] = ( isset( $post_data[ 'bnpl_fee_limit_amount_' . $options['acting_settings']['zeus']['bnpl_fee_type'] ] ) ) ? $post_data[ 'bnpl_fee_limit_amount_' . $options['acting_settings']['zeus']['bnpl_fee_type'] ] : '';
-		$options['acting_settings']['zeus']['bnpl_fee_first_amount'] = ( isset( $post_data['bnpl_fee_first_amount'] ) ) ? $post_data['bnpl_fee_first_amount'] : '';
-		$options['acting_settings']['zeus']['bnpl_fee_first_fee']    = ( isset( $post_data['bnpl_fee_first_fee'] ) ) ? $post_data['bnpl_fee_first_fee'] : '';
-		$options['acting_settings']['zeus']['bnpl_fee_amounts']      = ( isset( $post_data['bnpl_fee_amounts'] ) ) ? explode( '|', $post_data['bnpl_fee_amounts'] ) : array();
-		$options['acting_settings']['zeus']['bnpl_fee_fees']         = ( isset( $post_data['bnpl_fee_fees'] ) ) ? explode( '|', $post_data['bnpl_fee_fees'] ) : array();
-		$options['acting_settings']['zeus']['bnpl_fee_end_fee']      = ( isset( $post_data['bnpl_fee_end_fee'] ) ) ? $post_data['bnpl_fee_end_fee'] : '';
+		$options['acting_settings']['zeus']['quickcharge']           = $choice( 'quickcharge', $on_off, '' );
+		$options['acting_settings']['zeus']['batch']                 = $choice( 'batch', $on_off, '' );
+		$options['acting_settings']['zeus']['auto_settlement_mail']  = $choice( 'auto_settlement_mail', $on_off, 'off' );
+		$options['acting_settings']['zeus']['howpay']                = $choice( 'howpay', $on_off, '' );
+		$options['acting_settings']['zeus']['howpay_B1']             = $choice( 'howpay_B1', array( 'on' ), '' );
+		$options['acting_settings']['zeus']['howpay_02']             = $choice( 'howpay_02', array( 'on' ), '' );
+		$options['acting_settings']['zeus']['bank_activate']         = $choice( 'bank_activate', $on_off, '' );
+		$options['acting_settings']['zeus']['bank_ope']              = $choice( 'bank_ope', array( 'test', 'public' ), '' );
+		$options['acting_settings']['zeus']['clientip_bank']         = trim( $str( 'clientip_bank' ) );
+		$options['acting_settings']['zeus']['testid_bank']           = trim( $str( 'testid_bank' ) );
+		$options['acting_settings']['zeus']['bank_expired_date']     = $number( 'bank_expired_date' );
+		$options['acting_settings']['zeus']['conv_activate']         = $choice( 'conv_activate', $on_off, '' );
+		$options['acting_settings']['zeus']['conv_ope']              = $choice( 'conv_ope', array( 'test', 'public' ), '' );
+		$options['acting_settings']['zeus']['clientip_conv']         = trim( $str( 'clientip_conv' ) );
+		$options['acting_settings']['zeus']['testid_conv']           = trim( $str( 'testid_conv' ) );
+		$options['acting_settings']['zeus']['test_type_conv']        = ( ( isset( $post_data['testid_conv'] ) && WCUtils::is_blank( $options['acting_settings']['zeus']['testid_conv'] ) ) || ( ! isset( $post_data['test_type'] ) ) ) ? 0 : $choice( 'test_type', array( '0', '1', '2' ), 0 );
+		$options['acting_settings']['zeus']['pay_cvs']               = $pay_cvs;
+		$options['acting_settings']['zeus']['conv_span']             = $number( 'conv_span' );
+		$options['acting_settings']['zeus']['bnpl_activate']         = $choice( 'bnpl_activate', $on_off, '' );
+		$options['acting_settings']['zeus']['clientip_bnpl']         = trim( $str( 'clientip_bnpl' ) );
+		$options['acting_settings']['zeus']['bnpl_linkpassword']     = trim( $str( 'bnpl_linkpassword' ) );
+		$options['acting_settings']['zeus']['bnpl_fee_type']         = $choice( 'bnpl_fee_type', array( 'fix', 'change' ), '' );
+		$options['acting_settings']['zeus']['bnpl_fee']              = $number( 'bnpl_fee' );
+		$options['acting_settings']['zeus']['bnpl_fee_limit_amount'] = ( '' !== $options['acting_settings']['zeus']['bnpl_fee_type'] ) ? $number( 'bnpl_fee_limit_amount_' . $options['acting_settings']['zeus']['bnpl_fee_type'] ) : '';
+		$options['acting_settings']['zeus']['bnpl_fee_first_amount'] = $number( 'bnpl_fee_first_amount' );
+		$options['acting_settings']['zeus']['bnpl_fee_first_fee']    = $number( 'bnpl_fee_first_fee' );
+		$options['acting_settings']['zeus']['bnpl_fee_amounts']      = $numbers( 'bnpl_fee_amounts' );
+		$options['acting_settings']['zeus']['bnpl_fee_fees']         = $numbers( 'bnpl_fee_fees' );
+		$options['acting_settings']['zeus']['bnpl_fee_end_fee']      = $number( 'bnpl_fee_end_fee' );
 
 		if ( 'on' === $options['acting_settings']['zeus']['card_activate'] ) {
-			if ( WCUtils::is_blank( $post_data['clientip'] ) ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['zeus']['clientip'] ) ) {
 				$this->error_mes .= '※カード決済IPコードを入力してください<br />';
 			}
-			if ( WCUtils::is_blank( $post_data['authkey'] ) && 2 === (int) $post_data['connection'] ) {
+			if ( WCUtils::is_blank( $str( 'authkey' ) ) && 2 === (int) $options['acting_settings']['zeus']['connection'] ) {
 				$this->error_mes .= '※認証キーを入力してください<br />';
 			}
-			if ( isset( $post_data['batch'] ) && 'on' === $post_data['batch'] ) {
-				if ( isset( $post_data['quickcharge'] ) && 'on' === $post_data['quickcharge'] ) {
+			if ( 'on' === $options['acting_settings']['zeus']['batch'] ) {
+				if ( 'on' === $options['acting_settings']['zeus']['quickcharge'] ) {
 				} else {
 					$this->error_mes                                  .= '※バッチ処理を利用する場合は、QuickCharge を「利用する」にしてください<br />';
 					$options['acting_settings']['zeus']['quickcharge'] = 'on';
@@ -1437,29 +1478,29 @@ jQuery(document).ready(function($) {
 			}
 		}
 		if ( 'on' === $options['acting_settings']['zeus']['bank_activate'] ) {
-			if ( WCUtils::is_blank( $post_data['clientip_bank'] ) ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['zeus']['clientip_bank'] ) ) {
 				$this->error_mes .= '※銀行振込決済（入金おまかせサービス）IPコードを入力してください<br />';
 			}
-			if ( WCUtils::is_blank( $post_data['testid_bank'] ) && isset( $post_data['bank_ope'] ) && 'test' === $post_data['bank_ope'] ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['zeus']['testid_bank'] ) && 'test' === $options['acting_settings']['zeus']['bank_ope'] ) {
 				$this->error_mes .= '※銀行振込決済（入金おまかせサービス）テストIDを入力してください<br />';
 			}
 		}
 		if ( 'on' === $options['acting_settings']['zeus']['conv_activate'] ) {
-			if ( WCUtils::is_blank( $post_data['clientip_conv'] ) ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['zeus']['clientip_conv'] ) ) {
 				$this->error_mes .= '※コンビニ決済IPコードを入力してください<br />';
 			}
-			if ( WCUtils::is_blank( $post_data['testid_conv'] ) && isset( $post_data['conv_ope'] ) && 'test' === $post_data['conv_ope'] ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['zeus']['testid_conv'] ) && 'test' === $options['acting_settings']['zeus']['conv_ope'] ) {
 				$this->error_mes .= '※コンビニ決済テストIDを入力してください<br />';
 			}
-			if ( empty( $post_data['pay_cvs'] ) ) {
+			if ( empty( $options['acting_settings']['zeus']['pay_cvs'] ) ) {
 				$this->error_mes .= '※コンビニ種類を選択してください<br />';
 			}
 		}
 		if ( 'on' === $options['acting_settings']['zeus']['bnpl_activate'] ) {
-			if ( WCUtils::is_blank( $post_data['clientip_bnpl'] ) ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['zeus']['clientip_bnpl'] ) ) {
 				$this->error_mes .= '※あと払い決済IPコードを入力してください<br />';
 			}
-			if ( WCUtils::is_blank( $post_data['bnpl_linkpassword'] ) ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['zeus']['bnpl_linkpassword'] ) ) {
 				$this->error_mes .= '※あと払い決済APIキーを入力してください<br />';
 			}
 		}
@@ -1545,6 +1586,7 @@ jQuery(document).ready(function($) {
 			}
 			if ( 'on' !== $options['acting_settings']['zeus']['quickcharge'] || 'off' === $options['acting_settings']['zeus']['activate'] ) {
 				usces_clear_quickcharge( 'zeus_pcid' );
+				usces_clear_quickcharge( 'zeus_partofcard' );
 			}
 			$deactivate = array();
 			foreach ( $payment_method as $settlement => $payment ) {
@@ -1689,7 +1731,7 @@ jQuery(document).ready(function($) {
 			<tr id="ex_connection_zeus" class="explanation card_zeus"><td colspan="2">認証接続方法。契約に従って指定する必要があります。</td></tr>
 			<tr class="card_zeus">
 				<th><a class="explanation-label" id="label_ex_authkey_zeus">認証キー</a></th>
-				<td><input name="authkey" type="text" id="clid_zeus" value="<?php echo esc_attr( $authkey ); ?>" class="regular-text" /></td>
+				<td><input name="authkey" type="password" autocomplete="new-password" id="clid_zeus" value="<?php echo esc_attr( $authkey ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_authkey_zeus" class="explanation card_zeus"><td colspan="2">契約時にゼウスから発行される認証キー（半角数字）</td></tr>
 			<tr class="card_zeus 3dsecur_zeus">
@@ -1857,7 +1899,7 @@ jQuery(document).ready(function($) {
 			<tr id="ex_bnpl_clid_zeus" class="explanation bnpl_zeus"><td colspan="2">契約時にゼウスから発行されるあと払い決済用のIPコード（半角数字）</td></tr>
 			<tr class="bnpl_zeus">
 				<th><a class="explanation-label" id="label_ex_bnpl_linkpassword_zeus">APIキー</a></th>
-				<td><input name="bnpl_linkpassword" type="text" id="bnpl_linkpassword_zeus" value="<?php echo esc_attr( $bnpl_linkpassword ); ?>" class="regular-text" /></td>
+				<td><input name="bnpl_linkpassword" type="password" autocomplete="new-password" id="bnpl_linkpassword_zeus" value="<?php echo esc_attr( $bnpl_linkpassword ); ?>" class="regular-text" /></td>
 			</tr>
 			<tr id="ex_bnpl_linkpassword_zeus" class="explanation bnpl_zeus"><td colspan="2">契約時にゼウスから発行されるあと払い決済用のAPIキー（半角英数字）</td></tr>
 			<tr class="bnpl_zeus">
@@ -4071,7 +4113,7 @@ jQuery(document).ready(function($) {
 			case 'acting_zeus_bank':
 				$acting_opts = $this->get_acting_settings();
 				if ( ! empty( $acting_opts['bank_expired_date'] ) ) {
-					$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), $acting_opts['bank_expired_date'] ) . __( ')', 'usces' );
+					$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), (int) $acting_opts['bank_expired_date'] ) . __( ')', 'usces' );
 					$str            = apply_filters( 'usces_filter_zeus_payment_limit_bank', $payment_detail, $acting_opts['bank_expired_date'] );
 				}
 				break;
@@ -4083,7 +4125,7 @@ jQuery(document).ready(function($) {
 				}
 				$acting_opts = $this->get_acting_settings();
 				if ( ! empty( $acting_opts['conv_span'] ) ) {
-					$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), $acting_opts['conv_span'] ) . __( ')', 'usces' );
+					$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), (int) $acting_opts['conv_span'] ) . __( ')', 'usces' );
 					$str           .= apply_filters( 'usces_filter_zeus_payment_limit_conv', $payment_detail, $acting_opts['conv_span'] );
 				}
 				break;
@@ -4393,7 +4435,7 @@ jQuery(document).ready(function($) {
 						continue;
 					}
 					$form .= '
-						<option value="' . $pay_cvs_code . '"' . selected( $pay_cvs_code, $pay_cvs, false ) . '>' . usces_get_conv_name( $pay_cvs_code ) . '</option>';
+						<option value="' . esc_attr( $pay_cvs_code ) . '"' . selected( $pay_cvs_code, $pay_cvs, false ) . '>' . usces_get_conv_name( $pay_cvs_code ) . '</option>';
 				}
 				$form .= '
 					</select>
@@ -4802,7 +4844,7 @@ jQuery(document).ready(function($) {
 				}
 			}
 		}
-		return $cod_fee + $fee;
+		return $cod_fee + (int) $fee;
 	}
 
 	/**
@@ -4953,6 +4995,10 @@ jQuery(document).ready(function($) {
 				USCES_ACTING_RETURN_GUARD::save_amount_log( $sendpoint, 'AMOUNT MISMATCH (cart, sendpoint)', 'zeus_card' );
 				wp_redirect( USCES_CART_URL );
 				exit();
+			}
+			if ( false === USCES_ACTING_RETURN_GUARD::is_content_matched_acting_data( $sendpoint ) ) {
+				USCES_ACTING_RETURN_GUARD::save_amount_log( $sendpoint, 'CONTENT MISMATCH (cart, sendpoint)', 'zeus_card' );
+				usces_confirm_changed_redirect();
 			}
 			$sendid = $this->get_sendid( ( isset( $post_data['sendid'] ) ) ? $post_data['sendid'] : '', $sendpoint );
 
@@ -5759,11 +5805,11 @@ jQuery(document).ready(function($) {
 				}
 			}
 			$l10n .= "'zeus_form': 'cart',\n";
-			$l10n .= "'zeus_security': '" . $acting_opts['security'] . "',\n";
-			$l10n .= "'zeus_quickcharge': '" . $acting_opts['quickcharge'] . "',\n";
-			$l10n .= "'zeus_howpay': '" . $acting_opts['howpay'] . "',\n";
+			$l10n .= "'zeus_security': '" . esc_js( $acting_opts['security'] ) . "',\n";
+			$l10n .= "'zeus_quickcharge': '" . esc_js( $acting_opts['quickcharge'] ) . "',\n";
+			$l10n .= "'zeus_howpay': '" . esc_js( $acting_opts['howpay'] ) . "',\n";
 			$l10n .= "'zeus_thisyear': '" . date_i18n( 'Y' ) . "',\n";
-			$l10n .= "'zeus_pcid': '" . $pcid . "',\n";
+			$l10n .= "'zeus_pcid': '" . esc_js( $pcid ) . "',\n";
 			$l10n .= "'zeus_partofcard': '" . esc_js( $partofcard ) . "',\n";
 			if ( ! empty( $pcid ) && ! empty( $partofcard ) ) {
 				$member_update_settlement = add_query_arg(
@@ -5776,7 +5822,7 @@ jQuery(document).ready(function($) {
 				$l10n                    .= "'zeus_cardupdate_url': '" . urlencode( $member_update_settlement ) . "',\n";
 			}
 			$l10n .= "'zeus_card_error': '" . __( 'Credit card information is not appropriate.', 'usces' ) . "',\n";
-			$l10n .= "'zeus_3ds': '" . $acting_opts['3dsecur'] . "',\n";
+			$l10n .= "'zeus_3ds': '" . esc_js( $acting_opts['3dsecur'] ) . "',\n";
 		} elseif ( $usces->is_member_page( $_SERVER['REQUEST_URI'] ) ) {
 			if ( isset( $_GET['usces_page'] ) && ( 'member_register_settlement' === filter_input( INPUT_GET, 'usces_page' ) || 'member_update_settlement' === filter_input( INPUT_GET, 'usces_page' ) ) ) {
 				$acting_opts = $this->get_acting_settings();
@@ -5784,14 +5830,14 @@ jQuery(document).ready(function($) {
 				$pcid        = $usces->get_member_meta_value( 'zeus_pcid', $member['ID'] );
 				$partofcard  = $usces->get_member_meta_value( 'zeus_partofcard', $member['ID'] );
 				$l10n       .= "'zeus_form': 'member',\n";
-				$l10n       .= "'zeus_security': '" . $acting_opts['security'] . "',\n";
-				$l10n       .= "'zeus_quickcharge': '" . $acting_opts['quickcharge'] . "',\n";
+				$l10n       .= "'zeus_security': '" . esc_js( $acting_opts['security'] ) . "',\n";
+				$l10n       .= "'zeus_quickcharge': '" . esc_js( $acting_opts['quickcharge'] ) . "',\n";
 				$l10n       .= "'zeus_thisyear': '" . date_i18n( 'Y' ) . "',\n";
 				$l10n       .= "'zeus_thismonth': '" . date_i18n( 'm' ) . "',\n";
-				$l10n       .= "'zeus_pcid': '" . $pcid . "',\n";
+				$l10n       .= "'zeus_pcid': '" . esc_js( $pcid ) . "',\n";
 				$l10n       .= "'zeus_partofcard': '" . esc_js( $partofcard ) . "',\n";
 				$l10n       .= "'zeus_card_error': '" . __( 'Credit card information is not appropriate.', 'usces' ) . "',\n";
-				$l10n       .= "'zeus_3ds': '" . $acting_opts['3dsecur'] . "',\n";
+				$l10n       .= "'zeus_3ds': '" . esc_js( $acting_opts['3dsecur'] ) . "',\n";
 			}
 		}
 		return $l10n;
@@ -5817,7 +5863,7 @@ jQuery(document).ready(function($) {
 				wp_enqueue_script( 'usces_cart_zeus', USCES_FRONT_PLUGIN_URL . '/js/cart_zeus.js', array( 'jquery' ), USCES_VERSION, true );
 				?>
 <script type="text/javascript">
-var zeusTokenIpcode = "<?php echo esc_attr( $acting_opts['clientip'] ); ?>";
+var zeusTokenIpcode = <?php echo wp_json_encode( $acting_opts['clientip'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>;
 </script>
 				<?php
 			endif;
@@ -5916,7 +5962,7 @@ var zeusTokenIpcode = "<?php echo esc_attr( $acting_opts['clientip'] ); ?>";
 				wp_enqueue_script( 'usces_member_zeus', USCES_FRONT_PLUGIN_URL . '/js/member_zeus.js', array( 'jquery' ), USCES_VERSION, true );
 				?>
 <script type="text/javascript">
-var zeusTokenIpcode = "<?php echo esc_attr( $acting_opts['clientip'] ); ?>";
+var zeusTokenIpcode = <?php echo wp_json_encode( $acting_opts['clientip'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ); ?>;
 </script>
 				<?php
 				print_google_recaptcha_response( filter_input( INPUT_GET, 'usces_page' ), 'member-card-info', 'member_update_settlement' );
@@ -7339,6 +7385,14 @@ jQuery.event.add(window,'load',function() {
 				);
 				wp_send_json( $result_data );
 			}
+			if ( false === USCES_ACTING_RETURN_GUARD::is_content_matched_acting_data( $sendpoint ) ) {
+				USCES_ACTING_RETURN_GUARD::save_amount_log( $sendpoint, 'CONTENT MISMATCH (cart, sendpoint)', 'zeus_card_API(3D Enrol)' );
+				$result_data = array(
+					'action' => 'session',
+					'status' => 'error',
+				);
+				wp_send_json( $result_data );
+			}
 
 			$data                               = array();
 			$data['authentication']['clientip'] = $acting_opts['clientip'];
@@ -7576,6 +7630,9 @@ jQuery.event.add(window,'load',function() {
 					)
 				);
 				exit();
+			} elseif ( false === USCES_ACTING_RETURN_GUARD::is_content_matched_acting_data( $charge['control_key'] ) ) {
+				USCES_ACTING_RETURN_GUARD::save_amount_log( $sendpoint, 'CONTENT MISMATCH (3D Secure)', 'zeus_card_API(3D Auth)' );
+				usces_confirm_changed_redirect();
 			}
 
 			$data        = array();

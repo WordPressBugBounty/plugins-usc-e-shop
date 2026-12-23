@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // member list download
 function usces_download_member_list() {
 
-	if ( ! usces_admin_user_can_download_list() ) {
+	if ( ! current_user_can( 'wel_manage_order' ) ) {
 		exit();
 	}
 
@@ -124,7 +124,7 @@ function usces_download_member_list() {
 			if( $entry['position'] == 'name_pre' ) {
 				$name = $entry['name'];
 				$csmb_key = 'csmb_'.$key;
-				if( isset( $_REQUEST['check'][$csmb_key] ) ) $line .= $th_h.usces_entity_decode( $name, $ext ).$th_f;
+				if( isset( $_REQUEST['check'][$csmb_key] ) ) $line .= $th_h.usces_entity_decode( usces_csv_text_value( $name ), $ext ).$th_f;
 			}
 		}
 	}
@@ -137,7 +137,7 @@ function usces_download_member_list() {
 			if( $entry['position'] == 'name_after' ) {
 				$name = $entry['name'];
 				$csmb_key = 'csmb_'.$key;
-				if( isset( $_REQUEST['check'][$csmb_key] ) ) $line .= $th_h.usces_entity_decode( $name, $ext ).$th_f;
+				if( isset( $_REQUEST['check'][$csmb_key] ) ) $line .= $th_h.usces_entity_decode( usces_csv_text_value( $name ), $ext ).$th_f;
 			}
 		}
 	}
@@ -169,7 +169,7 @@ function usces_download_member_list() {
 			if( $entry['position'] == 'fax_after' ) {
 				$name = $entry['name'];
 				$csmb_key = 'csmb_'.$key;
-				if( isset( $_REQUEST['check'][$csmb_key] ) ) $line .= $th_h.usces_entity_decode( $name, $ext ).$th_f;
+				if( isset( $_REQUEST['check'][$csmb_key] ) ) $line .= $th_h.usces_entity_decode( usces_csv_text_value( $name ), $ext ).$th_f;
 			}
 		}
 	}
@@ -181,10 +181,22 @@ function usces_download_member_list() {
 
 	//==========================================================================
 
+	$member_rows = array();
+	$row_count   = 0;
 	foreach( (array)$rows as $array ) {
 		$member_id = $array['ID'];
-		$query = $wpdb->prepare( "SELECT * FROM $usces_member_table WHERE ID = %d", $member_id );
-		$data = $wpdb->get_row( $query, ARRAY_A );
+		// Read the member rows for every 500 members.
+		if ( 0 === $row_count % 500 ) {
+			$member_rows = array();
+			$chunk_ids   = array_map( 'absint', wp_list_pluck( array_slice( (array) $rows, $row_count, 500 ), 'ID' ) );
+			$chunk_rows  = $wpdb->get_results( "SELECT * FROM $usces_member_table WHERE ID IN (" . implode( ',', $chunk_ids ) . ')', ARRAY_A );
+			foreach ( (array) $chunk_rows as $member_row ) {
+				$member_rows[ (int) $member_row['ID'] ] = $member_row;
+			}
+			unset( $chunk_rows );
+		}
+		++$row_count;
+		$data = isset( $member_rows[ (int) $member_id ] ) ? $member_rows[ (int) $member_id ] : null;
 
 		$line .= $tr_h;
 		$line .= $td_h1.$member_id.$td_f;
@@ -252,7 +264,7 @@ function usces_download_member_list() {
 		switch( $applyform ) {
 		case 'JP':
 			if( isset( $_REQUEST['check']['zip'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_zip'] ), $ext ).$td_f;
-			if( isset( $_REQUEST['check']['country'] ) ) $address_info .= $td_h.$usces_settings['country'][$usces->get_member_meta_value( 'customer_country', $member_id )].$td_f;
+			if( isset( $_REQUEST['check']['country'] ) ) $address_info .= $td_h.( $usces_settings['country'][ $usces->get_member_meta_value( 'customer_country', $member_id ) ] ?? '' ).$td_f;
 			if( isset( $_REQUEST['check']['pref'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_pref'] ), $ext ).$td_f;
 			if( isset( $_REQUEST['check']['address1'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_address1'] ), $ext ).$td_f;
 			if( isset( $_REQUEST['check']['address2'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_address2'] ), $ext ).$td_f;
@@ -266,7 +278,7 @@ function usces_download_member_list() {
 			if( isset( $_REQUEST['check']['address3'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_address3'] ), $ext ).$td_f;
 			if( isset( $_REQUEST['check']['address1'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_address1'] ), $ext ).$td_f;
 			if( isset( $_REQUEST['check']['pref'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_pref'] ), $ext ).$td_f;
-			if( isset( $_REQUEST['check']['country'] ) ) $address_info .= $td_h.$usces_settings['country'][$usces->get_member_meta_value( 'customer_country', $member_id )].$td_f;
+			if( isset( $_REQUEST['check']['country'] ) ) $address_info .= $td_h.( $usces_settings['country'][ $usces->get_member_meta_value( 'customer_country', $member_id ) ] ?? '' ).$td_f;
 			if( isset( $_REQUEST['check']['zip'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_zip'] ), $ext ).$td_f;
 			if( isset( $_REQUEST['check']['tel'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_tel'] ), $ext ).$td_f;
 			if( isset( $_REQUEST['check']['fax'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['mem_fax'] ), $ext ).$td_f;
@@ -443,7 +455,7 @@ function usces_download_product_list() {
 
 			if( isset( $_REQUEST['check']['date'] ) ) $line .= $td_h.$array['date'].$td_f;
 			if( isset( $_REQUEST['check']['mem_id'] ) ) $line .= $td_h.$array['mem_id'].$td_f;
-			if( isset( $_REQUEST['check']['name'] ) ) $line .= $td_h.usces_entity_decode( $array['name'], $ext ).$td_f;
+			if( isset( $_REQUEST['check']['name'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $array['name'] ), $ext ).$td_f;
 			if( isset( $_REQUEST['check']['delivery_method'] ) ) {
 				$delivery_method = '';
 				if( strtoupper( $array['delivery_method'] ) == '#NONE#' ) {
@@ -451,20 +463,20 @@ function usces_download_product_list() {
 				} else {
 					foreach( (array)$usces->options['delivery_method'] as $dkey => $delivery ) {
 						if( $delivery['id'] == $array['delivery_method'] ) {
-							$delivery_method = $delivery['name'];
+							$delivery_method = wel_get_delivery_method_name( $delivery['name'] );
 							break;
 						}
 					}
 				}
-				$line .= $td_h.$delivery_method.$td_f;
+				$line .= $td_h.usces_entity_decode( usces_csv_text_value( $delivery_method ), $ext ).$td_f;
 			}
 			if( isset( $_REQUEST['check']['shipping_date'] ) ) $line .= $td_h.$array['order_modified'].$td_f;
 			$line .= apply_filters( 'usces_filter_chk_pro_data_head', NULL, $usces_opt_order, $array, $cart_row );
 
-			$line .= $td_h.$cart_row['item_code'].$td_f;
-			$line .= $td_h.$cart_row['sku_code'].$td_f;
-			if( isset( $_REQUEST['check']['item_name'] ) ) $line .= $td_h.usces_entity_decode( $cart_row['item_name'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['sku_name'] ) ) $line .= $td_h.usces_entity_decode( $cart_row['sku_name'], $ext ).$td_f;
+			$line .= $td_h.usces_entity_decode( usces_csv_text_value( $cart_row['item_code'] ), $ext ).$td_f;
+			$line .= $td_h.usces_entity_decode( usces_csv_text_value( $cart_row['sku_code'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['item_name'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $cart_row['item_name'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['sku_name'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $cart_row['sku_name'] ), $ext ).$td_f;
 			if( isset( $_REQUEST['check']['options'] ) ) {
 				$query = $wpdb->prepare( "SELECT * FROM $usces_ordercart_meta_table WHERE cart_id = %d AND meta_type = %s ORDER BY cartmeta_id", $cart_row['cart_id'], 'option' );
 				$options = $wpdb->get_results( $query, ARRAY_A );
@@ -476,20 +488,20 @@ function usces_download_product_list() {
 							if( is_array( $meta_value ) ) {
 								$meta_vals = '';
 								foreach( $meta_value as $array_val ) {
-									$meta_vals .= $nb.urldecode( $array_val );
+									$meta_vals .= $nb.$array_val;
 								}
-								$optstr .= usces_entity_decode( urldecode( $value['meta_key'] ).$sp.$meta_vals, $ext ).$nb;
+								$optstr .= usces_entity_decode( $value['meta_key'].$sp.$meta_vals, $ext ).$nb;
 							} else {
-								$optstr .= usces_entity_decode( urldecode( $value['meta_key'] ).$sp.urldecode( $value['meta_value'] ), $ext ).$nb;
+								$optstr .= usces_entity_decode( $value['meta_key'].$sp.$value['meta_value'], $ext ).$nb;
 							}
 						}
 					}
 				}
-				$line .= $td_h.$optstr.$td_f;
+				$line .= $td_h.usces_csv_text_value( $optstr ).$td_f;
 			}
 			$line .= $td_h.$cart_row['quantity'].$td_f;
 			$line .= $td_h.usces_crform( $cart_row['price'], false, false, 'return', false ).$td_f;
-			if( isset( $_REQUEST['check']['unit'] ) ) $line .= $td_h.usces_entity_decode( $cart_row['unit'], $ext ).$td_f;
+			if( isset( $_REQUEST['check']['unit'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $cart_row['unit'] ), $ext ).$td_f;
 			$line .= apply_filters( 'usces_filter_chk_pro_data_detail', NULL, $usces_opt_order, $array, $cart_row );
 			$line .= $tr_f.$lf;
 		}
@@ -509,7 +521,7 @@ function usces_download_product_list() {
 // order list download
 function usces_download_order_list() {
 
-	if ( ! usces_admin_user_can_download_list() ) {
+	if ( ! current_user_can( 'wel_manage_order' ) ) {
 		exit();
 	}
 
@@ -859,7 +871,7 @@ function usces_download_order_list() {
 		$line .= $td_h.usces_get_deco_order_id( $order_id ).$td_f;
 		$line .= $td_h.$data['order_date'].$td_f;
 		if( isset( $_REQUEST['check']['mem_id'] ) ) $line .= $td_h.$data['mem_id'].$td_f;
-		if( isset( $_REQUEST['check']['email'] ) ) $line .= $td_h.usces_entity_decode( $data['order_email'], $ext ).$td_f;
+		if( isset( $_REQUEST['check']['email'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_email'] ), $ext ).$td_f;
 		if( !empty( $cscs_meta ) ) {
 			foreach( $cscs_meta as $key => $entry ) {
 				if( $entry['position'] == 'name_pre' ) {
@@ -878,7 +890,7 @@ function usces_download_order_list() {
 							}
 							$value = $concatval;
 						}
-						$line .= $td_h.usces_entity_decode( $value, $ext ).$td_f;
+						$line .= $td_h.usces_entity_decode( usces_csv_text_value( $value ), $ext ).$td_f;
 					}
 				}
 			}
@@ -886,12 +898,12 @@ function usces_download_order_list() {
 
 		switch( $applyform ) {
 		case 'JP': 
-			$line .= $td_h.usces_entity_decode( $data['order_name1'].' '.$data['order_name2'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['kana'] ) ) $line .= $td_h.usces_entity_decode( $data['order_name3'].' '.$data['order_name4'], $ext ).$td_f;
+			$line .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_name1'].' '.$data['order_name2'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['kana'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_name3'].' '.$data['order_name4'] ), $ext ).$td_f;
 			break;
 		case 'US':
 		default:
-			$line .= $td_h.usces_entity_decode( $data['order_name2'].' '.$data['order_name1'], $ext ).$td_f;
+			$line .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_name2'].' '.$data['order_name1'] ), $ext ).$td_f;
 			break;
 		}
 
@@ -913,7 +925,7 @@ function usces_download_order_list() {
 							}
 							$value = $concatval;
 						}
-						$line .= $td_h.usces_entity_decode( $value, $ext ).$td_f;
+						$line .= $td_h.usces_entity_decode( usces_csv_text_value( $value ), $ext ).$td_f;
 					}
 				}
 			}
@@ -922,25 +934,25 @@ function usces_download_order_list() {
 		$address_info = '';
 		switch( $applyform ) {
 		case 'JP':
-			if( isset( $_REQUEST['check']['zip'] ) ) $address_info .= $td_h.usces_entity_decode( $data['order_zip'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['country'] ) ) $address_info .= $td_h.$usces_settings['country'][$usces->get_order_meta_value( 'customer_country', $order_id )].$td_f;
-			if( isset( $_REQUEST['check']['pref'] ) ) $address_info .= $td_h.usces_entity_decode( $data['order_pref'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['address1'] ) ) $address_info .= $td_h.usces_entity_decode( $data['order_address1'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['address2'] ) ) $address_info .= $td_h.usces_entity_decode( $data['order_address2'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['address3'] ) ) $address_info .= $td_h.usces_entity_decode( $data['order_address3'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['tel'] ) ) $address_info .= $td_h.usces_entity_decode( $data['order_tel'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['fax'] ) ) $address_info .= $td_h.usces_entity_decode( $data['order_fax'], $ext ).$td_f;
+			if( isset( $_REQUEST['check']['zip'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_zip'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['country'] ) ) $address_info .= $td_h.( $usces_settings['country'][ $usces->get_order_meta_value( 'customer_country', $order_id ) ] ?? '' ).$td_f;
+			if( isset( $_REQUEST['check']['pref'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_pref'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['address1'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_address1'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['address2'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_address2'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['address3'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_address3'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['tel'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_tel'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['fax'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_fax'] ), $ext ).$td_f;
 			break;
 		case 'US':
 		default:
-			if( isset( $_REQUEST['check']['address2'] ) ) $address_info .= $td_h.usces_entity_decode( $data['order_address2'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['address3'] ) ) $address_info .= $td_h.usces_entity_decode( $data['order_address3'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['address1'] ) ) $address_info .= $td_h.usces_entity_decode( $data['order_address1'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['pref'] ) ) $address_info .= $td_h.usces_entity_decode( $data['order_pref'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['country'] ) ) $address_info .= $td_h.$usces_settings['country'][$usces->get_order_meta_value( 'customer_country', $order_id )].$td_f;
-			if( isset( $_REQUEST['check']['zip'] ) ) $address_info .= $td_h.usces_entity_decode( $data['order_zip'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['tel'] ) ) $address_info .= $td_h.usces_entity_decode( $data['order_tel'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['fax'] ) ) $address_info .= $td_h.usces_entity_decode( $data['order_fax'], $ext ).$td_f;
+			if( isset( $_REQUEST['check']['address2'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_address2'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['address3'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_address3'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['address1'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_address1'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['pref'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_pref'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['country'] ) ) $address_info .= $td_h.( $usces_settings['country'][ $usces->get_order_meta_value( 'customer_country', $order_id ) ] ?? '' ).$td_f;
+			if( isset( $_REQUEST['check']['zip'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_zip'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['tel'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_tel'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['fax'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_fax'] ), $ext ).$td_f;
 			break;
 		}
 		$address_info_args = compact( 'td_h', 'td_f', 'ext', 'order_id', 'applyform' );
@@ -964,7 +976,7 @@ function usces_download_order_list() {
 							}
 							$value = $concatval;
 						}
-						$line .= $td_h.usces_entity_decode( $value, $ext ).$td_f;
+						$line .= $td_h.usces_entity_decode( usces_csv_text_value( $value ), $ext ).$td_f;
 					}
 				}
 			}
@@ -989,7 +1001,7 @@ function usces_download_order_list() {
 							}
 							$value = $concatval;
 						}
-						$line .= $td_h.usces_entity_decode( $value, $ext ).$td_f;
+						$line .= $td_h.usces_entity_decode( usces_csv_text_value( $value ), $ext ).$td_f;
 					}
 				}
 			}
@@ -997,12 +1009,12 @@ function usces_download_order_list() {
 
 		switch( $applyform ) {
 		case 'JP':
-			if( isset( $_REQUEST['check']['delivery_name'] ) ) $line .= $td_h.usces_entity_decode( $deli['name1'].' '.$deli['name2'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['delivery_kana'] ) ) $line .= $td_h.usces_entity_decode( $deli['name3'].' '.$deli['name4'], $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_name'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['name1'].' '.$deli['name2'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_kana'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['name3'].' '.$deli['name4'] ), $ext ).$td_f;
 			break;
 		case 'US':
 		default:
-			if( isset( $_REQUEST['check']['delivery_name'] ) ) $line .= $td_h.usces_entity_decode( $deli['name2'].' '.$deli['name1'], $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_name'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['name2'].' '.$deli['name1'] ), $ext ).$td_f;
 			break;
 		}
 
@@ -1024,7 +1036,7 @@ function usces_download_order_list() {
 							}
 							$value = $concatval;
 						}
-						$line .= $td_h.usces_entity_decode( $value, $ext ).$td_f;
+						$line .= $td_h.usces_entity_decode( usces_csv_text_value( $value ), $ext ).$td_f;
 					}
 				}
 			}
@@ -1033,25 +1045,25 @@ function usces_download_order_list() {
 		$address_info = '';
 		switch( $applyform ) {
 		case 'JP':
-			if( isset( $_REQUEST['check']['delivery_zip'] ) ) $address_info .= $td_h.usces_entity_decode( $deli['zipcode'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['delivery_country'] ) ) $address_info .= $td_h.$usces_settings['country'][$deli['country']].$td_f;
-			if( isset( $_REQUEST['check']['delivery_pref'] ) ) $address_info .= $td_h.usces_entity_decode( $deli['pref'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['delivery_address1'] ) ) $address_info .= $td_h.usces_entity_decode( $deli['address1'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['delivery_address2'] ) ) $address_info .= $td_h.usces_entity_decode( $deli['address2'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['delivery_address3'] ) ) $address_info .= $td_h.usces_entity_decode( $deli['address3'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['delivery_tel'] ) ) $address_info .= $td_h.usces_entity_decode( $deli['tel'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['delivery_fax'] ) ) $address_info .= $td_h.usces_entity_decode( $deli['fax'], $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_zip'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['zipcode'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_country'] ) ) $address_info .= $td_h.( $usces_settings['country'][ $deli['country'] ] ?? '' ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_pref'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['pref'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_address1'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['address1'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_address2'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['address2'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_address3'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['address3'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_tel'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['tel'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_fax'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['fax'] ), $ext ).$td_f;
 			break;
 		case 'US':
 		default:
-			if( isset( $_REQUEST['check']['delivery_address2'] ) ) $address_info .= $td_h.usces_entity_decode( $deli['address2'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['delivery_address3'] ) ) $address_info .= $td_h.usces_entity_decode( $deli['address3'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['delivery_address1'] ) ) $address_info .= $td_h.usces_entity_decode( $deli['address1'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['delivery_pref'] ) ) $address_info .= $td_h.usces_entity_decode( $deli['pref'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['delivery_country'] ) ) $address_info .= $td_h.$usces_settings['country'][$deli['country']].$td_f;
-			if( isset( $_REQUEST['check']['delivery_zip'] ) ) $address_info .= $td_h.usces_entity_decode( $deli['zipcode'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['delivery_tel'] ) ) $address_info .= $td_h.usces_entity_decode( $deli['tel'], $ext ).$td_f;
-			if( isset( $_REQUEST['check']['delivery_fax'] ) ) $address_info .= $td_h.usces_entity_decode( $deli['fax'], $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_address2'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['address2'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_address3'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['address3'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_address1'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['address1'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_pref'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['pref'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_country'] ) ) $address_info .= $td_h.( $usces_settings['country'][ $deli['country'] ] ?? '' ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_zip'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['zipcode'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_tel'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['tel'] ), $ext ).$td_f;
+			if( isset( $_REQUEST['check']['delivery_fax'] ) ) $address_info .= $td_h.usces_entity_decode( usces_csv_text_value( $deli['fax'] ), $ext ).$td_f;
 			break;
 		}
 		$line .= apply_filters( 'usces_filter_ord_csv_delivery_address_info', $address_info, $deli, $address_info_args );
@@ -1074,7 +1086,7 @@ function usces_download_order_list() {
 							}
 							$value = $concatval;
 						}
-						$line .= $td_h.usces_entity_decode( $value, $ext ).$td_f;
+						$line .= $td_h.usces_entity_decode( usces_csv_text_value( $value ), $ext ).$td_f;
 					}
 				}
 			}
@@ -1082,7 +1094,7 @@ function usces_download_order_list() {
 		$line .= apply_filters( 'usces_filter_chk_ord_data_delivery', NULL, $usces_opt_order, $order_id, $deli );
 		//----------------------------------------------------------------------
 		if( isset( $_REQUEST['check']['shipping_date'] ) ) $line .= $td_h.$data['order_modified'].$td_f;
-		if( isset( $_REQUEST['check']['peyment_method'] ) ) $line .= $td_h.$data['order_payment_name'].$td_f;
+		if( isset( $_REQUEST['check']['peyment_method'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_payment_name'] ), $ext ).$td_f;
 		if( isset( $_REQUEST['check']['delivery_method'] ) ) {
 			$delivery_method = '';
 			if( strtoupper( $data['order_delivery_method'] ) == '#NONE#' ) {
@@ -1090,15 +1102,15 @@ function usces_download_order_list() {
 			} else {
 				foreach( (array)$usces->options['delivery_method'] as $dkey => $delivery ) {
 					if( $delivery['id'] == $data['order_delivery_method'] ) {
-						$delivery_method = $delivery['name'];
+						$delivery_method = wel_get_delivery_method_name( $delivery['name'] );
 						break;
 					}
 				}
 			}
-			$line .= $td_h.$delivery_method.$td_f;
+			$line .= $td_h.usces_entity_decode( usces_csv_text_value( $delivery_method ), $ext ).$td_f;
 		}
-		if( isset( $_REQUEST['check']['delivery_date'] ) ) $line .= $td_h.$data['order_delivery_date'].$td_f;
-		if( isset( $_REQUEST['check']['delivery_time'] ) ) $line .= $td_h.$data['order_delivery_time'].$td_f;
+		if( isset( $_REQUEST['check']['delivery_date'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_delivery_date'] ), $ext ).$td_f;
+		if( isset( $_REQUEST['check']['delivery_time'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_delivery_time'] ), $ext ).$td_f;
 		if( isset( $_REQUEST['check']['delidue_date'] ) ) {
 			$order_delidue_date = ( strtoupper( $data['order_delidue_date'] ) == '#NONE#' ) ? '' : $data['order_delidue_date'];
 			$line .= $td_h.$order_delidue_date.$td_f;
@@ -1126,7 +1138,7 @@ function usces_download_order_list() {
 		if( usces_is_tax_display() && 'all' == usces_get_tax_target() ) {
 			$line .= $td_h.usces_crform( $data['order_tax'], false, false, 'return', false ).$td_f;
 		}
-		if( isset( $_REQUEST['check']['note'] ) ) $line .= $td_h.usces_entity_decode( $data['order_note'], $ext ).$td_f;
+		if( isset( $_REQUEST['check']['note'] ) ) $line .= $td_h.usces_entity_decode( usces_csv_text_value( $data['order_note'] ), $ext ).$td_f;
 		if( !empty( $csod_meta ) ) {
 			foreach( $csod_meta as $key => $entry ) {
 				$name = $entry['name'];
@@ -1144,7 +1156,7 @@ function usces_download_order_list() {
 						}
 						$value = $concatval;
 					}
-					$line .= $td_h.usces_entity_decode( $value, $ext ).$td_f;
+					$line .= $td_h.usces_entity_decode( usces_csv_text_value( $value ), $ext ).$td_f;
 				}
 			}
 		}

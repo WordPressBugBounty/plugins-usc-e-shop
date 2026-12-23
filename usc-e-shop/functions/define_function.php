@@ -50,9 +50,14 @@ function usces_define_functions() {
 
 			$upload_folder = WP_CONTENT_DIR . USCES_UPLOAD_TEMP . '/';
 			$datas         = array();
+			$file_info     = array();
+			$file_name     = '';
 
 			// Upload.
 			if ( isset( $_REQUEST['action'] ) && 'itemcsv' === $_REQUEST['action'] ) {
+
+				wp_mkdir_p( $upload_folder );
+				wel_protect_upload_temp_dir( $upload_folder );
 
 				$progress = array( 'log' => 'clear' );
 				record_item_up_progress( $progress );
@@ -65,8 +70,8 @@ function usces_define_functions() {
 				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 				$tmp_filename = $filechecked ? $_FILES['usces_upcsv']['tmp_name'] : '';
 
-				list( $fname, $fext ) = explode( '.', $org_filename, 2 );
-				$new_filename         = base64_encode( $fname . '_' . time() . '.' . $fext );
+				list( $fname, $fext ) = array_pad( explode( '.', $org_filename, 2 ), 2, '' );
+				$new_filename         = strtr( base64_encode( $fname . '_' . time() . wp_generate_password( 12, false ) . '.' . $fext ), '+/', '-_' );
 
 				$file_info = array(
 					'filename' => $org_filename,
@@ -109,7 +114,7 @@ function usces_define_functions() {
 				}
 
 				/* check ext */
-				if ( 'csv' !== $fext ) {
+				if ( 'csv' !== $fext || ! is_array( $filechecked ) || 'csv' !== $filechecked['ext'] ) {
 					$progress = array(
 						'info'     => $file_info,
 						'status'   => __( 'forced termination', 'usces' ) . $check_label,
@@ -162,10 +167,10 @@ function usces_define_functions() {
 				$mode_name       = usces_get_upmode_name( $upload_mode );
 				$file_name       = sanitize_text_field( wp_unslash( $_REQUEST['regfile'] ) );
 				$file_name       = wel_esc_upload_file_name( $file_name );
-				$decode_filename = base64_decode( $file_name );
+				$decode_filename = base64_decode( strtr( $file_name, '-_', '+/' ) );
 				$decode_filename = wel_esc_upload_file_name( $decode_filename );
 
-				list( $dfname, $dfext ) = explode( '.', $decode_filename, 2 );
+				list( $dfname, $dfext ) = array_pad( explode( '.', $decode_filename, 2 ), 2, '' );
 
 				$lpos = strrpos( $dfname, '_' );
 				if ( 0 < $lpos ) {
@@ -287,7 +292,7 @@ function usces_define_functions() {
 			}
 			$total_num = count( $lines );
 			if ( $csv_encode_type_sjis ) {
-				$header = trim( mb_convert_encoding( $lines[0], 'UTF-8', 'SJIS' ) );
+				$header = trim( mb_convert_encoding( $lines[0], 'UTF-8', 'SJIS-win' ) );
 			} else {
 				$header = trim( $lines[0] );
 			}
@@ -438,7 +443,7 @@ function usces_define_functions() {
 					}
 
 					$line_num  = $rows_num + 1;
-					$item_code = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_CODE ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_CODE ] );
+					$item_code = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_CODE ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_CODE ] );
 
 					// Split processing.
 					if ( $start_number > $work_number ) {
@@ -498,7 +503,7 @@ function usces_define_functions() {
 					// Column check loop.
 					foreach ( $datas as $key => $data ) {
 
-						$data = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $data, 'UTF-8', 'SJIS' ) ) : trim( $data );
+						$data = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $data, 'UTF-8', 'SJIS-win' ) ) : trim( $data );
 
 						switch ( $key ) {
 							case USCES_COL_ITEM_CODE:
@@ -882,10 +887,10 @@ function usces_define_functions() {
 								}
 							}
 							$cdatas['ID']             = $post_id;
-							$cdatas['post_author']    = ( ! WCUtils::is_blank( $datas[ USCES_COL_POST_AUTHOR ] ) ) ? $datas[ USCES_COL_POST_AUTHOR ] : $user_ID;
-							$cdatas['post_content']   = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_POST_CONTENT ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_POST_CONTENT ] );
-							$cdatas['post_title']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_POST_TITLE ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_POST_TITLE ] );
-							$cdatas['post_excerpt']   = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_POST_EXCERPT ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_POST_EXCERPT ] );
+							$cdatas['post_author']    = ( ! WCUtils::is_blank( $datas[ USCES_COL_POST_AUTHOR ] ) && ctype_digit( (string) $datas[ USCES_COL_POST_AUTHOR ] ) && get_userdata( (int) $datas[ USCES_COL_POST_AUTHOR ] ) ) ? (int) $datas[ USCES_COL_POST_AUTHOR ] : $user_ID;
+							$cdatas['post_content']   = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_POST_CONTENT ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_POST_CONTENT ] );
+							$cdatas['post_title']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_POST_TITLE ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_POST_TITLE ] );
+							$cdatas['post_excerpt']   = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_POST_EXCERPT ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_POST_EXCERPT ] );
 							$cdatas['post_status']    = $datas[ USCES_COL_POST_STATUS ];
 							$cdatas['comment_status'] = ( ! WCUtils::is_blank( $datas[ USCES_COL_POST_COMMENT_STATUS ] ) ) ? $datas[ USCES_COL_POST_COMMENT_STATUS ] : 'close';
 							$cdatas['ping_status']    = 'close';
@@ -893,7 +898,13 @@ function usces_define_functions() {
 							$cdatas['post_type']      = 'post';
 							$cdatas['post_parent']    = 0;
 
-							$spname = ( $csv_encode_type_sjis ) ? sanitize_title( trim( mb_convert_encoding( $datas[ USCES_COL_POST_NAME ], 'UTF-8', 'SJIS' ) ) ) : sanitize_title( trim( $datas[ USCES_COL_POST_NAME ] ) );
+							if ( ! current_user_can( 'unfiltered_html' ) ) {
+								$cdatas['post_content'] = wp_kses_post( $cdatas['post_content'] );
+								$cdatas['post_title']   = wp_kses_data( $cdatas['post_title'] );
+								$cdatas['post_excerpt'] = wp_kses_post( $cdatas['post_excerpt'] );
+							}
+
+							$spname = ( $csv_encode_type_sjis ) ? sanitize_title( trim( mb_convert_encoding( $datas[ USCES_COL_POST_NAME ], 'UTF-8', 'SJIS-win' ) ) ) : sanitize_title( trim( $datas[ USCES_COL_POST_NAME ] ) );
 
 							$cdatas['post_name']             = wp_unique_post_slug( $spname, $cdatas['ID'], $cdatas['post_status'], $cdatas['post_type'], $cdatas['post_parent'] );
 							$cdatas['to_ping']               = '';
@@ -907,7 +918,7 @@ function usces_define_functions() {
 							}
 
 							$cfdata = array();
-							$cfrows = ( $csv_encode_type_sjis ) ? explode( $cf_sp, trim( mb_convert_encoding( $datas[ USCES_COL_CUSTOM_FIELD ], 'UTF-8', 'SJIS' ) ) ) : explode( $cf_sp, trim( $datas[ USCES_COL_CUSTOM_FIELD ] ) );
+							$cfrows = ( $csv_encode_type_sjis ) ? explode( $cf_sp, trim( mb_convert_encoding( $datas[ USCES_COL_CUSTOM_FIELD ], 'UTF-8', 'SJIS-win' ) ) ) : explode( $cf_sp, trim( $datas[ USCES_COL_CUSTOM_FIELD ] ) );
 							if ( is_array( $cfrows ) && 0 < count( $cfrows ) ) {
 								reset( $cfrows );
 
@@ -1065,21 +1076,21 @@ function usces_define_functions() {
 
 							$item_delivery_method = explode( ';', $datas[ USCES_COL_ITEM_DELIVERYMETHOD ] );
 
-							$item['itemCode']              = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_CODE ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_CODE ] );
-							$item['itemName']              = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_NAME ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_NAME ] );
-							$item['itemRestriction']       = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_RESTRICTION ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_RESTRICTION ] );
-							$item['itemPointrate']         = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_POINTRATE ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_POINTRATE ] );
-							$item['itemGpNum1']            = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_GPNUM1 ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_GPNUM1 ] );
-							$item['itemGpDis1']            = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_GPDIS1 ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_GPDIS1 ] );
-							$item['itemGpNum2']            = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_GPNUM2 ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_GPNUM2 ] );
-							$item['itemGpDis2']            = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_GPDIS2 ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_GPDIS2 ] );
-							$item['itemGpNum3']            = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_GPNUM3 ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_GPNUM3 ] );
-							$item['itemGpDis3']            = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_GPDIS3 ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_GPDIS3 ] );
-							$item['itemShipping']          = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_SHIPPING ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_SHIPPING ] );
+							$item['itemCode']              = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_CODE ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_CODE ] );
+							$item['itemName']              = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_NAME ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_NAME ] );
+							$item['itemRestriction']       = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_RESTRICTION ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_RESTRICTION ] );
+							$item['itemPointrate']         = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_POINTRATE ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_POINTRATE ] );
+							$item['itemGpNum1']            = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_GPNUM1 ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_GPNUM1 ] );
+							$item['itemGpDis1']            = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_GPDIS1 ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_GPDIS1 ] );
+							$item['itemGpNum2']            = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_GPNUM2 ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_GPNUM2 ] );
+							$item['itemGpDis2']            = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_GPDIS2 ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_GPDIS2 ] );
+							$item['itemGpNum3']            = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_GPNUM3 ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_GPNUM3 ] );
+							$item['itemGpDis3']            = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_GPDIS3 ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_GPDIS3 ] );
+							$item['itemShipping']          = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_SHIPPING ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_SHIPPING ] );
 							$item['itemDeliveryMethod']    = $item_delivery_method;
-							$item['itemShippingCharge']    = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_SHIPPINGCHARGE ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_SHIPPINGCHARGE ] );
-							$item['itemIndividualSCharge'] = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_INDIVIDUALSCHARGE ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_INDIVIDUALSCHARGE ] );
-							$item['itemOrderAcceptable']   = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_ORDER_ACCEPTABLE ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_ITEM_ORDER_ACCEPTABLE ] );
+							$item['itemShippingCharge']    = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_SHIPPINGCHARGE ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_SHIPPINGCHARGE ] );
+							$item['itemIndividualSCharge'] = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_INDIVIDUALSCHARGE ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_INDIVIDUALSCHARGE ] );
+							$item['itemOrderAcceptable']   = $csv_encode_type_sjis ? trim( mb_convert_encoding( $datas[ USCES_COL_ITEM_ORDER_ACCEPTABLE ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_ITEM_ORDER_ACCEPTABLE ] );
 
 							wel_update_item_data( $item, $post_id );
 
@@ -1098,7 +1109,7 @@ function usces_define_functions() {
 							wp_update_term_count( $categories, 'category' );
 
 							// Tag.
-							$tags = $csv_encode_type_sjis ? explode( ';', trim( mb_convert_encoding( $datas[ USCES_COL_POST_TAG ], 'UTF-8', 'SJIS' ) ) ) : explode( ';', trim( $datas[ USCES_COL_POST_TAG ] ) );
+							$tags = $csv_encode_type_sjis ? explode( ';', trim( mb_convert_encoding( $datas[ USCES_COL_POST_TAG ], 'UTF-8', 'SJIS-win' ) ) ) : explode( ';', trim( $datas[ USCES_COL_POST_TAG ] ) );
 							wp_set_post_tags( $post_id, $tags );
 
 							// Add Custom Field.
@@ -1135,7 +1146,7 @@ function usces_define_functions() {
 									}
 									switch ( $o ) {
 										case 1:
-											$optvalue['name'] = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ $key ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ $key ] );
+											$optvalue['name'] = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ $key ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ $key ] );
 											break;
 										case 2:
 											$optvalue['means'] = (int) $datas[ $key ];
@@ -1148,7 +1159,7 @@ function usces_define_functions() {
 												$cr                = array( "\r\n", "\r" );
 												$datavalue         = trim( $datas[ $key ] );
 												$datavalue         = str_replace( $cr, '', $datavalue );
-												$optvalue['value'] = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? str_replace( ';', "\n", mb_convert_encoding( $datavalue, 'UTF-8', 'SJIS' ) ) : str_replace( ';', "\n", $datavalue );
+												$optvalue['value'] = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? str_replace( ';', "\n", mb_convert_encoding( $datavalue, 'UTF-8', 'SJIS-win' ) ) : str_replace( ';', "\n", $datavalue );
 											} else {
 												$optvalue['value'] = '';
 											}
@@ -1176,13 +1187,13 @@ function usces_define_functions() {
 						if ( false === $sku ) {
 
 							$sku             = array();
-							$sku['code']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_SKU_CODE ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_SKU_CODE ] );
-							$sku['name']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_SKU_NAME ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_SKU_NAME ] );
+							$sku['code']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_SKU_CODE ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_SKU_CODE ] );
+							$sku['name']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_SKU_NAME ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_SKU_NAME ] );
 							$sku['cprice']   = $datas[ USCES_COL_SKU_CPRICE ];
 							$sku['price']    = $datas[ USCES_COL_SKU_PRICE ];
 							$sku['stocknum'] = $datas[ USCES_COL_SKU_ZAIKONUM ];
 							$sku['stock']    = $datas[ USCES_COL_SKU_ZAIKO ];
-							$sku['unit']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_SKU_UNIT ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_SKU_UNIT ] );
+							$sku['unit']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_SKU_UNIT ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_SKU_UNIT ] );
 							$sku['gp']       = $datas[ USCES_COL_SKU_GPTEKIYO ];
 							$sku['sort']     = $sku_index;
 							$sku['taxrate']  = usces_csv_set_sku_applicable_taxrate( $datas[ USCES_COL_SKU_APPLICABLE_TAXRATE ] );
@@ -1193,13 +1204,13 @@ function usces_define_functions() {
 
 						} else {
 
-							$sku['code']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_SKU_CODE ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_SKU_CODE ] );
-							$sku['name']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_SKU_NAME ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_SKU_NAME ] );
+							$sku['code']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_SKU_CODE ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_SKU_CODE ] );
+							$sku['name']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_SKU_NAME ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_SKU_NAME ] );
 							$sku['cprice']   = $datas[ USCES_COL_SKU_CPRICE ];
 							$sku['price']    = $datas[ USCES_COL_SKU_PRICE ];
 							$sku['stocknum'] = $datas[ USCES_COL_SKU_ZAIKONUM ];
 							$sku['stock']    = $datas[ USCES_COL_SKU_ZAIKO ];
-							$sku['unit']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_SKU_UNIT ], 'UTF-8', 'SJIS' ) ) : trim( $datas[ USCES_COL_SKU_UNIT ] );
+							$sku['unit']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[ USCES_COL_SKU_UNIT ], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[ USCES_COL_SKU_UNIT ] );
 							$sku['gp']       = $datas[ USCES_COL_SKU_GPTEKIYO ];
 							$sku['sort']     = $sku_index;
 							$sku['taxrate']  = usces_csv_set_sku_applicable_taxrate( $datas[ USCES_COL_SKU_APPLICABLE_TAXRATE ] );
@@ -1318,6 +1329,8 @@ function usces_define_functions() {
 			$cf_sp = ';;'; // custom field separator.
 			$eq    = '=';
 			$lf    = "\n";
+
+			check_admin_referer( 'item_master_list', 'wc_nonce' );
 
 			// Save the selection status of download columns.
 			$usces_opt_item = get_option( 'usces_opt_item' );
@@ -1465,18 +1478,18 @@ function usces_define_functions() {
 					// Post Data.
 					$line_item  = $td_h1 . $product['ID'] . $td_f;
 					$line_item .= $td_h . $post->post_author . $td_f;
-					$line_item .= $td_h . usces_entity_decode( $post->post_content, $ext ) . $td_f;
-					$line_item .= $td_h . usces_entity_decode( $post->post_title, $ext ) . $td_f;
-					$line_item .= $td_h . usces_entity_decode( $post->post_excerpt, $ext ) . $td_f;
+					$line_item .= $td_h . usces_entity_decode( usces_csv_text_value( $post->post_content ), $ext ) . $td_f;
+					$line_item .= $td_h . usces_entity_decode( usces_csv_text_value( $post->post_title ), $ext ) . $td_f;
+					$line_item .= $td_h . usces_entity_decode( usces_csv_text_value( $post->post_excerpt ), $ext ) . $td_f;
 					$line_item .= $td_h . $post->post_status . $td_f;
 					$line_item .= $td_h . $post->comment_status . $td_f;
-					$line_item .= $td_h . ( current_user_can( 'edit_post', $post_id ) ? $post->post_password : '' ) . $td_f;
-					$line_item .= $td_h . urldecode( $post->post_name ) . $td_f;
+					$line_item .= $td_h . usces_entity_decode( usces_csv_text_value( current_user_can( 'edit_post', $post_id ) ? $post->post_password : '' ), $ext ) . $td_f;
+					$line_item .= $td_h . usces_entity_decode( usces_csv_text_value( urldecode( $post->post_name ) ), $ext ) . $td_f;
 					$line_item .= $td_h . $post->post_date . $td_f;
 
 					// Item Meta.
-					$line_item .= $td_h . $product['itemCode'] . $td_f;
-					$line_item .= $td_h . usces_entity_decode( $product['itemName'], $ext ) . $td_f;
+					$line_item .= $td_h . usces_entity_decode( usces_csv_text_value( $product['itemCode'] ), $ext ) . $td_f;
+					$line_item .= $td_h . usces_entity_decode( usces_csv_text_value( $product['itemName'] ), $ext ) . $td_f;
 					$line_item .= $td_h . $product['itemRestriction'] . $td_f;
 					$line_item .= $td_h . $product['itemPointrate'] . $td_f;
 					$line_item .= $td_h . $product['itemGpNum1'] . $td_f . $td_h . $product['itemGpDis1'] . $td_f;
@@ -1522,7 +1535,7 @@ function usces_define_functions() {
 					}
 					$tag = rtrim( $tag, $sp );
 
-					$line_item .= $td_h . $tag . $td_f;
+					$line_item .= $td_h . usces_entity_decode( usces_csv_text_value( $tag ), $ext ) . $td_f;
 
 					// Custom Fields.
 					$cfield        = '';
@@ -1543,7 +1556,7 @@ function usces_define_functions() {
 						}
 						$cfield = rtrim( $cfield, $sp );
 					}
-					$line_item .= $td_h . $cfield . $td_f;
+					$line_item .= $td_h . usces_csv_text_value( $cfield ) . $td_f;
 
 					$line_item .= apply_filters( 'usces_filter_downloadcsv_itemvalue', '', $post_id );
 					$line_item  = apply_filters( 'usces_filter_downloadcsv_add_itemvalue', $line_item, $post_id, $post );
@@ -1569,22 +1582,22 @@ function usces_define_functions() {
 							$value = usces_change_line_break( $opt['value'] );
 							$value = str_replace( "\n", ';', $value );
 						}
-						$line_options .= $td_h . usces_entity_decode( $opt['name'], $ext ) . $td_f;
+						$line_options .= $td_h . usces_entity_decode( usces_csv_text_value( $opt['name'] ), $ext ) . $td_f;
 						$line_options .= $td_h . $opt['means'] . $td_f;
 						$line_options .= $td_h . $opt['essential'] . $td_f;
-						$line_options .= $td_h . usces_entity_decode( $value, $ext ) . $td_f;
+						$line_options .= $td_h . usces_entity_decode( usces_csv_text_value( $value ), $ext ) . $td_f;
 					}
 
 					// SKU.
 					$skus = $product['_sku'];
 					foreach ( $skus as $sku ) {
-						$line_sku  = $td_h . $sku['code'] . $td_f;
-						$line_sku .= $td_h . usces_entity_decode( $sku['name'], $ext ) . $td_f;
+						$line_sku  = $td_h . usces_entity_decode( usces_csv_text_value( $sku['code'] ), $ext ) . $td_f;
+						$line_sku .= $td_h . usces_entity_decode( usces_csv_text_value( $sku['name'] ), $ext ) . $td_f;
 						$line_sku .= $td_h . usces_crform( $sku['cprice'], false, false, 'return', false ) . $td_f;
 						$line_sku .= $td_h . usces_crform( $sku['price'], false, false, 'return', false ) . $td_f;
 						$line_sku .= $td_h . $sku['stocknum'] . $td_f;
 						$line_sku .= $td_h . $sku['stock'] . $td_f;
-						$line_sku .= $td_h . usces_entity_decode( $sku['unit'], $ext ) . $td_f;
+						$line_sku .= $td_h . usces_entity_decode( usces_csv_text_value( $sku['unit'] ), $ext ) . $td_f;
 						$line_sku .= $td_h . $sku['gp'] . $td_f;
 						$line_sku .= $td_h . usces_csv_get_sku_applicable_taxrate( $sku ) . $td_f;
 
@@ -1809,8 +1822,8 @@ function usces_define_functions() {
 					continue;
 				}
 
-				$sku['code']     = ( $csv_encode_type_sjis ) ? trim( mb_convert_encoding( $datas[4], 'UTF-8', 'SJIS' ) ) : trim( $datas[4] );
-				$sku['name']     = ( $csv_encode_type_sjis ) ? trim( mb_convert_encoding( $datas[5], 'UTF-8', 'SJIS' ) ) : trim( $datas[5] );
+				$sku['code']     = ( $csv_encode_type_sjis ) ? trim( mb_convert_encoding( $datas[4], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[4] );
+				$sku['name']     = ( $csv_encode_type_sjis ) ? trim( mb_convert_encoding( $datas[5], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[5] );
 				$sku['stocknum'] = $datas[6];
 				$sku['stock']    = $datas[7];
 
@@ -1909,14 +1922,14 @@ function usces_define_functions() {
 			$product = wel_get_product( $post_id );
 
 			$line_item  = $td_h1 . $post_id . $td_f;
-			$line_item .= $td_h . $product['itemCode'] . $td_f;
-			$line_item .= $td_h . usces_entity_decode( $product['itemName'], $ext ) . $td_f;
+			$line_item .= $td_h . usces_entity_decode( usces_csv_text_value( $product['itemCode'] ), $ext ) . $td_f;
+			$line_item .= $td_h . usces_entity_decode( usces_csv_text_value( $product['itemName'] ), $ext ) . $td_f;
 
 			$skus = $product['_sku'];
 			foreach ( $skus as $sku ) {
 				$line_sku  = $td_h . $sku['meta_id'] . $td_f;
-				$line_sku .= $td_h . $sku['code'] . $td_f;
-				$line_sku .= $td_h . usces_entity_decode( $sku['name'], $ext ) . $td_f;
+				$line_sku .= $td_h . usces_entity_decode( usces_csv_text_value( $sku['code'] ), $ext ) . $td_f;
+				$line_sku .= $td_h . usces_entity_decode( usces_csv_text_value( $sku['name'] ), $ext ) . $td_f;
 				$line_sku .= $td_h . $sku['stocknum'] . $td_f;
 				$line_sku .= $td_h . $sku['stock'] . $td_f;
 
@@ -2173,13 +2186,13 @@ function usces_define_functions() {
 						continue;
 					}
 
-					$sku['code']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[4], 'UTF-8', 'SJIS' ) ) : trim( $datas[4] );
-					$sku['name']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[5], 'UTF-8', 'SJIS' ) ) : trim( $datas[5] );
+					$sku['code']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[4], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[4] );
+					$sku['name']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[5], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[5] );
 					$sku['cprice']   = $datas[6];
 					$sku['price']    = $datas[7];
 					$sku['stocknum'] = $datas[8];
 					$sku['stock']    = $datas[9];
-					$sku['unit']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[10], 'UTF-8', 'SJIS' ) ) : trim( $datas[10] );
+					$sku['unit']     = ( 0 === (int) $usces->options['system']['csv_encode_type'] ) ? trim( mb_convert_encoding( $datas[10], 'UTF-8', 'SJIS-win' ) ) : trim( $datas[10] );
 					$sku['gp']       = $datas[11];
 					$sku['taxrate']  = usces_csv_set_sku_applicable_taxrate( $datas[12] );
 
@@ -2297,19 +2310,19 @@ function usces_define_functions() {
 				$product = wel_get_product( $post_id );
 
 				$line_item  = $td_h1 . $post_id . $td_f;
-				$line_item .= $td_h . $product['itemCode'] . $td_f;
-				$line_item .= $td_h . usces_entity_decode( $product['itemName'], $ext ) . $td_f;
+				$line_item .= $td_h . usces_entity_decode( usces_csv_text_value( $product['itemCode'] ), $ext ) . $td_f;
+				$line_item .= $td_h . usces_entity_decode( usces_csv_text_value( $product['itemName'] ), $ext ) . $td_f;
 
 				$skus = $product['_sku'];
 				foreach ( $skus as $sku ) {
 					$line_sku  = $td_h . $sku['meta_id'] . $td_f;
-					$line_sku .= $td_h . $sku['code'] . $td_f;
-					$line_sku .= $td_h . usces_entity_decode( $sku['name'], $ext ) . $td_f;
+					$line_sku .= $td_h . usces_entity_decode( usces_csv_text_value( $sku['code'] ), $ext ) . $td_f;
+					$line_sku .= $td_h . usces_entity_decode( usces_csv_text_value( $sku['name'] ), $ext ) . $td_f;
 					$line_sku .= $td_h . usces_crform( $sku['cprice'], false, false, 'return', false ) . $td_f;
 					$line_sku .= $td_h . usces_crform( $sku['price'], false, false, 'return', false ) . $td_f;
 					$line_sku .= $td_h . $sku['stocknum'] . $td_f;
 					$line_sku .= $td_h . $sku['stock'] . $td_f;
-					$line_sku .= $td_h . usces_entity_decode( $sku['unit'], $ext ) . $td_f;
+					$line_sku .= $td_h . usces_entity_decode( usces_csv_text_value( $sku['unit'] ), $ext ) . $td_f;
 					$line_sku .= $td_h . $sku['gp'] . $td_f;
 					$line_sku .= $td_h . usces_csv_get_sku_applicable_taxrate( $sku ) . $td_f;
 
@@ -2441,6 +2454,18 @@ function usces_define_functions() {
 			}
 			++$work_number;
 
+			// Skip rows whose post is not an item the current user can edit.
+			$post_id = (int) $post_id;
+			if ( ! usces_is_item( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+				++$err_num;
+				$progress = array(
+					'log' => 'No.' . $line_num . "\t" . sprintf( __( 'Post-ID %s does not exist in the database.', 'usces' ), $post_id ) . $yn,
+				);
+				record_item_up_progress( $progress );
+				$error = true;
+				continue;
+			}
+
 			// Column check loop.
 			foreach ( $datas as $key => $data ) {
 
@@ -2450,7 +2475,7 @@ function usces_define_functions() {
 				}
 
 				if ( ! $check_mode ) {
-					$meta_key = ( $csv_encode_type_sjis ) ? trim( mb_convert_encoding( $labels[ $key ], 'UTF-8', 'SJIS' ) ) : trim( $labels[ $key ] );
+					$meta_key = ( $csv_encode_type_sjis ) ? trim( mb_convert_encoding( $labels[ $key ], 'UTF-8', 'SJIS-win' ) ) : trim( $labels[ $key ] );
 
 					// delete.
 					$query  = $wpdb->prepare( "DELETE FROM {$wpdb->postmeta} WHERE `post_id` = %d AND `meta_key` = %s", $post_id, $meta_key );
@@ -2465,14 +2490,14 @@ function usces_define_functions() {
 							foreach ( $m as $tempval ) {
 								$tempval    = rtrim( $tempval, ']]' );
 								$tempval    = ltrim( $tempval, '[[' );
-								$meta_value = ( $csv_encode_type_sjis ) ? trim( mb_convert_encoding( $tempval, 'UTF-8', 'SJIS' ) ) : trim( $tempval );
+								$meta_value = ( $csv_encode_type_sjis ) ? trim( mb_convert_encoding( $tempval, 'UTF-8', 'SJIS-win' ) ) : trim( $tempval );
 
 								$query  = $wpdb->prepare( "INSERT INTO {$wpdb->postmeta} ( `post_id`, `meta_key`, `meta_value` ) VALUES ( %d, %s, %s ) ", $post_id, $meta_key, $meta_value );
 								$db_res = $wpdb->query( $query, ARRAY_A );
 							}
 						} else {
 
-							$meta_value = ( $csv_encode_type_sjis ) ? trim( mb_convert_encoding( $data, 'UTF-8', 'SJIS' ) ) : trim( $data );
+							$meta_value = ( $csv_encode_type_sjis ) ? trim( mb_convert_encoding( $data, 'UTF-8', 'SJIS-win' ) ) : trim( $data );
 
 							$query  = $wpdb->prepare( "INSERT INTO {$wpdb->postmeta} ( `post_id`, `meta_key`, `meta_value` ) VALUES ( %d, %s, %s ) ", $post_id, $meta_key, $meta_value );
 							$db_res = $wpdb->query( $query, ARRAY_A );
@@ -2569,7 +2594,7 @@ function usces_define_functions() {
 
 		$line = '';
 		foreach ( $meta_keys as $label => $lv ) {
-			$line .= $h . $label . $f;
+			$line .= $h . str_replace( '"', '""', usces_csv_text_value( $label ) ) . $f;
 		}
 		$line  = trim( $line, ',' );
 		$line .= $lf;
@@ -2605,7 +2630,7 @@ function usces_define_functions() {
 			$line = '';
 
 			foreach ( $d as $dv ) {
-				$line .= $h . str_replace( '"', '""', $dv ) . $f;
+				$line .= $h . str_replace( '"', '""', usces_csv_text_value( $dv ) ) . $f;
 			}
 			$line  = trim( $line, ',' );
 			$line .= $lf;
@@ -2677,6 +2702,13 @@ function usces_make_line_data( $line ) {
 			$buffer  = str_replace( array( '""' ), '"', $buffer );
 			$datas[] = ( false !== $buffer ) ? $buffer : '';
 			$buffer  = '';
+		}
+	}
+
+	// Remove the leading quote that the CSV download adds to text values beginning with a formula character.
+	foreach ( $datas as $key => $value ) {
+		if ( 1 < strlen( $value ) && "'" === $value[0] && false !== strpos( "=+-@\t\r", $value[1] ) ) {
+			$datas[ $key ] = substr( $value, 1 );
 		}
 	}
 	return $datas;
@@ -2794,6 +2826,7 @@ function record_item_up_progress( $arr_content ) {
 	$mkdir         = wp_mkdir_p( $upload_folder );
 
 	if ( $mkdir ) {
+		wel_protect_upload_temp_dir( $upload_folder );
 		if ( isset( $arr_content['status'] ) || isset( $arr_content['progress'] ) ) {
 			$progress_file = $upload_folder . 'progress.txt';
 			file_put_contents( $progress_file, wp_json_encode( $arr_content ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, PluginCheck.CodeAnalysis.WriteFile.PluginDirectoryWrite -- Writes the import progress to wp-content/uploads/welcart-uptemp, not to the plugin folder.

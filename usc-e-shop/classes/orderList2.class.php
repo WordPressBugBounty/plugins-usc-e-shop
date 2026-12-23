@@ -74,7 +74,10 @@ class WlcOrderList {
 		$this->set_column();
 		$this->rows = array();
 
-		$this->maxRow         = $this->listOption['max_row'] ?? 50;
+		$this->maxRow = (int) ( $this->listOption['max_row'] ?? 50 );
+		if ( $this->maxRow < 1 ) {
+			$this->maxRow = 50;
+		}
 		$this->naviMaxButton  = 11;
 		$this->firstPage      = 1;
 		$this->pageLimit      = 'on';
@@ -90,6 +93,19 @@ class WlcOrderList {
 		} else {
 			parse_str( $orderPeriod, $this->period );
 		}
+		$this->period = wp_parse_args(
+			(array) $this->period,
+			array(
+				'period' => 0,
+				'start'  => '',
+				'end'    => '',
+			)
+		);
+		if ( ! is_scalar( $this->period['period'] ) ) {
+			$this->period['period'] = 0;
+		}
+		$this->period['start'] = $this->sanitize_period_date( $this->period['start'] );
+		$this->period['end']   = $this->sanitize_period_date( $this->period['end'] );
 		$this->getCookie();
 		$this->SetDefaultParam();
 		$this->SetParamByQuery();
@@ -481,8 +497,8 @@ class WlcOrderList {
 			$this->action                           = 'searchIn';
 			$this->arr_search['order_column'][0]    = ! WCUtils::is_blank( $_REQUEST['search']['order_column'][0] ) ? str_replace( '`', '', $_REQUEST['search']['order_column'][0] ) : '';
 			$this->arr_search['order_column'][1]    = ! WCUtils::is_blank( $_REQUEST['search']['order_column'][1] ) ? str_replace( '`', '', $_REQUEST['search']['order_column'][1] ) : '';
-			$this->arr_search['order_word'][0]      = ! WCUtils::is_blank( $_REQUEST['search']['order_word'][0] ) ? trim( $_REQUEST['search']['order_word'][0] ) : '';
-			$this->arr_search['order_word'][1]      = ! WCUtils::is_blank( $_REQUEST['search']['order_word'][1] ) ? trim( $_REQUEST['search']['order_word'][1] ) : '';
+			$this->arr_search['order_word'][0]      = ! WCUtils::is_blank( $_REQUEST['search']['order_word'][0] ) ? trim( wp_unslash( $_REQUEST['search']['order_word'][0] ) ) : '';
+			$this->arr_search['order_word'][1]      = ! WCUtils::is_blank( $_REQUEST['search']['order_word'][1] ) ? trim( wp_unslash( $_REQUEST['search']['order_word'][1] ) ) : '';
 			$this->arr_search['order_word_term'][0] = isset( $_REQUEST['search']['order_word_term'][0] ) ? $_REQUEST['search']['order_word_term'][0] : 'contain';
 			$this->arr_search['order_word_term'][1] = isset( $_REQUEST['search']['order_word_term'][1] ) ? $_REQUEST['search']['order_word_term'][1] : 'contain';
 			if ( WCUtils::is_blank( $_REQUEST['search']['order_column'][0] ) ) {
@@ -495,12 +511,12 @@ class WlcOrderList {
 			$this->arr_search['order_term']           = $_REQUEST['search']['order_term'];
 			$this->arr_search['product_column'][0]    = ! WCUtils::is_blank( $_REQUEST['search']['product_column'][0] ) ? str_replace( '`', '', $_REQUEST['search']['product_column'][0] ) : '';
 			$this->arr_search['product_column'][1]    = ! WCUtils::is_blank( $_REQUEST['search']['product_column'][1] ) ? str_replace( '`', '', $_REQUEST['search']['product_column'][1] ) : '';
-			$this->arr_search['product_word'][0]      = ! WCUtils::is_blank( $_REQUEST['search']['product_word'][0] ) ? trim( $_REQUEST['search']['product_word'][0] ) : '';
-			$this->arr_search['product_word'][1]      = ! WCUtils::is_blank( $_REQUEST['search']['product_word'][1] ) ? trim( $_REQUEST['search']['product_word'][1] ) : '';
+			$this->arr_search['product_word'][0]      = ! WCUtils::is_blank( $_REQUEST['search']['product_word'][0] ) ? trim( wp_unslash( $_REQUEST['search']['product_word'][0] ) ) : '';
+			$this->arr_search['product_word'][1]      = ! WCUtils::is_blank( $_REQUEST['search']['product_word'][1] ) ? trim( wp_unslash( $_REQUEST['search']['product_word'][1] ) ) : '';
 			$this->arr_search['product_word_term'][0] = isset( $_REQUEST['search']['product_word_term'][0] ) ? $_REQUEST['search']['product_word_term'][0] : 'contain';
 			$this->arr_search['product_word_term'][1] = isset( $_REQUEST['search']['product_word_term'][1] ) ? $_REQUEST['search']['product_word_term'][1] : 'contain';
-			$this->arr_search['option_word'][0]       = ( isset( $_REQUEST['search']['option_word'][0] ) && ! WCUtils::is_blank( $_REQUEST['search']['option_word'][0] ) ) ? trim( $_REQUEST['search']['option_word'][0] ) : '';
-			$this->arr_search['option_word'][1]       = ( isset( $_REQUEST['search']['option_word'][1] ) && ! WCUtils::is_blank( $_REQUEST['search']['option_word'][1] ) ) ? trim( $_REQUEST['search']['option_word'][1] ) : '';
+			$this->arr_search['option_word'][0]       = ( isset( $_REQUEST['search']['option_word'][0] ) && ! WCUtils::is_blank( $_REQUEST['search']['option_word'][0] ) ) ? trim( wp_unslash( $_REQUEST['search']['option_word'][0] ) ) : '';
+			$this->arr_search['option_word'][1]       = ( isset( $_REQUEST['search']['option_word'][1] ) && ! WCUtils::is_blank( $_REQUEST['search']['option_word'][1] ) ) ? trim( wp_unslash( $_REQUEST['search']['option_word'][1] ) ) : '';
 			if ( WCUtils::is_blank( $_REQUEST['search']['product_column'][0] ) ) {
 				$this->arr_search['product_column'][1]    = '';
 				$this->arr_search['product_word'][0]      = '';
@@ -582,7 +598,30 @@ class WlcOrderList {
 	 * Validation Search Parameters.
 	 */
 	public function validationSearchParameters() {
-		$this->arr_search = wp_parse_args( (array) $this->arr_search, $this->get_default_arr_search() );
+		$default_arr_search = $this->get_default_arr_search();
+		$this->arr_search   = wp_parse_args( (array) $this->arr_search, $default_arr_search );
+		foreach ( array( 'period', 'order_column', 'order_word', 'order_word_term', 'product_column', 'product_word', 'product_word_term', 'option_word' ) as $search_key ) {
+			$default_pair = isset( $default_arr_search[ $search_key ] ) ? (array) $default_arr_search[ $search_key ] : array( '', '' );
+			if ( ! is_array( $this->arr_search[ $search_key ] ) ) {
+				$this->arr_search[ $search_key ] = $default_pair;
+			}
+			for ( $i = 0; $i < 2; $i++ ) {
+				if ( ! isset( $this->arr_search[ $search_key ][ $i ] ) || ! is_scalar( $this->arr_search[ $search_key ][ $i ] ) ) {
+					$this->arr_search[ $search_key ][ $i ] = isset( $default_pair[ $i ] ) ? $default_pair[ $i ] : '';
+				}
+			}
+		}
+		foreach ( array( 'order_term', 'product_term' ) as $search_key ) {
+			if ( ! is_scalar( $this->arr_search[ $search_key ] ) ) {
+				$this->arr_search[ $search_key ] = isset( $default_arr_search[ $search_key ] ) ? $default_arr_search[ $search_key ] : 'AND';
+			}
+		}
+		// Keep the page number within range.
+		$this->currentPage = is_scalar( $this->currentPage ) ? (int) $this->currentPage : 1;
+		if ( $this->currentPage < 1 ) {
+			$this->currentPage = 1;
+		}
+		$this->currentPage = min( $this->currentPage, intdiv( PHP_INT_MAX, $this->maxRow ) );
 
 		$default_order_word_term   = [ 'contain', 'notcontain', 'equal', 'morethan', 'lessthan' ];
 		$default_product_word_term = [ 'contain', 'notcontain', 'equal', 'morethan', 'lessthan' ];
@@ -704,7 +743,7 @@ class WlcOrderList {
 		$sort_column = in_array( $this->sortColumn, array_keys( $this->columns ), true ) ? $this->sortColumn : $init_column;
 		$init_switch = 'DESC';
 		$sort_switch = $this->sortSwitchs[ $sort_column ] ?? $init_switch;
-		$sort_switch = in_array( strtoupper( $sort_switch ), array( 'ASC', 'DESC' ), true ) ? $sort_switch : $init_switch;
+		$sort_switch = ( is_string( $sort_switch ) && in_array( strtoupper( $sort_switch ), array( 'ASC', 'DESC' ), true ) ) ? $sort_switch : $init_switch;
 		$order       = ' ORDER BY ' . esc_sql( $sort_column ) . ' ' . esc_sql( $sort_switch );
 		$order       = apply_filters( 'usces_filter_orderlist_sql_order', $order, $sort_column, $sort_switch, $this );
 
@@ -1025,7 +1064,7 @@ class WlcOrderList {
 			switch ( $this->arr_search['product_word_term'][0] ) {
 				case 'notcontain':
 					$prowordterm0 = ' NOT LIKE %s';
-					$proword0     = '%' . $this->arr_search['product_word'][0] . '%';
+					$proword0     = $this->get_like_word( $this->arr_search['product_word'][0] );
 					break;
 				case 'equal':
 					$prowordterm0 = ' = %s';
@@ -1042,14 +1081,14 @@ class WlcOrderList {
 				case 'contain':
 				default:
 					$prowordterm0 = ' LIKE %s';
-					$proword0     = '%' . $this->arr_search['product_word'][0] . '%';
+					$proword0     = $this->get_like_word( $this->arr_search['product_word'][0] );
 					break;
 			}
 
 			switch ( $this->arr_search['product_word_term'][1] ) {
 				case 'notcontain':
 					$prowordterm1 = ' NOT LIKE %s';
-					$proword1     = '%' . $this->arr_search['product_word'][1] . '%';
+					$proword1     = $this->get_like_word( $this->arr_search['product_word'][1] );
 					break;
 				case 'equal':
 					$prowordterm1 = ' = %s';
@@ -1066,14 +1105,14 @@ class WlcOrderList {
 				case 'contain':
 				default:
 					$prowordterm1 = ' LIKE %s';
-					$proword1     = '%' . $this->arr_search['product_word'][1] . '%';
+					$proword1     = $this->get_like_word( $this->arr_search['product_word'][1] );
 					break;
 			}
 
 			$this->searchWhere .= ' ( ';
 
 			if ( 'item_option' == $this->arr_search['product_column'][0] ) {
-				$this->searchWhere .= $wpdb->prepare( '( itemopt.meta_key LIKE %s AND itemopt.meta_value LIKE %s )' , '%' . $this->arr_search['product_word'][0] . '%' , '%' . $this->arr_search['option_word'][0] . '%' );
+				$this->searchWhere .= $wpdb->prepare( '( itemopt.meta_key LIKE %s AND itemopt.meta_value LIKE %s )' , $this->get_like_word( $this->arr_search['product_word'][0] ) , $this->get_like_word( $this->arr_search['option_word'][0] ) );
 			} else {
 				$this->searchWhere .= $wpdb->prepare( esc_sql( $this->arr_search['product_column'][0] ) . $prowordterm0, $proword0 );
 			}
@@ -1081,7 +1120,7 @@ class WlcOrderList {
 			if ( ! empty( $this->arr_search['product_column'][1] ) && ! WCUtils::is_blank( $this->arr_search['product_word'][1] ) ) {
 				$this->searchWhere .= ' ' . $this->arr_search['product_term'] . ' ';
 				if ( 'item_option' == $this->arr_search['product_column'][1] ) {
-					$this->searchWhere .= $wpdb->prepare( '( itemopt.meta_key LIKE %s AND itemopt.meta_value LIKE %s )' , '%' . $this->arr_search['product_word'][1] . '%' , '%' . $this->arr_search['option_word'][1] . '%' );
+					$this->searchWhere .= $wpdb->prepare( '( itemopt.meta_key LIKE %s AND itemopt.meta_value LIKE %s )' , $this->get_like_word( $this->arr_search['product_word'][1] ) , $this->get_like_word( $this->arr_search['option_word'][1] ) );
 				} else {
 					$this->searchWhere .= $wpdb->prepare( esc_sql( $this->arr_search['product_column'][1] ) . $prowordterm1, $proword1 );
 				}
@@ -1134,7 +1173,7 @@ class WlcOrderList {
 					$word = $order_word;
 				} else {
 					$term = ' NOT LIKE %s';
-					$word = '%' . $order_word . '%';
+					$word = $this->get_like_word( $order_word );
 				}
 				break;
 			case 'equal':
@@ -1147,7 +1186,7 @@ class WlcOrderList {
 					$word = $order_word;
 				} elseif ( $is_status_column ) {
 					$term = ' LIKE %s';
-					$word = '%' . $order_word . '%';
+					$word = $this->get_like_word( $order_word );
 				} else {
 					$term = ' = %s';
 					$word = $order_word;
@@ -1184,7 +1223,7 @@ class WlcOrderList {
 					$word = $order_word;
 				} else {
 					$term = ' LIKE %s';
-					$word = '%' . $order_word . '%';
+					$word = $this->get_like_word( $order_word );
 				}
 				break;
 		}
@@ -1281,7 +1320,40 @@ class WlcOrderList {
 	 * Get Cookie.
 	 */
 	public function getCookie() {
-		$this->data_cookie = ( isset( $_COOKIE[ $this->table ] ) ) ? json_decode( str_replace( "\'", "'", str_replace( '\"', '"', $_COOKIE[ $this->table ] ) ), true ) : array();
+		$this->data_cookie = ( isset( $_COOKIE[ $this->table ] ) ) ? json_decode( wp_unslash( $_COOKIE[ $this->table ] ), true ) : array();
+	}
+
+	/**
+	 * Get the LIKE pattern of a search word.
+	 *
+	 * @param string $word Search word.
+	 * @return string
+	 */
+	public function get_like_word( $word ) {
+		global $wpdb;
+
+		// Escape the special characters of LIKE.
+		return '%' . $wpdb->esc_like( (string) $word ) . '%';
+	}
+
+	/**
+	 * Sanitize a date of the period.
+	 *
+	 * @param mixed $date Date (Y-m-d).
+	 * @return string
+	 */
+	private function sanitize_period_date( $date ) {
+		if ( ! is_string( $date ) ) {
+			return '';
+		}
+		$date = trim( $date );
+		if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $date, $matches ) ) {
+			return '';
+		}
+		if ( ! checkdate( (int) $matches[2], (int) $matches[3], (int) $matches[1] ) ) {
+			return '';
+		}
+		return $date;
 	}
 
 	/**
@@ -1306,12 +1378,12 @@ class WlcOrderList {
 				}
 				$url                   = admin_url( 'admin.php?page=usces_orderlist&changeSort=' . $key . '&switch=' . $switch );
 				$nonce_url             = wp_nonce_url( $url, 'order_list', 'wc_nonce' );
-				$this->headers[ $key ] = '<a href="' . $nonce_url . '"><span class="sortcolumn">' . $value . ' ' . $str . '</span></a>';
+				$this->headers[ $key ] = '<a href="' . $nonce_url . '"><span class="sortcolumn">' . esc_html( $value ) . ' ' . $str . '</span></a>';
 			} else {
 				$switch                = isset( $this->sortSwitchs[ $key ] ) ? $this->sortSwitchs[ $key ] : 'DESC';
 				$url                   = admin_url( 'admin.php?page=usces_orderlist&changeSort=' . $key . '&switch=' . $switch );
 				$nonce_url             = wp_nonce_url( $url, 'order_list', 'wc_nonce' );
-				$this->headers[ $key ] = '<a href="' . $nonce_url . '"><span>' . $value . '</span></a>';
+				$this->headers[ $key ] = '<a href="' . $nonce_url . '"><span>' . esc_html( $value ) . '</span></a>';
 			}
 		}
 	}

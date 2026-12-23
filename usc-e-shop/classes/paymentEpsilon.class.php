@@ -398,18 +398,28 @@ class EPSILON_SETTLEMENT {
 		$this->error_mes = '';
 		$options         = get_option( 'usces', array() );
 		$payment_method  = usces_get_system_option( 'usces_payment_method', 'settlement' );
-		$post_data       = wp_unslash( $_POST );
+		$post_data       = $_POST;
+		$str             = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice          = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
+		$on_off          = array( 'on', 'off' );
 
 		unset( $options['acting_settings']['epsilon'] );
-		$options['acting_settings']['epsilon']['contract_code']   = ( isset( $post_data['contract_code'] ) ) ? trim( $post_data['contract_code'] ) : '';
-		$options['acting_settings']['epsilon']['ope']             = ( isset( $post_data['ope'] ) ) ? $post_data['ope'] : '';
-		$options['acting_settings']['epsilon']['card_activate']   = ( isset( $post_data['card_activate'] ) ) ? $post_data['card_activate'] : '';
-		$options['acting_settings']['epsilon']['multi_currency']  = ( isset( $post_data['multi_currency'] ) ) ? $post_data['multi_currency'] : '';
-		$options['acting_settings']['epsilon']['3dsecure']        = ( isset( $post_data['3dsecure'] ) ) ? $post_data['3dsecure'] : '';
-		$options['acting_settings']['epsilon']['process_code']    = ( isset( $post_data['process_code'] ) ) ? $post_data['process_code'] : '';
-		$options['acting_settings']['epsilon']['conv_activate']   = ( isset( $post_data['conv_activate'] ) ) ? $post_data['conv_activate'] : '';
-		$options['acting_settings']['epsilon']['conv_limit']      = ( isset( $post_data['conv_limit'] ) ) ? wp_unslash( $post_data['conv_limit'] ) : '';
-		$options['acting_settings']['epsilon']['paypay_activate'] = ( isset( $post_data['paypay_activate'] ) ) ? $post_data['paypay_activate'] : '';
+		$options['acting_settings']['epsilon']['contract_code']   = trim( $str( 'contract_code' ) );
+		$options['acting_settings']['epsilon']['ope']             = $choice( 'ope', array( 'test', 'public' ), '' );
+		$options['acting_settings']['epsilon']['card_activate']   = $choice( 'card_activate', $on_off, '' );
+		$options['acting_settings']['epsilon']['multi_currency']  = $choice( 'multi_currency', $on_off, '' );
+		$options['acting_settings']['epsilon']['3dsecure']        = $choice( '3dsecure', $on_off, '' );
+		$options['acting_settings']['epsilon']['process_code']    = $choice( 'process_code', $on_off, '' );
+		$options['acting_settings']['epsilon']['conv_activate']   = $choice( 'conv_activate', $on_off, '' );
+		$options['acting_settings']['epsilon']['conv_limit']      = $choice( 'conv_limit', array( '', '3', '4', '5', '6', '7', '8', '9', '10' ), '' );
+		$options['acting_settings']['epsilon']['paypay_activate'] = $choice( 'paypay_activate', $on_off, '' );
 
 		if ( 'on' === $options['acting_settings']['epsilon']['card_activate'] || 'on' === $options['acting_settings']['epsilon']['conv_activate'] || 'on' === $options['acting_settings']['epsilon']['paypay_activate'] ) {
 			if ( '' === $options['acting_settings']['epsilon']['contract_code'] ) {
@@ -1129,7 +1139,7 @@ class EPSILON_SETTLEMENT {
 		if ( isset( $payment['settlement'] ) && 'acting_epsilon_conv' === $payment['settlement'] ) {
 			$acting_opts = $this->get_acting_settings();
 			if ( ! empty( $acting_opts['conv_limit'] ) ) {
-				$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), $acting_opts['conv_limit'] ) . __( ')', 'usces' );
+				$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), (int) $acting_opts['conv_limit'] ) . __( ')', 'usces' );
 				$str            = apply_filters( 'usces_filter_epsilon_payment_limit_conv', $payment_detail, $acting_opts['conv_limit'] );
 			}
 		}

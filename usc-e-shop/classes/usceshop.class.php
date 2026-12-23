@@ -142,6 +142,24 @@ class usc_e_shop {
 		if ( ! isset( $this->options['campaign_category'] ) ) {
 			$this->options['campaign_category'] = 0;
 		}
+		$no_schedule = array(
+			'year'  => 0,
+			'month' => 0,
+			'day'   => 0,
+			'hour'  => 0,
+			'min'   => 0,
+		);
+		if ( isset( $this->options['campaign_schedule'] ) && ! is_array( $this->options['campaign_schedule'] ) ) {
+			$this->options['campaign_schedule'] = array(
+				'start' => $no_schedule,
+				'end'   => $no_schedule,
+			);
+		}
+		foreach ( array( 'start', 'end' ) as $edge ) {
+			if ( isset( $this->options['campaign_schedule'][ $edge ] ) && ! is_array( $this->options['campaign_schedule'][ $edge ] ) ) {
+				$this->options['campaign_schedule'][ $edge ] = $no_schedule;
+			}
+		}
 		if ( ! isset( $this->options['campaign_schedule']['start'] ) ) {
 			$this->options['campaign_schedule']['start'] = array();
 		}
@@ -730,7 +748,7 @@ class usc_e_shop {
 				if ( $value == ( 'page_id=' . USCES_MEMBER_NUMBER ) ) {
 					$parts = parse_url( $link );
 					parse_str( $parts['query'], $query );
-					if ( $query['page_id'] == USCES_MEMBER_NUMBER ) {
+					if ( isset( $query['page_id'] ) && $query['page_id'] == USCES_MEMBER_NUMBER ) {
 						$flag = true;
 					}
 				} else {
@@ -755,7 +773,7 @@ class usc_e_shop {
 				if ( $value == ( 'page_id=' . $this->options['inquiry_id'] ) ) {
 					$parts = parse_url( $link );
 					parse_str( $parts['query'], $query );
-					if ( $query['page_id'] == $this->options['inquiry_id'] ) {
+					if ( isset( $query['page_id'] ) && $query['page_id'] == $this->options['inquiry_id'] ) {
 						$flag = true;
 					}
 				} else {
@@ -951,7 +969,8 @@ class usc_e_shop {
 				do_action( 'usces_pre_update_orderdata', $_REQUEST['order_id'] );
 				$res = usces_update_orderdata();
 				if ( 1 === $res ) {
-					$backtolist = ( empty( $_POST['usces_referer'] ) || false !== strpos( $_POST['usces_referer'], 'order_action=editpost' ) ) ? admin_url( 'admin.php?page=usces_orderlist&returnList=1&wc_nonce=' . wp_create_nonce( 'order_list' ) ) : esc_url( stripslashes( $_POST['usces_referer'] ) );
+					$usces_referer = ( isset( $_POST['usces_referer'] ) && is_string( $_POST['usces_referer'] ) ) ? $_POST['usces_referer'] : '';
+					$backtolist    = ( empty( $usces_referer ) || false !== strpos( $usces_referer, 'order_action=editpost' ) ) ? admin_url( 'admin.php?page=usces_orderlist&returnList=1&wc_nonce=' . wp_create_nonce( 'order_list' ) ) : esc_url( stripslashes( $usces_referer ) );
 					$this->set_action_status( 'success', __( 'order date is updated', 'usces' ) . ' <a href="' . $backtolist . '">' . __( 'back to the summary', 'usces' ) . '</a>' );
 				} elseif ( 0 === $res ) {
 					$this->set_action_status( 'none', '' );
@@ -984,6 +1003,7 @@ class usc_e_shop {
 				require_once $order_edit_form;
 				break;
 			case 'load_rich_editor':
+				check_admin_referer( 'order_edit', 'wc_nonce' );
 				wp_enqueue_style( 'colors' );
 				require_once USCES_PLUGIN_DIR . '/includes/order_detail_rich_editor.php';
 				break;
@@ -1030,7 +1050,11 @@ class usc_e_shop {
 				break;
 			case 'editpost':
 				check_admin_referer( 'post_member', 'wc_nonce' );
-				$logger              = Logger::start( $_REQUEST['member_id'], 'memberedit', 'update' );
+				$member_id = ( isset( $_REQUEST['member_id'] ) && is_scalar( $_REQUEST['member_id'] ) ) ? (int) wp_unslash( $_REQUEST['member_id'] ) : 0;
+				if ( ! $this->member_exists( $member_id ) ) {
+					wp_die( esc_html__( 'The relevant membership information does not exist.', 'usces' ) );
+				}
+				$logger              = Logger::start( $member_id, 'memberedit', 'update' );
 				$this->error_message = $this->admin_member_check();
 				if ( WCUtils::is_blank( $this->error_message ) ) {
 					$res = usces_update_memberdata();
@@ -1073,16 +1097,20 @@ class usc_e_shop {
 				break;
 			case 'edit':
 				check_admin_referer( 'member_list', 'wc_nonce' );
+				$member_id = ( isset( $_REQUEST['member_id'] ) && is_scalar( $_REQUEST['member_id'] ) ) ? (int) wp_unslash( $_REQUEST['member_id'] ) : 0;
+				if ( ! $this->member_exists( $member_id ) ) {
+					wp_die( esc_html__( 'The relevant membership information does not exist.', 'usces' ) );
+				}
 				require_once $member_edit_form;
 				break;
 			case 'delete':
-				check_admin_referer( 'delete_member', 'wc_nonce' );
-				if ( ! isset( $_REQUEST['member_id'] ) || WCUtils::is_blank( $_REQUEST['member_id'] ) ) {
-					$this->set_action_status( 'error', 'ERROR : ' . __( 'failure in delete', 'usces' ) );
+				$member_id = ( isset( $_REQUEST['member_id'] ) && is_scalar( $_REQUEST['member_id'] ) ) ? (int) wp_unslash( $_REQUEST['member_id'] ) : 0;
+				check_admin_referer( 'delete_member_' . $member_id, 'wc_nonce' );
+				if ( 0 === $member_id || ! $this->member_exists( $member_id ) ) {
+					$this->set_action_status( 'none', '' );
 				} else {
-					$logger    = Logger::start( $_REQUEST['member_id'], 'memberlist', 'delete' );
-					$member_id = $_REQUEST['member_id'];
-					$del       = usces_delete_member_check( $member_id );
+					$logger = Logger::start( $member_id, 'memberlist', 'delete' );
+					$del    = usces_delete_member_check( $member_id );
 					if ( $del ) {
 						$res = usces_delete_memberdata( $member_id );
 						if ( 1 === $res ) {
@@ -1135,6 +1163,13 @@ class usc_e_shop {
 
 			$_POST = $this->stripslashes_deep_post( $_POST );
 
+			if ( ! $this->is_valid_setup_post( $_POST ) ) {
+				$this->action_status  = 'error';
+				$this->action_message = __( 'There is the item where a value is dirty.', 'usces' );
+				require_once USCES_PLUGIN_DIR . '/includes/admin_setup.php';
+				return;
+			}
+
 			$order_mail = '';
 			if ( isset( $_POST['order_mail'] ) ) {
 				$order_mails = array_map( 'trim', explode( ',', $_POST['order_mail'] ) );
@@ -1164,7 +1199,7 @@ class usc_e_shop {
 			$this->options['inquiry_mail']                 = isset( $_POST['inquiry_mail'] ) && is_email( trim( $_POST['inquiry_mail'] ) ) ? trim( $_POST['inquiry_mail'] ) : '';
 			$this->options['sender_mail']                  = isset( $_POST['sender_mail'] ) && is_email( trim( $_POST['sender_mail'] ) ) ? trim( $_POST['sender_mail'] ) : '';
 			$this->options['error_mail']                   = isset( $_POST['error_mail'] ) && is_email( trim( $_POST['error_mail'] ) ) ? trim( $_POST['error_mail'] ) : '';
-			$this->options['postage_privilege']            = isset( $_POST['postage_privilege'] ) ? trim( $_POST['postage_privilege'] ) : '';
+			$this->options['postage_privilege']            = isset( $_POST['postage_privilege'] ) ? str_replace( ',', '', trim( $_POST['postage_privilege'] ) ) : '';
 			$this->options['purchase_limit']               = isset( $_POST['purchase_limit'] ) ? trim( $_POST['purchase_limit'] ) : '';
 			$this->options['point_rate']                   = isset( $_POST['point_rate'] ) ? (int) $_POST['point_rate'] : 1;
 			$this->options['start_point']                  = isset( $_POST['start_point'] ) ? (int) $_POST['start_point'] : '';
@@ -1190,6 +1225,11 @@ class usc_e_shop {
 			$this->options['stock_status_label']           = ( isset( $_POST['stock_status_label'] ) ) ? $_POST['stock_status_label'] : array();
 			$this->options['order_acceptable_label']       = ( isset( $_POST['order_acceptable_label'] ) ) ? trim( $_POST['order_acceptable_label'] ) : '';
 
+			if ( ! current_user_can( 'unfiltered_html' ) ) {
+				$this->options['transferee']         = wp_kses_post( $this->options['transferee'] );
+				$this->options['stock_status_label'] = array_map( 'wp_strip_all_tags', $this->options['stock_status_label'] );
+			}
+
 			$this->options = apply_filters( 'usces_filter_admin_setup_options', $this->options );
 
 			update_option( 'usces', $this->options );
@@ -1206,6 +1246,55 @@ class usc_e_shop {
 	}
 
 	/**
+	 * Check the values posted from the shop setup page.
+	 *
+	 * @param array $post Posted values.
+	 * @return bool
+	 */
+	private function is_valid_setup_post( $post ) {
+		$text_keys = array( 'display_mode', 'cat', 'cat_privilege', 'point_num', 'discount_num', 'company_name', 'zip_code', 'address1', 'address2', 'tel_number', 'fax_number', 'order_mail', 'inquiry_mail', 'sender_mail', 'error_mail', 'postage_privilege', 'purchase_limit', 'point_rate', 'start_point', 'shipping_rule', 'tax_display', 'tax_mode', 'tax_target', 'tax_rate', 'tax_method', 'applicable_taxrate', 'tax_rate_reduced', 'fee_subject', 'transferee', 'tatransfer_limit', 'copyright', 'business_registration_number', 'membersystem_state', 'membersystem_point', 'point_coverage', 'point_assign', 'address_search', 'order_acceptable_label' );
+		foreach ( $text_keys as $key ) {
+			if ( isset( $post[ $key ] ) && ! is_scalar( $post[ $key ] ) ) {
+				return false;
+			}
+		}
+		if ( isset( $post['postage_privilege'] ) ) {
+			$postage_privilege = str_replace( ',', '', trim( $post['postage_privilege'] ) );
+			if ( '' !== $postage_privilege && ! ctype_digit( $postage_privilege ) ) {
+				return false;
+			}
+		}
+		if ( isset( $post['discount_num'] ) && '' !== trim( $post['discount_num'] ) && ( ! ctype_digit( trim( $post['discount_num'] ) ) || 100 < (int) $post['discount_num'] ) ) {
+			return false;
+		}
+		foreach ( array( 'tax_rate', 'tax_rate_reduced' ) as $key ) {
+			if ( isset( $post[ $key ] ) && '' !== trim( $post[ $key ] ) && ! ctype_digit( trim( $post[ $key ] ) ) ) {
+				return false;
+			}
+		}
+		if ( isset( $post['tax_method'] ) && ! in_array( trim( $post['tax_method'] ), array( '', 'cutting', 'bring', 'rounding' ), true ) ) {
+			return false;
+		}
+		if ( isset( $post['applicable_taxrate'] ) && ! in_array( $post['applicable_taxrate'], array( 'standard', 'reduced' ), true ) ) {
+			return false;
+		}
+		if ( ! empty( $post['cat'] ) && ( ! ctype_digit( (string) $post['cat'] ) || ! term_exists( (int) $post['cat'], 'category' ) ) ) {
+			return false;
+		}
+		if ( isset( $post['stock_status_label'] ) ) {
+			if ( ! is_array( $post['stock_status_label'] ) ) {
+				return false;
+			}
+			foreach ( $post['stock_status_label'] as $label ) {
+				if ( ! is_scalar( $label ) ) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Shop Schedule Page
 	 */
 	public function admin_schedule_page() {
@@ -1216,6 +1305,14 @@ class usc_e_shop {
 			check_admin_referer( 'admin_schedule', 'wc_nonce' );
 
 			$_POST = $this->stripslashes_deep_post( $_POST );
+
+			if ( ! isset( $_POST['campaign_schedule'] ) || ! $this->is_valid_campaign_schedule( $_POST['campaign_schedule'] )
+				|| ( isset( $_POST['business_days'] ) && ! $this->is_valid_business_days( $_POST['business_days'] ) ) ) {
+				$this->action_status  = 'error';
+				$this->action_message = __( 'There is the item where a value is dirty.', 'usces' );
+				require_once USCES_PLUGIN_DIR . '/includes/admin_schedule.php';
+				return;
+			}
 
 			$this->options['campaign_schedule'] = isset( $_POST['campaign_schedule'] ) ? $_POST['campaign_schedule'] : '0';
 			if ( isset( $_POST['business_days'] ) ) {
@@ -1236,6 +1333,68 @@ class usc_e_shop {
 	}
 
 	/**
+	 * Check the campaign schedule.
+	 *
+	 * @param mixed $schedule Campaign schedule.
+	 * @return bool
+	 */
+	private function is_valid_campaign_schedule( $schedule ) {
+		$limits = array(
+			'year'  => 9999,
+			'month' => 12,
+			'day'   => 31,
+			'hour'  => 23,
+			'min'   => 59,
+		);
+		foreach ( array( 'start', 'end' ) as $edge ) {
+			if ( ! isset( $schedule[ $edge ] ) || ! is_array( $schedule[ $edge ] ) ) {
+				return false;
+			}
+			foreach ( $limits as $unit => $max ) {
+				if ( ! isset( $schedule[ $edge ][ $unit ] ) || ! is_scalar( $schedule[ $edge ][ $unit ] )
+					|| ! ctype_digit( (string) $schedule[ $edge ][ $unit ] ) || $max < (int) $schedule[ $edge ][ $unit ] ) {
+					return false;
+				}
+			}
+			$year  = (int) $schedule[ $edge ]['year'];
+			$month = (int) $schedule[ $edge ]['month'];
+			$day   = (int) $schedule[ $edge ]['day'];
+			if ( 0 !== $year && 0 !== $month && 0 !== $day && ! checkdate( $month, $day, $year ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Check the business days.
+	 *
+	 * @param mixed $days Business days.
+	 * @return bool
+	 */
+	private function is_valid_business_days( $days ) {
+		if ( ! is_array( $days ) ) {
+			return false;
+		}
+		foreach ( $days as $year => $months ) {
+			if ( ! is_int( $year ) || $year < 1 || ! is_array( $months ) ) {
+				return false;
+			}
+			foreach ( $months as $month => $month_days ) {
+				if ( ! is_int( $month ) || $month < 1 || 12 < $month || ! is_array( $month_days ) ) {
+					return false;
+				}
+				foreach ( $month_days as $day => $value ) {
+					if ( ! is_int( $day ) || ! checkdate( $month, $day, $year ) || ! is_scalar( $value ) || ! in_array( (string) $value, array( '0', '1' ), true ) ) {
+						return false;
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Shop Delivery Page.
 	 */
 	public function admin_delivery_page() {
@@ -1246,28 +1405,98 @@ class usc_e_shop {
 			check_admin_referer( 'admin_delivery', 'wc_nonce' );
 
 			$_POST = $this->stripslashes_deep_post( $_POST );
+			$valid = $this->validate_delivery_options( $_POST );
 
-			if ( isset( $_POST['delivery_time_limit'] ) ) {
+			if ( $valid && isset( $_POST['delivery_time_limit'] ) ) {
 				$this->options['delivery_time_limit'] = $_POST['delivery_time_limit'];
 			}
-			if ( isset( $_POST['shortest_delivery_time'] ) ) {
+			if ( $valid && isset( $_POST['shortest_delivery_time'] ) ) {
 				$this->options['shortest_delivery_time'] = $_POST['shortest_delivery_time'];
 			}
-			if ( isset( $_POST['delivery_after_days'] ) ) {
+			if ( $valid && isset( $_POST['delivery_after_days'] ) ) {
 				$this->options['delivery_after_days'] = $_POST['delivery_after_days'];
 			}
-			$this->options = apply_filters( 'usces_filter_admin_delivery_options', $this->options );
+			if ( $valid ) {
+				$this->options = apply_filters( 'usces_filter_admin_delivery_options', $this->options );
 
-			update_option( 'usces', $this->options );
+				update_option( 'usces', $this->options );
 
-			$this->action_status  = 'success';
-			$this->action_message = __( 'options are updated', 'usces' );
+				$this->action_status  = 'success';
+				$this->action_message = __( 'options are updated', 'usces' );
+			} else {
+				$this->action_status  = 'error';
+				$this->action_message = __( 'There is the item where a value is dirty.', 'usces' );
+			}
 		} else {
 			$this->action_status  = 'none';
 			$this->action_message = '';
 		}
 
 		require_once USCES_PLUGIN_DIR . '/includes/admin_delivery.php';
+	}
+
+	/**
+	 * Check the posted delivery options.
+	 *
+	 * @param array $post Posted values.
+	 * @return bool
+	 */
+	private function validate_delivery_options( $post ) {
+		if ( isset( $post['delivery_time_limit'] ) ) {
+			$limit = $post['delivery_time_limit'];
+			if ( ! is_array( $limit ) || ! isset( $limit['hour'], $limit['min'] ) || ! is_string( $limit['hour'] ) || ! is_string( $limit['min'] ) ) {
+				return false;
+			}
+			if ( ! preg_match( '/\A([01][0-9]|2[0-3])\z/', $limit['hour'] ) || ! preg_match( '/\A[0-5]0\z/', $limit['min'] ) ) {
+				return false;
+			}
+		}
+		if ( isset( $post['shortest_delivery_time'] ) && ! in_array( $post['shortest_delivery_time'], array( '0', '1', '2' ), true ) ) {
+			return false;
+		}
+		if ( isset( $post['delivery_after_days'] ) ) {
+			$days = $post['delivery_after_days'];
+			if ( ! is_string( $days ) ) {
+				return false;
+			}
+			// An empty value or 0 means the default number of days.
+			if ( '' !== $days && '0' !== $days ) {
+				$days = trim( $days );
+				if ( ! ctype_digit( $days ) || 1 > (int) $days || 365 < (int) $days ) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Get the value to store for a mail title, header or footer.
+	 *
+	 * @param string $field   Field name: title, header or footer.
+	 * @param string $kind    Mail kind.
+	 * @param mixed  $value   Posted value.
+	 * @param mixed  $current Current value.
+	 * @param bool   $trim    Whether to trim the value.
+	 * @return mixed
+	 */
+	private function get_mail_setting_value( $field, $kind, $value, $current, $trim = true ) {
+		if ( ! is_string( $value ) ) {
+			// Keep the current value when the field is not a string.
+			return $current;
+		}
+		$value = wel_esc_script( $value );
+		// Text mails use the value as plain text.
+		if ( ! current_user_can( 'unfiltered_html' ) && isset( $this->options['add_html_email_option'] ) && 1 === (int) $this->options['add_html_email_option'] ) {
+			$value = wp_kses_post( $value );
+		}
+		if ( $trim || 'title' === $field ) {
+			$value = trim( $value );
+		}
+		if ( 'title' === $field && WCUtils::is_blank( $value ) ) {
+			return isset( $this->options['mail_default']['title'][ $kind ] ) ? $this->options['mail_default']['title'][ $kind ] : '';
+		}
+		return $value;
 	}
 
 	/**
@@ -1284,64 +1513,64 @@ class usc_e_shop {
 			if ( ! is_array( $mail_othermail ) ) {
 				$mail_othermail = array();
 			}
-			foreach ( $_POST['title'] as $key => $value ) {
-				$value = wel_esc_script( $value );
-				if ( 'othermail' == $key ) {
-					if ( WCUtils::is_blank( $value ) ) {
-						if ( empty( $mail_othermail['title'] ) && isset( $this->options['mail_default']['title'][ $key ] ) ) {
-							$mail_othermail['title'] = $this->options['mail_default']['title'][ $key ];
-							$this->options['mail_data']['title'][ $key ] = $mail_othermail['title'];
-						}
-					} else {
-						$mail_othermail['title'] = trim( $value );
-						$this->options['mail_data']['title'][ $key ] = $mail_othermail['title'];
-					}
+			$mail_datas = usces_mail_data();
+			$own_kinds  = array( 'thankyou', 'order', 'inquiry', 'membercomp', 'completionmail', 'ordermail', 'changemail', 'receiptmail', 'mitumorimail', 'cancelmail' );
+			// Current values of the other e-mails.
+			$current_othermail = array();
+			foreach ( array( 'title', 'header', 'footer' ) as $field ) {
+				if ( isset( $mail_othermail[ $field ] ) ) {
+					$current_othermail[ $field ] = $mail_othermail[ $field ];
+				} elseif ( isset( $mail_datas[ $field ]['othermail'] ) ) {
+					$current_othermail[ $field ] = $mail_datas[ $field ]['othermail'];
+				} elseif ( isset( $this->options['mail_data'][ $field ]['othermail'] ) ) {
+					$current_othermail[ $field ] = $this->options['mail_data'][ $field ]['othermail'];
 				} else {
-					if ( WCUtils::is_blank( $value ) ) {
-						$this->options['mail_data']['title'][ $key ] = isset( $this->options['mail_default']['title'][ $key ] ) ? $this->options['mail_default']['title'][ $key ] : '';
-					} else {
-						$this->options['mail_data']['title'][ $key ] = trim( $value );
-					}
+					$current_othermail[ $field ] = '';
 				}
 			}
-			foreach ( $_POST['header'] as $key => $value ) {
-				$value = wel_esc_script( $value );
-				if ( 'othermail' == $key ) {
-					if ( WCUtils::is_blank( $value ) ) {
-						if ( empty( $mail_othermail['header'] ) && isset( $this->options['mail_default']['header'][ $key ] ) ) {
-							$mail_othermail['header'] = $this->options['mail_default']['header'][ $key ];
-							$this->options['mail_data']['header'][ $key ] = $mail_othermail['header'];
-						}
-					} else {
-						$mail_othermail['header'] = $value;
-						$this->options['mail_data']['header'][ $key ] = $mail_othermail['header'];
-					}
+			$posted = ( isset( $_POST['title'] ) && is_array( $_POST['title'] ) ) ? $_POST['title'] : array();
+			foreach ( $posted as $key => $value ) {
+				// Only accept a known mail kind that this form saves.
+				if ( 'othermail' !== $key && ( in_array( $key, $own_kinds, true ) || ! isset( $this->options['mail_data']['title'][ $key ] ) ) ) {
+					continue;
+				}
+				if ( 'othermail' === $key ) {
+					$mail_othermail['title'] = $this->get_mail_setting_value( 'title', $key, $value, $current_othermail['title'], false );
+					$this->options['mail_data']['title'][ $key ] = $mail_othermail['title'];
 				} else {
-					if ( WCUtils::is_blank( $value ) ) {
-						$this->options['mail_data']['header'][ $key ] = isset( $this->options['mail_default']['header'][ $key ] ) ? $this->options['mail_default']['header'][ $key ] : '';
-					} else {
-						$this->options['mail_data']['header'][ $key ] = $value;
-					}
+					$this->options['mail_data']['title'][ $key ] = $this->get_mail_setting_value( 'title', $key, $value, $this->options['mail_data']['title'][ $key ], false );
 				}
 			}
-			foreach ( $_POST['footer'] as $key => $value ) {
-				$value = wel_esc_script( $value );
-				if ( 'othermail' == $key ) {
-					if ( WCUtils::is_blank( $value ) ) {
-						if ( empty( $mail_othermail['footer'] ) && isset( $this->options['mail_default']['footer'][ $key ] ) ) {
-							$mail_othermail['footer'] = $this->options['mail_default']['footer'][ $key ];
-							$this->options['mail_data']['footer'][ $key ] = $mail_othermail['footer'];
-						}
-					} else {
-						$mail_othermail['footer'] = $value;
-						$this->options['mail_data']['footer'][ $key ] = $mail_othermail['footer'];
-					}
+			$posted = ( isset( $_POST['header'] ) && is_array( $_POST['header'] ) ) ? $_POST['header'] : array();
+			foreach ( $posted as $key => $value ) {
+				// Only accept a known mail kind that this form saves.
+				if ( 'othermail' !== $key && ( in_array( $key, $own_kinds, true ) || ! isset( $this->options['mail_data']['header'][ $key ] ) ) ) {
+					continue;
+				}
+				if ( 'othermail' === $key ) {
+					$mail_othermail['header'] = $this->get_mail_setting_value( 'header', $key, $value, $current_othermail['header'], false );
+					$this->options['mail_data']['header'][ $key ] = $mail_othermail['header'];
 				} else {
-					if ( WCUtils::is_blank( $value ) ) {
-						$this->options['mail_data']['footer'][ $key ] = isset( $this->options['mail_default']['footer'][ $key ] ) ? $this->options['mail_default']['footer'][ $key ] : '';
-					} else {
-						$this->options['mail_data']['footer'][ $key ] = $value;
-					}
+					$this->options['mail_data']['header'][ $key ] = $this->get_mail_setting_value( 'header', $key, $value, $this->options['mail_data']['header'][ $key ], false );
+				}
+			}
+			$posted = ( isset( $_POST['footer'] ) && is_array( $_POST['footer'] ) ) ? $_POST['footer'] : array();
+			foreach ( $posted as $key => $value ) {
+				// Only accept a known mail kind that this form saves.
+				if ( 'othermail' !== $key && ( in_array( $key, $own_kinds, true ) || ! isset( $this->options['mail_data']['footer'][ $key ] ) ) ) {
+					continue;
+				}
+				if ( 'othermail' === $key ) {
+					$mail_othermail['footer'] = $this->get_mail_setting_value( 'footer', $key, $value, $current_othermail['footer'], false );
+					$this->options['mail_data']['footer'][ $key ] = $mail_othermail['footer'];
+				} else {
+					$this->options['mail_data']['footer'][ $key ] = $this->get_mail_setting_value( 'footer', $key, $value, $this->options['mail_data']['footer'][ $key ], false );
+				}
+			}
+			foreach ( array( 'title', 'header', 'footer' ) as $field ) {
+				// Keep the current value when the field is missing.
+				if ( ! isset( $mail_othermail[ $field ] ) ) {
+					$mail_othermail[ $field ] = $current_othermail[ $field ];
 				}
 			}
 			update_option( 'usces', $this->options );
@@ -1354,19 +1583,43 @@ class usc_e_shop {
 			check_admin_referer( 'admin_mail', 'wc_nonce' );
 			$_POST = $this->stripslashes_deep_post( $_POST );
 
-			$email_attach_file_extension = wel_email_attach_file_extension( explode( ',', trim( wel_esc_script( $_POST['email_attach_file_extension'] ) ) ) );
+			$extension_value             = isset( $_POST['email_attach_file_extension'] ) && is_string( $_POST['email_attach_file_extension'] ) ? $_POST['email_attach_file_extension'] : ( isset( $this->options['email_attach_file_extension'] ) ? $this->options['email_attach_file_extension'] : '' );
+			$email_attach_file_extension = wel_email_attach_file_extension( explode( ',', strtolower( trim( wel_esc_script( $extension_value ) ) ) ) );
+			$smtp_hostname               = isset( $_POST['smtp_hostname'] ) && is_string( $_POST['smtp_hostname'] ) ? $_POST['smtp_hostname'] : ( isset( $this->options['smtp_hostname'] ) ? $this->options['smtp_hostname'] : '' );
+			$was_html                    = isset( $this->options['add_html_email_option'] ) && 1 === (int) $this->options['add_html_email_option'];
 
-			$this->options['smtp_hostname']               = esc_html( trim( $_POST['smtp_hostname'] ) );
-			$this->options['newmem_admin_mail']           = (int) $_POST['newmem_admin_mail'];
-			$this->options['updmem_admin_mail']           = (int) $_POST['updmem_admin_mail'];
-			$this->options['updmem_customer_mail']        = (int) $_POST['updmem_customer_mail'];
-			$this->options['delmem_admin_mail']           = (int) $_POST['delmem_admin_mail'];
-			$this->options['delmem_customer_mail']        = (int) $_POST['delmem_customer_mail'];
-			$this->options['put_customer_name']           = (int) $_POST['put_customer_name'];
-			$this->options['email_attach_feature']        = (int) $_POST['email_attach_feature'];
+			$this->options['smtp_hostname'] = esc_html( trim( $smtp_hostname ) );
+			foreach ( array( 'newmem_admin_mail', 'updmem_admin_mail', 'updmem_customer_mail', 'delmem_admin_mail', 'delmem_customer_mail', 'put_customer_name', 'email_attach_feature', 'email_attach_file_size', 'add_html_email_option' ) as $key ) {
+				// Keep the current value when the field is missing.
+				if ( isset( $_POST[ $key ] ) && is_scalar( $_POST[ $key ] ) ) {
+					$this->options[ $key ] = (int) $_POST[ $key ];
+				}
+			}
 			$this->options['email_attach_file_extension'] = implode( ',', $email_attach_file_extension );
-			$this->options['email_attach_file_size']      = (int) $_POST['email_attach_file_size'];
-			$this->options['add_html_email_option']       = (int) $_POST['add_html_email_option'];
+			if ( ! $was_html && isset( $this->options['add_html_email_option'] ) && 1 === (int) $this->options['add_html_email_option'] && ! current_user_can( 'unfiltered_html' ) ) {
+				// Filter the stored mail texts when switching to HTML mails.
+				foreach ( array( 'title', 'header', 'footer' ) as $mail_field ) {
+					if ( ! isset( $this->options['mail_data'][ $mail_field ] ) || ! is_array( $this->options['mail_data'][ $mail_field ] ) ) {
+						continue;
+					}
+					foreach ( $this->options['mail_data'][ $mail_field ] as $mail_kind => $mail_value ) {
+						if ( is_string( $mail_value ) ) {
+							$this->options['mail_data'][ $mail_field ][ $mail_kind ] = wp_kses_post( $mail_value );
+						}
+					}
+				}
+				foreach ( array( 'thankyou', 'order', 'inquiry', 'membercomp', 'completionmail', 'ordermail', 'changemail', 'receiptmail', 'mitumorimail', 'cancelmail', 'othermail' ) as $mail_kind ) {
+					$mail_option = get_option( 'usces_mail_' . $mail_kind );
+					if ( is_array( $mail_option ) ) {
+						foreach ( array( 'title', 'header', 'footer' ) as $mail_field ) {
+							if ( isset( $mail_option[ $mail_field ] ) && is_string( $mail_option[ $mail_field ] ) ) {
+								$mail_option[ $mail_field ] = wp_kses_post( $mail_option[ $mail_field ] );
+							}
+						}
+						update_option( 'usces_mail_' . $mail_kind, $mail_option );
+					}
+				}
+			}
 			update_option( 'usces', $this->options );
 
 			$this->action_status  = 'success';
@@ -1375,137 +1628,54 @@ class usc_e_shop {
 		} elseif ( isset( $_POST['usces_option_update_auto'] ) ) {
 			check_admin_referer( 'admin_mail', 'wc_nonce' );
 			$_POST = $this->stripslashes_deep_post( $_POST );
+			$mail_datas = usces_mail_data();
 
 			$mail_thankyou = get_option( 'usces_mail_thankyou', array() );
 			if ( ! is_array( $mail_thankyou ) ) {
 				$mail_thankyou = array();
 			}
-			if ( WCUtils::is_blank( $_POST['title']['thankyou'] ) ) {
-				if ( empty( $mail_thankyou['title'] ) && isset( $this->options['mail_default']['title']['thankyou'] ) ) {
-					$mail_thankyou['title'] = $this->options['mail_default']['title']['thankyou'];
-					$this->options['mail_data']['title']['thankyou'] = $mail_thankyou['title'];
-				}
-			} else {
-				$mail_thankyou['title'] = trim( wel_esc_script( $_POST['title']['thankyou'] ) );
-				$this->options['mail_data']['title']['thankyou'] = $mail_thankyou['title'];
-			}
-			if ( WCUtils::is_blank( $_POST['header']['thankyou'] ) ) {
-				if ( empty( $mail_thankyou['header'] ) && isset( $this->options['mail_default']['header']['thankyou'] ) ) {
-					$mail_thankyou['header'] = $this->options['mail_default']['header']['thankyou'];
-					$this->options['mail_data']['header']['thankyou'] = $mail_thankyou['header'];
-				}
-			} else {
-				$mail_thankyou['header'] = trim( wel_esc_script( $_POST['header']['thankyou'] ) );
-				$this->options['mail_data']['header']['thankyou'] = $mail_thankyou['header'];
-			}
-			if ( WCUtils::is_blank( $_POST['footer']['thankyou'] ) ) {
-				if ( empty( $mail_thankyou['footer'] ) && isset( $this->options['mail_default']['footer']['thankyou'] ) ) {
-					$mail_thankyou['footer'] = $this->options['mail_default']['footer']['thankyou'];
-					$this->options['mail_data']['footer']['thankyou'] = $mail_thankyou['footer'];
-				}
-			} else {
-				$mail_thankyou['footer'] = trim( wel_esc_script( $_POST['footer']['thankyou'] ) );
-				$this->options['mail_data']['footer']['thankyou'] = $mail_thankyou['footer'];
-			}
+			$mail_thankyou['title'] = $this->get_mail_setting_value( 'title', 'thankyou', isset( $_POST['title']['thankyou'] ) ? $_POST['title']['thankyou'] : null, isset( $mail_thankyou['title'] ) ? $mail_thankyou['title'] : $mail_datas['title']['thankyou'] );
+			$this->options['mail_data']['title']['thankyou'] = $mail_thankyou['title'];
+			$mail_thankyou['header'] = $this->get_mail_setting_value( 'header', 'thankyou', isset( $_POST['header']['thankyou'] ) ? $_POST['header']['thankyou'] : null, isset( $mail_thankyou['header'] ) ? $mail_thankyou['header'] : $mail_datas['header']['thankyou'] );
+			$this->options['mail_data']['header']['thankyou'] = $mail_thankyou['header'];
+			$mail_thankyou['footer'] = $this->get_mail_setting_value( 'footer', 'thankyou', isset( $_POST['footer']['thankyou'] ) ? $_POST['footer']['thankyou'] : null, isset( $mail_thankyou['footer'] ) ? $mail_thankyou['footer'] : $mail_datas['footer']['thankyou'] );
+			$this->options['mail_data']['footer']['thankyou'] = $mail_thankyou['footer'];
 			update_option( 'usces_mail_thankyou', $mail_thankyou );
 
 			$mail_order = get_option( 'usces_mail_order', array() );
 			if ( ! is_array( $mail_order ) ) {
 				$mail_order = array();
 			}
-			if ( WCUtils::is_blank( $_POST['title']['order'] ) ) {
-				if ( empty( $mail_order['title'] ) && isset( $this->options['mail_default']['title']['order'] ) ) {
-					$mail_order['title'] = $this->options['mail_default']['title']['order'];
-					$this->options['mail_data']['title']['order'] = $mail_order['title'];
-				}
-			} else {
-				$mail_order['title'] = trim( wel_esc_script( $_POST['title']['order'] ) );
-				$this->options['mail_data']['title']['order'] = $mail_order['title'];
-			}
-			if ( WCUtils::is_blank( $_POST['header']['order'] ) ) {
-				if ( empty( $mail_order['header'] ) && isset( $this->options['mail_default']['header']['order'] ) ) {
-					$mail_order['header'] = $this->options['mail_default']['header']['order'];
-					$this->options['mail_data']['header']['order'] = $mail_order['header'];
-				}
-			} else {
-				$mail_order['header'] = trim( wel_esc_script( $_POST['header']['order'] ) );
-				$this->options['mail_data']['header']['order'] = $mail_order['header'];
-			}
-			if ( WCUtils::is_blank( $_POST['footer']['order'] ) ) {
-				if ( empty( $mail_order['footer'] ) && isset( $this->options['mail_default']['footer']['order'] ) ) {
-					$mail_order['footer'] = $this->options['mail_default']['footer']['order'];
-					$this->options['mail_data']['footer']['order'] = $mail_order['footer'];
-				}
-			} else {
-				$mail_order['footer'] = trim( wel_esc_script( $_POST['footer']['order'] ) );
-				$this->options['mail_data']['footer']['order'] = $mail_order['footer'];
-			}
+			$mail_order['title'] = $this->get_mail_setting_value( 'title', 'order', isset( $_POST['title']['order'] ) ? $_POST['title']['order'] : null, isset( $mail_order['title'] ) ? $mail_order['title'] : $mail_datas['title']['order'] );
+			$this->options['mail_data']['title']['order'] = $mail_order['title'];
+			$mail_order['header'] = $this->get_mail_setting_value( 'header', 'order', isset( $_POST['header']['order'] ) ? $_POST['header']['order'] : null, isset( $mail_order['header'] ) ? $mail_order['header'] : $mail_datas['header']['order'] );
+			$this->options['mail_data']['header']['order'] = $mail_order['header'];
+			$mail_order['footer'] = $this->get_mail_setting_value( 'footer', 'order', isset( $_POST['footer']['order'] ) ? $_POST['footer']['order'] : null, isset( $mail_order['footer'] ) ? $mail_order['footer'] : $mail_datas['footer']['order'] );
+			$this->options['mail_data']['footer']['order'] = $mail_order['footer'];
 			update_option( 'usces_mail_order', $mail_order );
 
 			$mail_inquiry = get_option( 'usces_mail_inquiry', array() );
 			if ( ! is_array( $mail_inquiry ) ) {
 				$mail_inquiry = array();
 			}
-			if ( WCUtils::is_blank( $_POST['title']['inquiry'] ) ) {
-				if ( empty( $mail_inquiry['title'] ) && isset( $this->options['mail_default']['title']['inquiry'] ) ) {
-					$mail_inquiry['title'] = $this->options['mail_default']['title']['inquiry'];
-					$this->options['mail_data']['title']['inquiry'] = $mail_inquiry['title'];
-				}
-			} else {
-				$mail_inquiry['title'] = trim( wel_esc_script( $_POST['title']['inquiry'] ) );
-				$this->options['mail_data']['title']['inquiry'] = $mail_inquiry['title'];
-			}
-			if ( WCUtils::is_blank( $_POST['header']['inquiry'] ) ) {
-				if ( empty( $mail_inquiry['header'] ) && isset( $this->options['mail_default']['header']['inquiry'] ) ) {
-					$mail_inquiry['header'] = $this->options['mail_default']['header']['inquiry'];
-					$this->options['mail_data']['header']['inquiry'] = $mail_inquiry['header'];
-				}
-			} else {
-				$mail_inquiry['header'] = trim( wel_esc_script( $_POST['header']['inquiry'] ) );
-				$this->options['mail_data']['header']['inquiry'] = $mail_inquiry['header'];
-			}
-			if ( WCUtils::is_blank( $_POST['footer']['inquiry'] ) ) {
-				if ( empty( $mail_inquiry['footer'] ) && isset( $this->options['mail_default']['footer']['inquiry'] ) ) {
-					$mail_inquiry['footer'] = $this->options['mail_default']['footer']['inquiry'];
-					$this->options['mail_data']['footer']['inquiry'] = $mail_inquiry['footer'];
-				}
-			} else {
-				$mail_inquiry['footer'] = trim( wel_esc_script( $_POST['footer']['inquiry'] ) );
-				$this->options['mail_data']['footer']['inquiry'] = $mail_inquiry['footer'];
-			}
+			$mail_inquiry['title'] = $this->get_mail_setting_value( 'title', 'inquiry', isset( $_POST['title']['inquiry'] ) ? $_POST['title']['inquiry'] : null, isset( $mail_inquiry['title'] ) ? $mail_inquiry['title'] : $mail_datas['title']['inquiry'] );
+			$this->options['mail_data']['title']['inquiry'] = $mail_inquiry['title'];
+			$mail_inquiry['header'] = $this->get_mail_setting_value( 'header', 'inquiry', isset( $_POST['header']['inquiry'] ) ? $_POST['header']['inquiry'] : null, isset( $mail_inquiry['header'] ) ? $mail_inquiry['header'] : $mail_datas['header']['inquiry'] );
+			$this->options['mail_data']['header']['inquiry'] = $mail_inquiry['header'];
+			$mail_inquiry['footer'] = $this->get_mail_setting_value( 'footer', 'inquiry', isset( $_POST['footer']['inquiry'] ) ? $_POST['footer']['inquiry'] : null, isset( $mail_inquiry['footer'] ) ? $mail_inquiry['footer'] : $mail_datas['footer']['inquiry'] );
+			$this->options['mail_data']['footer']['inquiry'] = $mail_inquiry['footer'];
 			update_option( 'usces_mail_inquiry', $mail_inquiry );
 
 			$mail_membercomp = get_option( 'usces_mail_membercomp', array() );
 			if ( ! is_array( $mail_membercomp ) ) {
 				$mail_membercomp = array();
 			}
-			if ( WCUtils::is_blank( $_POST['title']['membercomp'] ) ) {
-				if ( empty( $mail_membercomp['title'] ) && isset( $this->options['mail_default']['title']['membercomp'] ) ) {
-					$mail_membercomp['title'] = $this->options['mail_default']['title']['membercomp'];
-					$this->options['mail_data']['title']['membercomp'] = $mail_membercomp['title'];
-				}
-			} else {
-				$mail_membercomp['title'] = trim( wel_esc_script( $_POST['title']['membercomp'] ) );
-				$this->options['mail_data']['title']['membercomp'] = $mail_membercomp['title'];
-			}
-			if ( WCUtils::is_blank( wel_esc_script( $_POST['header']['membercomp'] ) ) ) {
-				if ( empty( $mail_membercomp['header'] ) && isset( $this->options['mail_default']['header']['membercomp'] ) ) {
-					$mail_membercomp['header'] = $this->options['mail_default']['header']['membercomp'];
-					$this->options['mail_data']['header']['membercomp'] = $mail_membercomp['header'];
-				}
-			} else {
-				$mail_membercomp['header'] = trim( wel_esc_script( $_POST['header']['membercomp'] ) );
-				$this->options['mail_data']['header']['membercomp'] = $mail_membercomp['header'];
-			}
-			if ( WCUtils::is_blank( $_POST['footer']['membercomp'] ) ) {
-				if ( empty( $mail_membercomp['footer'] ) && isset( $this->options['mail_default']['footer']['membercomp'] ) ) {
-					$mail_membercomp['footer'] = $this->options['mail_default']['footer']['membercomp'];
-					$this->options['mail_data']['footer']['membercomp'] = $mail_membercomp['footer'];
-				}
-			} else {
-				$mail_membercomp['footer'] = trim( wel_esc_script( $_POST['footer']['membercomp'] ) );
-				$this->options['mail_data']['footer']['membercomp'] = $mail_membercomp['footer'];
-			}
+			$mail_membercomp['title'] = $this->get_mail_setting_value( 'title', 'membercomp', isset( $_POST['title']['membercomp'] ) ? $_POST['title']['membercomp'] : null, isset( $mail_membercomp['title'] ) ? $mail_membercomp['title'] : $mail_datas['title']['membercomp'] );
+			$this->options['mail_data']['title']['membercomp'] = $mail_membercomp['title'];
+			$mail_membercomp['header'] = $this->get_mail_setting_value( 'header', 'membercomp', isset( $_POST['header']['membercomp'] ) ? $_POST['header']['membercomp'] : null, isset( $mail_membercomp['header'] ) ? $mail_membercomp['header'] : $mail_datas['header']['membercomp'] );
+			$this->options['mail_data']['header']['membercomp'] = $mail_membercomp['header'];
+			$mail_membercomp['footer'] = $this->get_mail_setting_value( 'footer', 'membercomp', isset( $_POST['footer']['membercomp'] ) ? $_POST['footer']['membercomp'] : null, isset( $mail_membercomp['footer'] ) ? $mail_membercomp['footer'] : $mail_datas['footer']['membercomp'] );
+			$this->options['mail_data']['footer']['membercomp'] = $mail_membercomp['footer'];
 			update_option( 'usces_mail_membercomp', $mail_membercomp );
 
 			$this->action_status  = 'success';
@@ -1514,203 +1684,78 @@ class usc_e_shop {
 		} elseif ( isset( $_POST['usces_option_update_manual'] ) ) {
 			check_admin_referer( 'admin_mail', 'wc_nonce' );
 			$_POST = $this->stripslashes_deep_post( $_POST );
+			$mail_datas = usces_mail_data();
 
 			$mail_completionmail = get_option( 'usces_mail_completionmail', array() );
 			if ( ! is_array( $mail_completionmail ) ) {
 				$mail_completionmail = array();
 			}
-			if ( WCUtils::is_blank( $_POST['title']['completionmail'] ) ) {
-				if ( empty( $mail_completionmail['title'] ) && isset( $this->options['mail_default']['title']['completionmail'] ) ) {
-					$mail_completionmail['title'] = $this->options['mail_default']['title']['completionmail'];
-					$this->options['mail_data']['title']['completionmail'] = $mail_completionmail['title'];
-				}
-			} else {
-				$mail_completionmail['title'] = trim( wel_esc_script( $_POST['title']['completionmail'] ) );
-				$this->options['mail_data']['title']['completionmail'] = $mail_completionmail['title'];
-			}
-			if ( WCUtils::is_blank( $_POST['header']['completionmail'] ) ) {
-				if ( empty( $mail_completionmail['header'] ) && isset( $this->options['mail_default']['header']['completionmail'] ) ) {
-					$mail_completionmail['header'] = $this->options['mail_default']['header']['completionmail'];
-					$this->options['mail_data']['header']['completionmail'] = $mail_completionmail['header'];
-				}
-			} else {
-				$mail_completionmail['header'] = trim( wel_esc_script( $_POST['header']['completionmail'] ) );
-				$this->options['mail_data']['header']['completionmail'] = $mail_completionmail['header'];
-			}
-			if ( WCUtils::is_blank( $_POST['footer']['completionmail'] ) ) {
-				if ( empty( $mail_completionmail['footer'] ) && isset( $this->options['mail_default']['footer']['completionmail'] ) ) {
-					$mail_completionmail['footer'] = $this->options['mail_default']['footer']['completionmail'];
-					$this->options['mail_data']['footer']['completionmail'] = $mail_completionmail['footer'];
-				}
-			} else {
-				$mail_completionmail['footer'] = trim( wel_esc_script( $_POST['footer']['completionmail'] ) );
-				$this->options['mail_data']['footer']['completionmail'] = $mail_completionmail['footer'];
-			}
+			$mail_completionmail['title'] = $this->get_mail_setting_value( 'title', 'completionmail', isset( $_POST['title']['completionmail'] ) ? $_POST['title']['completionmail'] : null, isset( $mail_completionmail['title'] ) ? $mail_completionmail['title'] : $mail_datas['title']['completionmail'] );
+			$this->options['mail_data']['title']['completionmail'] = $mail_completionmail['title'];
+			$mail_completionmail['header'] = $this->get_mail_setting_value( 'header', 'completionmail', isset( $_POST['header']['completionmail'] ) ? $_POST['header']['completionmail'] : null, isset( $mail_completionmail['header'] ) ? $mail_completionmail['header'] : $mail_datas['header']['completionmail'] );
+			$this->options['mail_data']['header']['completionmail'] = $mail_completionmail['header'];
+			$mail_completionmail['footer'] = $this->get_mail_setting_value( 'footer', 'completionmail', isset( $_POST['footer']['completionmail'] ) ? $_POST['footer']['completionmail'] : null, isset( $mail_completionmail['footer'] ) ? $mail_completionmail['footer'] : $mail_datas['footer']['completionmail'] );
+			$this->options['mail_data']['footer']['completionmail'] = $mail_completionmail['footer'];
 			update_option( 'usces_mail_completionmail', $mail_completionmail );
 
 			$mail_ordermail = get_option( 'usces_mail_ordermail', array() );
 			if ( ! is_array( $mail_ordermail ) ) {
 				$mail_ordermail = array();
 			}
-			if ( WCUtils::is_blank( $_POST['title']['ordermail'] ) ) {
-				if ( empty( $mail_ordermail['title'] ) && isset( $this->options['mail_default']['title']['ordermail'] ) ) {
-					$mail_ordermail['title'] = $this->options['mail_default']['title']['ordermail'];
-					$this->options['mail_data']['title']['ordermail'] = $mail_ordermail['title'];
-				}
-			} else {
-				$mail_ordermail['title'] = trim( wel_esc_script( $_POST['title']['ordermail'] ) );
-				$this->options['mail_data']['title']['ordermail'] = $mail_ordermail['title'];
-			}
-			if ( WCUtils::is_blank( $_POST['header']['ordermail'] ) ) {
-				if ( empty( $mail_ordermail['header'] ) && isset( $this->options['mail_default']['header']['ordermail'] ) ) {
-					$mail_ordermail['header'] = $this->options['mail_default']['header']['ordermail'];
-					$this->options['mail_data']['header']['ordermail'] = $mail_ordermail['header'];
-				}
-			} else {
-				$mail_ordermail['header'] = trim( wel_esc_script( $_POST['header']['ordermail'] ) );
-				$this->options['mail_data']['header']['ordermail'] = $mail_ordermail['header'];
-			}
-			if ( WCUtils::is_blank( $_POST['footer']['ordermail'] ) ) {
-				if ( empty( $mail_ordermail['footer'] ) && isset( $this->options['mail_default']['footer']['ordermail'] ) ) {
-					$mail_ordermail['footer'] = $this->options['mail_default']['footer']['ordermail'];
-					$this->options['mail_data']['footer']['ordermail'] = $mail_ordermail['footer'];
-				}
-			} else {
-				$mail_ordermail['footer'] = trim( wel_esc_script( $_POST['footer']['ordermail'] ) );
-				$this->options['mail_data']['footer']['ordermail'] = $mail_ordermail['footer'];
-			}
+			$mail_ordermail['title'] = $this->get_mail_setting_value( 'title', 'ordermail', isset( $_POST['title']['ordermail'] ) ? $_POST['title']['ordermail'] : null, isset( $mail_ordermail['title'] ) ? $mail_ordermail['title'] : $mail_datas['title']['ordermail'] );
+			$this->options['mail_data']['title']['ordermail'] = $mail_ordermail['title'];
+			$mail_ordermail['header'] = $this->get_mail_setting_value( 'header', 'ordermail', isset( $_POST['header']['ordermail'] ) ? $_POST['header']['ordermail'] : null, isset( $mail_ordermail['header'] ) ? $mail_ordermail['header'] : $mail_datas['header']['ordermail'] );
+			$this->options['mail_data']['header']['ordermail'] = $mail_ordermail['header'];
+			$mail_ordermail['footer'] = $this->get_mail_setting_value( 'footer', 'ordermail', isset( $_POST['footer']['ordermail'] ) ? $_POST['footer']['ordermail'] : null, isset( $mail_ordermail['footer'] ) ? $mail_ordermail['footer'] : $mail_datas['footer']['ordermail'] );
+			$this->options['mail_data']['footer']['ordermail'] = $mail_ordermail['footer'];
 			update_option( 'usces_mail_ordermail', $mail_ordermail );
 
 			$mail_changemail = get_option( 'usces_mail_changemail', array() );
 			if ( ! is_array( $mail_changemail ) ) {
 				$mail_changemail = array();
 			}
-			if ( WCUtils::is_blank( $_POST['title']['changemail'] ) ) {
-				if ( empty( $mail_changemail['title'] ) && isset( $this->options['mail_default']['title']['changemail'] ) ) {
-					$mail_changemail['title'] = $this->options['mail_default']['title']['changemail'];
-					$this->options['mail_data']['title']['changemail'] = $mail_changemail['title'];
-				}
-			} else {
-				$mail_changemail['title'] = trim( wel_esc_script( $_POST['title']['changemail'] ) );
-				$this->options['mail_data']['title']['changemail'] = $mail_changemail['title'];
-			}
-			if ( WCUtils::is_blank( $_POST['header']['changemail'] ) ) {
-				if ( empty( $mail_changemail['header'] ) && isset( $this->options['mail_default']['header']['changemail'] ) ) {
-					$mail_changemail['header'] = $this->options['mail_default']['header']['changemail'];
-					$this->options['mail_data']['header']['changemail'] = $mail_changemail['header'];
-				}
-			} else {
-				$mail_changemail['header'] = trim( wel_esc_script( $_POST['header']['changemail'] ) );
-				$this->options['mail_data']['header']['changemail'] = $mail_changemail['header'];
-			}
-			if ( WCUtils::is_blank( $_POST['footer']['changemail'] ) ) {
-				if ( empty( $mail_changemail['footer'] ) && isset( $this->options['mail_default']['footer']['changemail'] ) ) {
-					$mail_changemail['footer'] = $this->options['mail_default']['footer']['changemail'];
-					$this->options['mail_data']['footer']['changemail'] = $mail_changemail['footer'];
-				}
-			} else {
-				$mail_changemail['footer'] = trim( wel_esc_script( $_POST['footer']['changemail'] ) );
-				$this->options['mail_data']['footer']['changemail'] = $mail_changemail['footer'];
-			}
+			$mail_changemail['title'] = $this->get_mail_setting_value( 'title', 'changemail', isset( $_POST['title']['changemail'] ) ? $_POST['title']['changemail'] : null, isset( $mail_changemail['title'] ) ? $mail_changemail['title'] : $mail_datas['title']['changemail'] );
+			$this->options['mail_data']['title']['changemail'] = $mail_changemail['title'];
+			$mail_changemail['header'] = $this->get_mail_setting_value( 'header', 'changemail', isset( $_POST['header']['changemail'] ) ? $_POST['header']['changemail'] : null, isset( $mail_changemail['header'] ) ? $mail_changemail['header'] : $mail_datas['header']['changemail'] );
+			$this->options['mail_data']['header']['changemail'] = $mail_changemail['header'];
+			$mail_changemail['footer'] = $this->get_mail_setting_value( 'footer', 'changemail', isset( $_POST['footer']['changemail'] ) ? $_POST['footer']['changemail'] : null, isset( $mail_changemail['footer'] ) ? $mail_changemail['footer'] : $mail_datas['footer']['changemail'] );
+			$this->options['mail_data']['footer']['changemail'] = $mail_changemail['footer'];
 			update_option( 'usces_mail_changemail', $mail_changemail );
 
 			$mail_receiptmail = get_option( 'usces_mail_receiptmail', array() );
 			if ( ! is_array( $mail_receiptmail ) ) {
 				$mail_receiptmail = array();
 			}
-			if ( WCUtils::is_blank( $_POST['title']['receiptmail'] ) ) {
-				if ( empty( $mail_receiptmail['title'] ) && isset( $this->options['mail_default']['title']['receiptmail'] ) ) {
-					$mail_receiptmail['title'] = $this->options['mail_default']['title']['receiptmail'];
-					$this->options['mail_data']['title']['receiptmail'] = $mail_receiptmail['title'];
-				}
-			} else {
-				$mail_receiptmail['title'] = trim( wel_esc_script( $_POST['title']['receiptmail'] ) );
-				$this->options['mail_data']['title']['receiptmail'] = $mail_receiptmail['title'];
-			}
-			if ( WCUtils::is_blank( $_POST['header']['receiptmail'] ) ) {
-				if ( empty( $mail_receiptmail['header'] ) && isset( $this->options['mail_default']['header']['receiptmail'] ) ) {
-					$mail_receiptmail['header'] = $this->options['mail_default']['header']['receiptmail'];
-					$this->options['mail_data']['header']['receiptmail'] = $mail_receiptmail['header'];
-				}
-			} else {
-				$mail_receiptmail['header'] = trim( wel_esc_script( $_POST['header']['receiptmail'] ) );
-				$this->options['mail_data']['header']['receiptmail'] = $mail_receiptmail['header'];
-			}
-			if ( WCUtils::is_blank( $_POST['footer']['receiptmail'] ) ) {
-				if ( empty( $mail_receiptmail['footer'] ) && isset( $this->options['mail_default']['footer']['receiptmail'] ) ) {
-					$mail_receiptmail['footer'] = $this->options['mail_default']['footer']['receiptmail'];
-					$this->options['mail_data']['footer']['receiptmail'] = $mail_receiptmail['footer'];
-				}
-			} else {
-				$mail_receiptmail['footer'] = trim( wel_esc_script( $_POST['footer']['receiptmail'] ) );
-				$this->options['mail_data']['footer']['receiptmail'] = $mail_receiptmail['footer'];
-			}
+			$mail_receiptmail['title'] = $this->get_mail_setting_value( 'title', 'receiptmail', isset( $_POST['title']['receiptmail'] ) ? $_POST['title']['receiptmail'] : null, isset( $mail_receiptmail['title'] ) ? $mail_receiptmail['title'] : $mail_datas['title']['receiptmail'] );
+			$this->options['mail_data']['title']['receiptmail'] = $mail_receiptmail['title'];
+			$mail_receiptmail['header'] = $this->get_mail_setting_value( 'header', 'receiptmail', isset( $_POST['header']['receiptmail'] ) ? $_POST['header']['receiptmail'] : null, isset( $mail_receiptmail['header'] ) ? $mail_receiptmail['header'] : $mail_datas['header']['receiptmail'] );
+			$this->options['mail_data']['header']['receiptmail'] = $mail_receiptmail['header'];
+			$mail_receiptmail['footer'] = $this->get_mail_setting_value( 'footer', 'receiptmail', isset( $_POST['footer']['receiptmail'] ) ? $_POST['footer']['receiptmail'] : null, isset( $mail_receiptmail['footer'] ) ? $mail_receiptmail['footer'] : $mail_datas['footer']['receiptmail'] );
+			$this->options['mail_data']['footer']['receiptmail'] = $mail_receiptmail['footer'];
 			update_option( 'usces_mail_receiptmail', $mail_receiptmail );
 
 			$mail_mitumorimail = get_option( 'usces_mail_mitumorimail', array() );
 			if ( ! is_array( $mail_mitumorimail ) ) {
 				$mail_mitumorimail = array();
 			}
-			if ( WCUtils::is_blank( $_POST['title']['mitumorimail'] ) ) {
-				if ( empty( $mail_mitumorimail['title'] ) && isset( $this->options['mail_default']['title']['mitumorimail'] ) ) {
-					$mail_mitumorimail['title'] = $this->options['mail_default']['title']['mitumorimail'];
-					$this->options['mail_data']['title']['mitumorimail'] = $mail_mitumorimail['title'];
-				}
-			} else {
-				$mail_mitumorimail['title'] = trim( wel_esc_script( $_POST['title']['mitumorimail'] ) );
-				$this->options['mail_data']['title']['mitumorimail'] = $mail_mitumorimail['title'];
-			}
-			if ( WCUtils::is_blank( $_POST['header']['mitumorimail'] ) ) {
-				if ( empty( $mail_mitumorimail['header'] ) && isset( $this->options['mail_default']['header']['mitumorimail'] ) ) {
-					$mail_mitumorimail['header'] = $this->options['mail_default']['header']['mitumorimail'];
-					$this->options['mail_data']['header']['mitumorimail'] = $mail_mitumorimail['header'];
-				}
-			} else {
-				$mail_mitumorimail['header'] = trim( wel_esc_script( $_POST['header']['mitumorimail'] ) );
-				$this->options['mail_data']['header']['mitumorimail'] = $mail_mitumorimail['header'];
-			}
-			if ( WCUtils::is_blank( $_POST['footer']['mitumorimail'] ) ) {
-				if ( empty( $mail_mitumorimail['footer'] ) && isset( $this->options['mail_default']['footer']['mitumorimail'] ) ) {
-					$mail_mitumorimail['footer'] = $this->options['mail_default']['footer']['mitumorimail'];
-					$this->options['mail_data']['footer']['mitumorimail'] = $mail_mitumorimail['footer'];
-				}
-			} else {
-				$mail_mitumorimail['footer'] = trim( wel_esc_script( $_POST['footer']['mitumorimail'] ) );
-				$this->options['mail_data']['footer']['mitumorimail'] = $mail_mitumorimail['footer'];
-			}
+			$mail_mitumorimail['title'] = $this->get_mail_setting_value( 'title', 'mitumorimail', isset( $_POST['title']['mitumorimail'] ) ? $_POST['title']['mitumorimail'] : null, isset( $mail_mitumorimail['title'] ) ? $mail_mitumorimail['title'] : $mail_datas['title']['mitumorimail'] );
+			$this->options['mail_data']['title']['mitumorimail'] = $mail_mitumorimail['title'];
+			$mail_mitumorimail['header'] = $this->get_mail_setting_value( 'header', 'mitumorimail', isset( $_POST['header']['mitumorimail'] ) ? $_POST['header']['mitumorimail'] : null, isset( $mail_mitumorimail['header'] ) ? $mail_mitumorimail['header'] : $mail_datas['header']['mitumorimail'] );
+			$this->options['mail_data']['header']['mitumorimail'] = $mail_mitumorimail['header'];
+			$mail_mitumorimail['footer'] = $this->get_mail_setting_value( 'footer', 'mitumorimail', isset( $_POST['footer']['mitumorimail'] ) ? $_POST['footer']['mitumorimail'] : null, isset( $mail_mitumorimail['footer'] ) ? $mail_mitumorimail['footer'] : $mail_datas['footer']['mitumorimail'] );
+			$this->options['mail_data']['footer']['mitumorimail'] = $mail_mitumorimail['footer'];
 			update_option( 'usces_mail_mitumorimail', $mail_mitumorimail );
 
 			$mail_cancelmail = get_option( 'usces_mail_cancelmail', array() );
 			if ( ! is_array( $mail_cancelmail ) ) {
 				$mail_cancelmail = array();
 			}
-			if ( WCUtils::is_blank( $_POST['title']['cancelmail'] ) ) {
-				if ( empty( $mail_cancelmail['title'] ) && isset( $this->options['mail_default']['title']['cancelmail'] ) ) {
-					$mail_cancelmail['title'] = $this->options['mail_default']['title']['cancelmail'];
-					$this->options['mail_data']['title']['cancelmail'] = $mail_cancelmail['title'];
-				}
-			} else {
-				$mail_cancelmail['title'] = trim( wel_esc_script( $_POST['title']['cancelmail'] ) );
-				$this->options['mail_data']['title']['cancelmail'] = $mail_cancelmail['title'];
-			}
-			if ( WCUtils::is_blank( $_POST['header']['cancelmail'] ) ) {
-				if ( empty( $mail_cancelmail['header'] ) && isset( $this->options['mail_default']['header']['cancelmail'] ) ) {
-					$mail_cancelmail['header'] = $this->options['mail_default']['header']['cancelmail'];
-					$this->options['mail_data']['header']['cancelmail'] = $mail_cancelmail['header'];
-				}
-			} else {
-				$mail_cancelmail['header'] = trim( wel_esc_script( $_POST['header']['cancelmail'] ) );
-				$this->options['mail_data']['header']['cancelmail'] = $mail_cancelmail['header'];
-			}
-			if ( WCUtils::is_blank( $_POST['footer']['cancelmail'] ) ) {
-				if ( empty( $mail_cancelmail['footer'] ) && isset( $this->options['mail_default']['footer']['cancelmail'] ) ) {
-					$mail_cancelmail['footer'] = $this->options['mail_default']['footer']['cancelmail'];
-					$this->options['mail_data']['footer']['cancelmail'] = $mail_cancelmail['footer'];
-				}
-			} else {
-				$mail_cancelmail['footer'] = trim( wel_esc_script( $_POST['footer']['cancelmail'] ) );
-				$this->options['mail_data']['footer']['cancelmail'] = $mail_cancelmail['footer'];
-			}
+			$mail_cancelmail['title'] = $this->get_mail_setting_value( 'title', 'cancelmail', isset( $_POST['title']['cancelmail'] ) ? $_POST['title']['cancelmail'] : null, isset( $mail_cancelmail['title'] ) ? $mail_cancelmail['title'] : $mail_datas['title']['cancelmail'] );
+			$this->options['mail_data']['title']['cancelmail'] = $mail_cancelmail['title'];
+			$mail_cancelmail['header'] = $this->get_mail_setting_value( 'header', 'cancelmail', isset( $_POST['header']['cancelmail'] ) ? $_POST['header']['cancelmail'] : null, isset( $mail_cancelmail['header'] ) ? $mail_cancelmail['header'] : $mail_datas['header']['cancelmail'] );
+			$this->options['mail_data']['header']['cancelmail'] = $mail_cancelmail['header'];
+			$mail_cancelmail['footer'] = $this->get_mail_setting_value( 'footer', 'cancelmail', isset( $_POST['footer']['cancelmail'] ) ? $_POST['footer']['cancelmail'] : null, isset( $mail_cancelmail['footer'] ) ? $mail_cancelmail['footer'] : $mail_datas['footer']['cancelmail'] );
+			$this->options['mail_data']['footer']['cancelmail'] = $mail_cancelmail['footer'];
 			update_option( 'usces_mail_cancelmail', $mail_cancelmail );
 
 			$this->action_status  = 'success';
@@ -1746,16 +1791,23 @@ class usc_e_shop {
 			foreach ( $this->options['indi_item_name'] as $key => $value ) {
 				$this->options['indi_item_name'][ $key ] = isset( $_POST['indication'][ $key ] ) ? 1 : 0;
 			}
-			foreach ( $_POST['position'] as $key => $value ) {
-				$this->options['pos_item_name'][ $key ] = $value;
+			if ( isset( $_POST['position'] ) && is_array( $_POST['position'] ) ) {
+				foreach ( $_POST['position'] as $key => $value ) {
+					if ( is_scalar( $value ) ) {
+						$this->options['pos_item_name'][ $key ] = $value;
+					}
+				}
 			}
-			foreach ( $_POST['header'] as $key => $value ) {
-				$this->options['cart_page_data']['header'][ $key ] = wp_kses( $value, $allowedposttags );
+			foreach ( array( 'header', 'footer' ) as $part ) {
+				if ( isset( $_POST[ $part ] ) && is_array( $_POST[ $part ] ) ) {
+					foreach ( $_POST[ $part ] as $key => $value ) {
+						if ( is_string( $value ) ) {
+							$this->options['cart_page_data'][ $part ][ $key ] = wp_kses( $value, $allowedposttags );
+						}
+					}
+				}
 			}
-			foreach ( $_POST['footer'] as $key => $value ) {
-				$this->options['cart_page_data']['footer'][ $key ] = wp_kses( $value, $allowedposttags );
-			}
-			if ( isset( $_POST['confirm_notes'] ) ) {
+			if ( isset( $_POST['confirm_notes'] ) && is_string( $_POST['confirm_notes'] ) ) {
 				$this->options['cart_page_data']['confirm_notes'] = wp_kses( $_POST['confirm_notes'], $allowedposttags );
 			}
 			update_option( 'usces', $this->options );
@@ -1784,14 +1836,22 @@ class usc_e_shop {
 
 			$_POST = $this->stripslashes_deep_post( $_POST );
 
-			foreach ( $_POST['header'] as $key => $value ) {
-				$this->options['member_page_data']['header'][ $key ] = wp_kses( $value, $allowedposttags );
+			foreach ( array( 'header', 'footer' ) as $part ) {
+				if ( isset( $_POST[ $part ] ) && is_array( $_POST[ $part ] ) ) {
+					foreach ( $_POST[ $part ] as $key => $value ) {
+						if ( is_string( $value ) ) {
+							$this->options['member_page_data'][ $part ][ $key ] = wp_kses( $value, $allowedposttags );
+						}
+					}
+				}
 			}
-			foreach ( $_POST['footer'] as $key => $value ) {
-				$this->options['member_page_data']['footer'][ $key ] = wp_kses( $value, $allowedposttags );
+			foreach ( array( 'agree_member_exp', 'agree_member_cont' ) as $agree_key ) {
+				if ( ! isset( $_POST[ $agree_key ] ) ) {
+					$this->options['member_page_data'][ $agree_key ] = '';
+				} elseif ( is_string( $_POST[ $agree_key ] ) ) {
+					$this->options['member_page_data'][ $agree_key ] = current_user_can( 'unfiltered_html' ) ? $_POST[ $agree_key ] : wp_kses_post( $_POST[ $agree_key ] );
+				}
 			}
-			$this->options['member_page_data']['agree_member_exp']  = isset( $_POST['agree_member_exp'] ) ? $_POST['agree_member_exp'] : '';
-			$this->options['member_page_data']['agree_member_cont'] = isset( $_POST['agree_member_cont'] ) ? $_POST['agree_member_cont'] : '';
 
 			$this->options['agree_member'] = isset( $_POST['agree_member'] ) ? $_POST['agree_member'] : 'deactivate';
 
@@ -1812,7 +1872,7 @@ class usc_e_shop {
 	 * Admin System Page.
 	 */
 	public function admin_system_page() {
-		global $usces_states;
+		global $usces_states, $usces_settings;
 		$action_status = '';
 
 		$this->options = get_option( 'usces' );
@@ -1822,13 +1882,30 @@ class usc_e_shop {
 			check_admin_referer( 'admin_system', 'wc_nonce' );
 			$_POST = $this->stripslashes_deep_post( $_POST );
 
-			$this->options['divide_item']             = isset( $_POST['divide_item'] ) ? 1 : 0;
-			$this->options['itemimg_anchor_rel']      = isset( $_POST['itemimg_anchor_rel'] ) ? trim( $_POST['itemimg_anchor_rel'] ) : '';
-			$this->options['fukugo_category_orderby'] = isset( $_POST['fukugo_category_orderby'] ) ? $_POST['fukugo_category_orderby'] : '';
-			$this->options['fukugo_category_order']   = isset( $_POST['fukugo_category_order'] ) ? $_POST['fukugo_category_order'] : '';
-			$this->options['settlement_path']         = isset( $_POST['settlement_path'] ) ? $_POST['settlement_path'] : '';
-			if ( WCUtils::is_blank( $this->options['settlement_path'] ) ) {
+			$radio_value = function ( $key ) {
+				$value = isset( $_POST[ $key ] ) ? $_POST[ $key ] : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Only compared with the defined values.
+				if ( null === $value ) {
+					return 0;
+				}
+				if ( in_array( $value, array( '0', '1' ), true ) ) {
+					return (int) $value;
+				}
+				return isset( $this->options['system'][ $key ] ) ? $this->options['system'][ $key ] : 0;
+			};
+
+			$this->options['divide_item']        = isset( $_POST['divide_item'] ) ? 1 : 0;
+			$this->options['itemimg_anchor_rel'] = ( isset( $_POST['itemimg_anchor_rel'] ) && is_string( $_POST['itemimg_anchor_rel'] ) ) ? trim( str_replace( array( '"', '<', '>' ), '', $_POST['itemimg_anchor_rel'] ) ) : '';
+			if ( isset( $_POST['fukugo_category_orderby'] ) && in_array( $_POST['fukugo_category_orderby'], array( 'ID', 'name' ), true ) ) {
+				$this->options['fukugo_category_orderby'] = $_POST['fukugo_category_orderby'];
+			}
+			if ( isset( $_POST['fukugo_category_order'] ) && in_array( $_POST['fukugo_category_order'], array( 'ASC', 'DESC' ), true ) ) {
+				$this->options['fukugo_category_order'] = $_POST['fukugo_category_order'];
+			}
+			$settlement_path = ( isset( $_POST['settlement_path'] ) && is_string( $_POST['settlement_path'] ) ) ? trim( $_POST['settlement_path'] ) : '';
+			if ( WCUtils::is_blank( $settlement_path ) ) {
 				$this->options['settlement_path'] = USCES_PLUGIN_DIR . 'settlement/';
+			} elseif ( $this->is_valid_settlement_path( $settlement_path ) ) {
+				$this->options['settlement_path'] = $settlement_path;
 			}
 			$sl = substr( $this->options['settlement_path'], -1 );
 			if ( '/' != $sl && '\\' != $sl ) {
@@ -1841,9 +1918,15 @@ class usc_e_shop {
 					$this->options['logs_path'] = substr( $this->options['logs_path'], 0, -1 );
 				}
 			}
-			$this->options['use_ssl']       = isset( $_POST['use_ssl'] ) ? 1 : 0;
-			$this->options['ssl_url']       = isset( $_POST['ssl_url'] ) ? rtrim( $_POST['ssl_url'], '/' ) : '';
-			$this->options['ssl_url_admin'] = isset( $_POST['ssl_url_admin'] ) ? rtrim( $_POST['ssl_url_admin'], '/' ) : '';
+			$this->options['use_ssl'] = isset( $_POST['use_ssl'] ) ? 1 : 0;
+			foreach ( array( 'ssl_url', 'ssl_url_admin' ) as $ssl_key ) {
+				$ssl_value = ( isset( $_POST[ $ssl_key ] ) && is_string( $_POST[ $ssl_key ] ) ) ? trim( $_POST[ $ssl_key ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Sanitized with esc_url_raw() below.
+				if ( WCUtils::is_blank( $ssl_value ) ) {
+					$this->options[ $ssl_key ] = '';
+				} elseif ( preg_match( '#^https?://#i', $ssl_value ) ) {
+					$this->options[ $ssl_key ] = rtrim( esc_url_raw( $ssl_value, array( 'http', 'https' ) ), '/' );
+				}
+			}
 			if ( WCUtils::is_blank( $this->options['ssl_url'] ) || WCUtils::is_blank( $this->options['ssl_url_admin'] ) ) {
 				$this->options['use_ssl'] = 0;
 			}
@@ -1851,36 +1934,42 @@ class usc_e_shop {
 			$this->options['use_javascript'] = isset( $_POST['use_javascript'] ) ? (int) $_POST['use_javascript'] : 1;
 
 			$this->options['system']['no_cart_css']        = isset( $_POST['no_cart_css'] ) ? 1 : 0;
-			$this->options['system']['dec_orderID_flag']   = isset( $_POST['dec_orderID_flag'] ) ? (int) $_POST['dec_orderID_flag'] : 0;
+			$this->options['system']['dec_orderID_flag']   = $radio_value( 'dec_orderID_flag' );
 			$this->options['system']['dec_orderID_prefix'] = isset( $_POST['dec_orderID_prefix'] ) ? esc_html( rtrim( $_POST['dec_orderID_prefix'] ) ) : '';
 
 			if ( isset( $_POST['dec_orderID_digit'] ) ) {
-				$dec_orderid_digit = (int) rtrim( $_POST['dec_orderID_digit'] );
+				$dec_orderid_digit = is_string( $_POST['dec_orderID_digit'] ) ? (int) rtrim( $_POST['dec_orderID_digit'] ) : 0;
 				if ( 6 > $dec_orderid_digit ) {
 					$this->options['system']['dec_orderID_digit'] = 6;
-				} else {
+				} elseif ( 40 >= $dec_orderid_digit ) {
 					$this->options['system']['dec_orderID_digit'] = $dec_orderid_digit;
 				}
 			} else {
 				$this->options['system']['dec_orderID_digit'] = 6;
 			}
 
-			$this->options['system']['subimage_rule']              = isset( $_POST['subimage_rule'] ) ? (int) $_POST['subimage_rule'] : 0;
-			$this->options['system']['pdf_delivery']               = isset( $_POST['pdf_delivery'] ) ? (int) $_POST['pdf_delivery'] : 0;
-			$this->options['system']['member_pass_rule_min']       = isset( $_POST['member_pass_rule_min'] ) ? (int) $_POST['member_pass_rule_min'] : 6;
-			$this->options['system']['member_pass_rule_max']       = isset( $_POST['member_pass_rule_max'] ) && ! empty( $_POST['member_pass_rule_max'] ) ? (int) $_POST['member_pass_rule_max'] : 30;
+			$this->options['system']['subimage_rule'] = $radio_value( 'subimage_rule' );
+			$this->options['system']['pdf_delivery']  = $radio_value( 'pdf_delivery' );
+
+			$member_pass_rule_min = isset( $_POST['member_pass_rule_min'] ) ? (int) $_POST['member_pass_rule_min'] : 6;
+			$member_pass_rule_max = isset( $_POST['member_pass_rule_max'] ) && ! empty( $_POST['member_pass_rule_max'] ) ? (int) $_POST['member_pass_rule_max'] : 30;
+			if ( 1 <= $member_pass_rule_min && $member_pass_rule_min <= $member_pass_rule_max ) {
+				$this->options['system']['member_pass_rule_min'] = $member_pass_rule_min;
+				$this->options['system']['member_pass_rule_max'] = $member_pass_rule_max;
+			}
+
 			$this->options['system']['member_pass_rule_upercase']  = isset( $_POST['member_pass_rule_upercase'] ) ? 1 : 0;
 			$this->options['system']['member_pass_rule_lowercase'] = isset( $_POST['member_pass_rule_lowercase'] ) ? 1 : 0;
 			$this->options['system']['member_pass_rule_digit']     = isset( $_POST['member_pass_rule_digit'] ) ? 1 : 0;
 			$this->options['system']['member_pass_rule_symbols']   = isset( $_POST['member_pass_rule_symbols'] ) ? 1 : 0;
 			$this->options['system']['member_pass_rule_number']    = isset( $_POST['member_pass_rule_number'] ) ? 1 : 0;
 			$this->options['system']['member_pass_rule_symbol']    = isset( $_POST['member_pass_rule_symbol'] ) ? 1 : 0;
-			$this->options['system']['csv_encode_type']            = isset( $_POST['csv_encode_type'] ) ? (int) $_POST['csv_encode_type'] : 0;
-			$this->options['system']['csv_category_format']        = ( isset( $_POST['csv_category_format'] ) ) ? (int) $_POST['csv_category_format'] : 0;
-			$this->options['system']['settlement_backup']          = ( isset( $_POST['settlement_backup'] ) ) ? (int) $_POST['settlement_backup'] : 0;
-			$this->options['system']['settlement_notice']          = ( isset( $_POST['settlement_notice'] ) ) ? (int) $_POST['settlement_notice'] : 0;
-			$this->options['system']['order_list_delete_link']     = ( isset( $_POST['order_list_delete_link'] ) ) ? (int) $_POST['order_list_delete_link'] : 0;
-			$this->options['system']['member_list_delete_link']    = ( isset( $_POST['member_list_delete_link'] ) ) ? (int) $_POST['member_list_delete_link'] : 0;
+			$this->options['system']['csv_encode_type']            = $radio_value( 'csv_encode_type' );
+			$this->options['system']['csv_category_format']        = $radio_value( 'csv_category_format' );
+			$this->options['system']['settlement_backup']          = $radio_value( 'settlement_backup' );
+			$this->options['system']['settlement_notice']          = $radio_value( 'settlement_notice' );
+			$this->options['system']['order_list_delete_link']     = $radio_value( 'order_list_delete_link' );
+			$this->options['system']['member_list_delete_link']    = $radio_value( 'member_list_delete_link' );
 
 			if ( '' != $action_status ) {
 				$this->action_status  = 'error';
@@ -1894,10 +1983,40 @@ class usc_e_shop {
 			check_admin_referer( 'admin_system', 'wc_nonce' );
 			$_POST = $this->stripslashes_deep_post( $_POST );
 
-			$this->options['system']['front_lang']    = ( isset( $_POST['front_lang'] ) && 'others' != $_POST['front_lang'] ) ? $_POST['front_lang'] : usces_get_local_language();
-			$this->options['system']['currency']      = ( isset( $_POST['currency'] ) && 'others' != $_POST['currency'] ) ? $_POST['currency'] : usces_get_base_country();
-			$this->options['system']['addressform']   = ( isset( $_POST['addressform'] ) ) ? $_POST['addressform'] : usces_get_local_addressform();
-			$this->options['system']['target_market'] = ( isset( $_POST['target_market'] ) ) ? $_POST['target_market'] : usces_get_local_target_market();
+			$front_language = (array) apply_filters( 'usces_filter_front_language', $usces_settings['language'] );
+			$countries      = (array) $usces_settings['country'];
+			$front_lang     = isset( $_POST['front_lang'] ) ? $_POST['front_lang'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Only compared with the lists of the shop.
+			$currency       = isset( $_POST['currency'] ) ? $_POST['currency'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Only compared with the lists of the shop.
+			$addressform    = isset( $_POST['addressform'] ) ? $_POST['addressform'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Only compared with the lists of the shop.
+
+			if ( null === $front_lang || 'others' === $front_lang ) {
+				$this->options['system']['front_lang'] = usces_get_local_language();
+			} elseif ( is_string( $front_lang ) && array_key_exists( $front_lang, $front_language ) ) {
+				$this->options['system']['front_lang'] = $front_lang;
+			}
+			if ( null === $currency || 'others' === $currency ) {
+				$this->options['system']['currency'] = usces_get_base_country();
+			} elseif ( is_string( $currency ) && array_key_exists( $currency, $countries ) ) {
+				$this->options['system']['currency'] = $currency;
+			}
+			if ( null === $addressform ) {
+				$this->options['system']['addressform'] = usces_get_local_addressform();
+			} elseif ( is_string( $addressform ) && array_key_exists( $addressform, $countries ) ) {
+				$this->options['system']['addressform'] = $addressform;
+			}
+			if ( ! isset( $_POST['target_market'] ) ) {
+				$this->options['system']['target_market'] = usces_get_local_target_market();
+			} elseif ( is_array( $_POST['target_market'] ) ) {
+				$target_markets = array();
+				foreach ( $_POST['target_market'] as $target_market ) {
+					if ( is_string( $target_market ) && array_key_exists( $target_market, $countries ) ) {
+						$target_markets[] = $target_market;
+					}
+				}
+				if ( ! empty( $target_markets ) ) {
+					$this->options['system']['target_market'] = $target_markets;
+				}
+			}
 
 			unset ( $this->options['province'] );
 			foreach ( (array) $this->options['system']['target_market'] as $target_market ) {
@@ -1966,6 +2085,9 @@ class usc_e_shop {
 			check_admin_referer( 'admin_settlement', 'wc_nonce' );
 
 			$_POST = $this->stripslashes_deep_post( $_POST );
+			if ( ! isset( $_POST['acting'] ) || ! is_string( $_POST['acting'] ) ) {
+				$_POST['acting'] = '';
+			}
 
 			switch ( $_POST['acting'] ) {
 				case 'settlement_selected':
@@ -1994,7 +2116,12 @@ class usc_e_shop {
 						foreach ( (array) $acting_payments as $payment ) {
 							if ( ! in_array( $payment, $settlement_selected ) && isset( $available_settlement[ $payment ] ) ) {
 								$settlement_name = $available_settlement[ $payment ];
-								$mes            .= sprintf( __( '* %s can not be unselected. Please "delete" or "stop" the payment method.', 'usces' ), $settlement_name ) . '<br />';
+								if ( 'zeus' === $payment ) {
+									$settlement_name = __( 'ZEUS Japanese Settlement', 'usces' );
+								} elseif ( 'remise' === $payment ) {
+									$settlement_name = __( 'Remise Japanese Settlement', 'usces' );
+								}
+								$mes .= sprintf( __( '* %s can not be unselected. Please "delete" or "stop" the payment method.', 'usces' ), $settlement_name ) . '<br />';
 							}
 						}
 						if ( WCUtils::is_blank( $mes ) ) {
@@ -2248,6 +2375,41 @@ class usc_e_shop {
 	 */
 	public function verify_member_nonce( $nonce, $action ) {
 		return wp_verify_nonce( $nonce, $this->member_nonce_key( $action ) );
+	}
+
+	/**
+	 * Whether the current request came from a page of another site.
+	 *
+	 * @return bool
+	 */
+	public function is_cross_site_request() {
+		// phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The values are only compared.
+		$request_host = isset( $_SERVER['HTTP_HOST'] ) ? 'http://' . wp_unslash( $_SERVER['HTTP_HOST'] ) : '';
+		$urls         = array( home_url(), site_url(), isset( $this->options['ssl_url'] ) ? $this->options['ssl_url'] : '', $request_host );
+		$hosts        = array();
+		foreach ( $urls as $url ) {
+			$host = wp_parse_url( (string) $url, PHP_URL_HOST );
+			if ( ! empty( $host ) ) {
+				$hosts[] = strtolower( $host );
+			}
+		}
+		$hosts = (array) apply_filters( 'usces_filter_same_site_hosts', $hosts );
+
+		$origin = isset( $_SERVER['HTTP_ORIGIN'] ) ? (string) wp_unslash( $_SERVER['HTTP_ORIGIN'] ) : '';
+		if ( '' !== $origin && 'null' !== $origin ) {
+			$host = wp_parse_url( $origin, PHP_URL_HOST );
+			return ! ( is_string( $host ) && in_array( strtolower( $host ), $hosts, true ) );
+		}
+
+		$fetch_site = isset( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ? strtolower( (string) wp_unslash( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ) : '';
+		if ( 'cross-site' === $fetch_site ) {
+			$referer = isset( $_SERVER['HTTP_REFERER'] ) ? (string) wp_unslash( $_SERVER['HTTP_REFERER'] ) : '';
+			$host    = '' !== $referer ? wp_parse_url( $referer, PHP_URL_HOST ) : '';
+			return ! ( is_string( $host ) && '' !== $host && in_array( strtolower( $host ), $hosts, true ) );
+		}
+		// phpcs:enable
+
+		return false;
 	}
 
 	public function shop_head() {
@@ -3007,12 +3169,20 @@ class usc_e_shop {
 			check_admin_referer( 'order_edit', 'wc_nonce' );
 
 			$oid = filter_input( INPUT_GET, 'order_id' );
-			if ( ! is_user_logged_in() ) {
+			if ( ! is_user_logged_in() || ! current_user_can( 'wel_manage_order' ) ) {
 				$this->get_current_member();
 				$mid = $this->current_member['id'];
 				if ( 0 === (int) $mid || ! $this->is_order( $mid, $oid ) ) {
 					die( 'No permission' );
 				}
+			}
+			// Use the order ID that was checked above.
+			$requested_oid = isset( $_REQUEST['order_id'] ) ? wp_unslash( $_REQUEST['order_id'] ) : null;
+			if ( ! is_scalar( $requested_oid ) || (string) $oid !== (string) $requested_oid ) {
+				die( 'No permission' );
+			}
+			if ( empty( $this->get_order_data( (int) $oid, 'direct' ) ) ) {
+				wp_die( esc_html__( 'Data does not exist.', 'usces' ) );
 			}
 			if ( ( isset( $this->options['tax_display'] ) && 'activate' == $this->options['tax_display'] ) && usces_is_reduced_taxrate( $oid ) ) {
 				require_once( apply_filters( 'usces_filter_orderpdf_path_ex', USCES_PLUGIN_DIR . '/includes/order_print_ex.php' ) );
@@ -3394,6 +3564,11 @@ class usc_e_shop {
 
 	public function inCart() {
 		global $wp_query;
+		if ( $this->is_cross_site_request() ) {
+			// Requests from other sites do not change the cart.
+			$this->backCart();
+			return;
+		}
 		$this->page = 'cart';
 		$this->incart_check();
 		$this->cart->inCart();
@@ -3404,6 +3579,11 @@ class usc_e_shop {
 
 	public function upButton() {
 		global $wp_query;
+		if ( $this->is_cross_site_request() ) {
+			// Requests from other sites do not change the cart.
+			$this->backCart();
+			return;
+		}
 		$this->page          = 'cart';
 		$this->error_message = $this->cart->upCart();
 		if ( empty( $this->error_message ) ) {
@@ -3416,6 +3596,11 @@ class usc_e_shop {
 
 	public function delButton() {
 		global $wp_query;
+		if ( $this->is_cross_site_request() ) {
+			// Requests from other sites do not change the cart.
+			$this->backCart();
+			return;
+		}
 		$this->page = 'cart';
 		$this->cart->del_row();
 		add_action( 'the_post', array( $this, 'action_cartFilter' ) );
@@ -3616,6 +3801,12 @@ class usc_e_shop {
 		if ( $check_verify_recaptcha ) {
 			// continue process.
 			$this->cart->entry();
+			if ( 'POST' === $request_method ) {
+				// A delivery page without delivery_flag: use the customer information as the shipping address.
+				$this->cart->fill_delivery_with_customer();
+				// A delivery page without the delivery method field: use the first allowed delivery method.
+				$this->cart->fill_delivery_method();
+			}
 			$this->error_message = $this->zaiko_check();
 		} else {
 			// return back page register and show message.
@@ -3667,6 +3858,13 @@ class usc_e_shop {
 		global $wp_query, $usces;
 		if ( ! isset( $_REQUEST['wc_nonce'] ) || ! $usces->verify_member_nonce( $_REQUEST['wc_nonce'], 'use_point' ) ) {
 			die( 'Security check1' );
+		}
+
+		// The cart is empty after the order is completed (e.g. the form is resent from the browser history).
+		// Same as backConfirm(): there is nothing to apply the points to, so go back to the top page.
+		if ( false === $this->cart->num_row() ) {
+			header( 'location: ' . get_option( 'home' ) );
+			exit;
 		}
 
 		$this->error_message = $this->point_check( $this->cart->get_entry() );
@@ -3813,6 +4011,9 @@ class usc_e_shop {
 
 		do_action( 'usces_pre_acting_return' );
 
+		// The order is registered with the order data the payment was made for, even if the cart has been changed in another tab.
+		usces_bind_acting_return_session();
+
 		$entry = $this->cart->get_entry();
 		if ( isset( $_GET['acting'] ) && 'anotherlane_card' != $_GET['acting'] ) {
 			if ( false === $this->cart->num_row() && ( 'paypal' != $_GET['acting'] && 1 !== (int) $_GET['acting_return'] ) ) {
@@ -3880,7 +4081,39 @@ class usc_e_shop {
 
 	public function settlement_epsilon() {
 		global $wp_query;
+		if ( ! file_exists( $this->options['settlement_path'] . 'epsilon.php' ) ) {
+			return;
+		}
 		require_once $this->options['settlement_path'] . 'epsilon.php';
+	}
+
+	/**
+	 * Check the settlement module directory.
+	 *
+	 * @param string $path Directory path.
+	 * @return bool
+	 */
+	private function is_valid_settlement_path( $path ) {
+		if ( false !== strpos( $path, '://' ) || false !== strpos( $path, "\0" ) || ! path_is_absolute( $path ) ) {
+			return false;
+		}
+		$real_path = realpath( $path );
+		if ( false === $real_path || ! is_dir( $real_path ) ) {
+			return false;
+		}
+		$real_path   = wp_normalize_path( trailingslashit( $real_path ) );
+		$upload_dir  = wp_upload_dir( null, false );
+		$upload_dirs = array( WP_CONTENT_DIR . '/uploads' );
+		if ( ! empty( $upload_dir['basedir'] ) ) {
+			$upload_dirs[] = $upload_dir['basedir'];
+		}
+		foreach ( $upload_dirs as $dir ) {
+			$dir = realpath( $dir );
+			if ( false !== $dir && 0 === strpos( $real_path, wp_normalize_path( trailingslashit( $dir ) ) ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	public function inquiry_button() {
@@ -4081,6 +4314,11 @@ class usc_e_shop {
 
 	public function page_logout() {
 		global $wp_query;
+		if ( $this->is_cross_site_request() ) {
+			// Links from other sites do not log the member out.
+			wp_redirect( USCES_MEMBER_URL ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- The URL is made by Welcart.
+			exit;
+		}
 		$this->member_logout();
 		add_action( 'the_post', array( $this, 'action_memberFilter' ) );
 		add_action( 'template_redirect', array( $this, 'template_redirect' ) );
@@ -4177,6 +4415,10 @@ class usc_e_shop {
 
 	public function default_page() {
 		global $wp_query;
+		// Back from the purchase because the cart or the entry had been changed after the confirmation page ( usces_confirm_changed_redirect() ).
+		if ( isset( $_GET['wc_changed'] ) && isset( $_SERVER['REQUEST_URI'] ) && $this->is_cart_page( wp_unslash( $_SERVER['REQUEST_URI'] ) ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Recommended -- Only compared.
+			$this->error_message = str_replace( '\n', '<br />', __( 'Purchase information has been updated. Please repeat the procedure.\n\nPlease do not open and work more than one tab (window).\n', 'usces' ) );
+		}
 		add_action( 'the_post', array( $this, 'goDefaultPage' ) );
 		add_action( 'template_redirect', array( $this, 'template_redirect' ) );
 	}
@@ -6007,25 +6249,34 @@ class usc_e_shop {
 
 	public function admin_member_check() {
 		global $wpdb;
-		$mes = '';
-		if ( ! is_email( trim( $_POST['member']['email'] ) ) ) {
+		$member         = ( isset( $_POST['member'] ) && is_array( $_POST['member'] ) ) ? wp_unslash( $_POST['member'] ) : array();
+		$post_member_id = ( isset( $_POST['member_id'] ) && is_scalar( $_POST['member_id'] ) ) ? (int) wp_unslash( $_POST['member_id'] ) : 0;
+		$email          = ( isset( $member['email'] ) && is_scalar( $member['email'] ) ) ? trim( (string) $member['email'] ) : '';
+		$name1          = ( isset( $member['name1'] ) && is_scalar( $member['name1'] ) ) ? (string) $member['name1'] : '';
+		$tel            = ( isset( $member['tel'] ) && is_scalar( $member['tel'] ) ) ? (string) $member['tel'] : '';
+		$mes            = '';
+		if ( ! is_email( $email ) ) {
 			$mes .= __( 'e-mail address is not correct', 'usces' ) . '<br />';
 		} else {
 			$member_table = usces_get_tablename( 'usces_member' );
-			$mem_email    = $wpdb->get_var( $wpdb->prepare( "SELECT mem_email FROM $member_table WHERE ID = %d LIMIT 1", trim( $_POST['member_id'] ) ) );
-			if ( trim( $_POST['member']['email'] ) != $mem_email ) {
-				$mem_ID = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM $member_table WHERE mem_email = %s LIMIT 1", trim( $_POST['member']['email'] ) ) );
+			$mem_email    = $wpdb->get_var( $wpdb->prepare( "SELECT mem_email FROM $member_table WHERE ID = %d LIMIT 1", $post_member_id ) );
+			if ( $email != $mem_email ) {
+				$mem_ID = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM $member_table WHERE mem_email = %s LIMIT 1", $email ) );
 				if ( ! empty( $mem_ID ) ) {
 					$mes .= __( 'This e-mail address has been already registered.', 'usces' ) . '<br />';
 				}
 			}
 		}
-		if ( WCUtils::is_blank( $_POST['member']['name1'] ) ) {
+		if ( WCUtils::is_blank( $name1 ) ) {
 			$mes .= __( 'Name is not correct', 'usces' ) . '<br />';
 		}
-		if ( ! WCUtils::is_blank( $_POST['member']['tel'] ) && preg_match( '/[^\d\-+]/', trim( $_POST['member']['tel'] ) ) ) {
+		if ( ! WCUtils::is_blank( $tel ) && preg_match( '/[^\d\-+]/', trim( $tel ) ) ) {
 			$mes .= __( 'Please input a phone number with a half size number.', 'usces' ) . '<br />';
 		}
+		if ( ( isset( $member['point'] ) && ! is_scalar( $member['point'] ) ) || ( isset( $member['status'] ) && ! is_scalar( $member['status'] ) ) ) {
+			$mes .= __( 'Invalid request parameter specification.', 'usces' ) . '<br />';
+		}
+		$mes .= $this->get_admin_member_length_errors( $member );
 		$mes = apply_filters( 'usces_filter_admin_member_check', $mes );
 
 		return $mes;
@@ -6104,29 +6355,73 @@ class usc_e_shop {
 	public function admin_new_member_check() {
 		global $wpdb;
 
-		$mes = $this->get_pwd_errors( $_POST['member']['password'] );
+		$member         = ( isset( $_POST['member'] ) && is_array( $_POST['member'] ) ) ? wp_unslash( $_POST['member'] ) : array();
+		$post_member_id = ( isset( $_POST['member_id'] ) && is_scalar( $_POST['member_id'] ) ) ? (int) wp_unslash( $_POST['member_id'] ) : 0;
+		$email          = ( isset( $member['email'] ) && is_scalar( $member['email'] ) ) ? trim( (string) $member['email'] ) : '';
+		$name1          = ( isset( $member['name1'] ) && is_scalar( $member['name1'] ) ) ? (string) $member['name1'] : '';
+		$tel            = ( isset( $member['tel'] ) && is_scalar( $member['tel'] ) ) ? (string) $member['tel'] : '';
+		$password       = ( isset( $member['password'] ) && is_scalar( $member['password'] ) ) ? (string) $member['password'] : '';
 
-		if ( ! is_email( trim( $_POST['member']['email'] ) ) ) {
+		$mes = $this->get_pwd_errors( $password );
+
+		if ( ! is_email( $email ) ) {
 			$mes .= __( 'e-mail address is not correct', 'usces' ) . '<br />';
 		} else {
 			$member_table = usces_get_tablename( 'usces_member' );
-			$mem_email    = $wpdb->get_var( $wpdb->prepare( "SELECT mem_email FROM $member_table WHERE ID = %d LIMIT 1", trim( $_POST['member_id'] ) ) );
-			if ( trim( $_POST['member']['email'] ) != $mem_email ) {
-				$mem_ID = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM $member_table WHERE mem_email = %s LIMIT 1", trim( $_POST['member']['email'] ) ) );
+			$mem_email    = $wpdb->get_var( $wpdb->prepare( "SELECT mem_email FROM $member_table WHERE ID = %d LIMIT 1", $post_member_id ) );
+			if ( $email != $mem_email ) {
+				$mem_ID = $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM $member_table WHERE mem_email = %s LIMIT 1", $email ) );
 				if ( ! empty( $mem_ID ) ) {
 					$mes .= __( 'This e-mail address has been already registered.', 'usces' ) . '<br />';
 				}
 			}
 		}
 
-		if ( WCUtils::is_blank( $_POST['member']['name1'] ) ) {
+		if ( WCUtils::is_blank( $name1 ) ) {
 			$mes .= __( 'Name is not correct', 'usces' ) . '<br />';
 		}
-		if ( ! WCUtils::is_blank( $_POST['member']['tel'] ) && preg_match( '/[^\d\-+]/', trim( $_POST['member']['tel'] ) ) ) {
+		if ( ! WCUtils::is_blank( $tel ) && preg_match( '/[^\d\-+]/', trim( $tel ) ) ) {
 			$mes .= __( 'Please input a phone number with a half size number.', 'usces' ) . '<br />';
 		}
+		if ( ( isset( $member['point'] ) && ! is_scalar( $member['point'] ) ) || ( isset( $member['status'] ) && ! is_scalar( $member['status'] ) ) ) {
+			$mes .= __( 'Invalid request parameter specification.', 'usces' ) . '<br />';
+		}
+		$mes .= $this->get_admin_member_length_errors( $member );
 		$mes = apply_filters( 'usces_filter_admin_member_check', $mes );
 
+		return $mes;
+	}
+
+	/**
+	 * Get the errors of the length of the member data.
+	 *
+	 * @param array $member Member data.
+	 * @return string
+	 */
+	private function get_admin_member_length_errors( $member ) {
+		$fields = array(
+			'email'    => array( 'e-mail', 100 ),
+			'name1'    => array( __( 'name', 'usces' ), 100 ),
+			'name2'    => array( __( 'name', 'usces' ), 100 ),
+			'name3'    => array( __( 'furigana', 'usces' ), 100 ),
+			'name4'    => array( __( 'furigana', 'usces' ), 100 ),
+			'zipcode'  => array( __( 'Zip/Postal Code', 'usces' ), 50 ),
+			'pref'     => array( __( 'Province', 'usces' ), 100 ),
+			'address1' => array( __( 'city', 'usces' ), 100 ),
+			'address2' => array( __( 'numbers', 'usces' ), 100 ),
+			'address3' => array( __( 'building name', 'usces' ), 100 ),
+			'tel'      => array( __( 'Phone number', 'usces' ), 100 ),
+			'fax'      => array( __( 'FAX number', 'usces' ), 100 ),
+		);
+		$mes    = '';
+		foreach ( $fields as $key => $field ) {
+			if ( ! isset( $member[ $key ] ) ) {
+				continue;
+			}
+			if ( ! is_scalar( $member[ $key ] ) || $field[1] < mb_strlen( trim( (string) $member[ $key ] ) ) ) {
+				$mes .= sprintf( '%1$s : %2$d%3$s', $field[0], $field[1], __( 'characters or less', 'usces' ) ) . '<br />';
+			}
+		}
 		return $mes;
 	}
 
@@ -6199,11 +6494,13 @@ class usc_e_shop {
 				$deli_method_index = $this->get_delivery_method_index( $post_offer['delivery_method'] );
 				$delivery_days_id  = isset( $this->options['delivery_method'][ $deli_method_index ]['days'] ) ? $this->options['delivery_method'][ $deli_method_index ]['days'] : -1;
 				if ( 0 <= $delivery_days_id ) {
+					// Use the country of the delivery address.
+					$days_country       = ( ! empty( $post_delivery['country'] ) && is_string( $post_delivery['country'] ) ) ? $post_delivery['country'] : ( ! empty( $_SESSION['usces_entry']['customer']['country'] ) ? $_SESSION['usces_entry']['customer']['country'] : usces_get_base_country() );
 					$delivery_days_list = $this->options['delivery_days'];
 					$delivery_days      = 0;
 					foreach ( (array) $delivery_days_list as $delivery_days_value ) {
 						if ( (int) $delivery_days_value['id'] === (int) $delivery_days_id ) {
-							$delivery_days = (int) $delivery_days_value[ $applyform ][ $post_delivery['pref'] ];
+							$delivery_days = ( is_string( $post_delivery['pref'] ) && isset( $delivery_days_value[ $days_country ][ $post_delivery['pref'] ] ) ) ? (int) $delivery_days_value[ $days_country ][ $post_delivery['pref'] ] : 0;
 						}
 					}
 					$sendout       = usces_get_send_out_date();
@@ -6287,16 +6584,22 @@ class usc_e_shop {
 			} else {
 				$payments  = $this->getPayments( $entries['order']['payment_name'] );
 				$usedpoint = (int) trim( $_POST['offer']['usedpoint'] );
+				// The amounts are empty strings when the cart is empty, and adding them causes a TypeError on PHP 8.
+				$total_items_price = isset( $entries['order']['total_items_price'] ) ? (float) $entries['order']['total_items_price'] : 0;
+				$discount          = isset( $entries['order']['discount'] ) ? (float) $entries['order']['discount'] : 0;
+				$shipping_charge   = isset( $entries['order']['shipping_charge'] ) ? (float) $entries['order']['shipping_charge'] : 0;
+				$cod_fee           = isset( $entries['order']['cod_fee'] ) ? (float) $entries['order']['cod_fee'] : 0;
+				$tax               = isset( $entries['order']['tax'] ) ? (float) $entries['order']['tax'] : 0;
 				if ( $usedpoint > $member['point'] ) {
 					$mes .= __( 'You have exceeded the maximum available.', 'usces' ) . ' ' . __( 'Max', 'usces' ) . ' ' . $member['point'] . ' ' . __( 'points', 'usces' ) . '<br />';
 
 				} elseif ( 'acting_paypal_ec' == $payments['settlement'] ) {
-					$target_full_price = $entries['order']['total_items_price'] + $entries['order']['discount'] + $entries['order']['shipping_charge'] + $entries['order']['cod_fee'] + $entries['order']['tax'];
-					$target_item_price = $entries['order']['total_items_price'] + $entries['order']['discount'];
+					$target_full_price = $total_items_price + $discount + $shipping_charge + $cod_fee + $tax;
+					$target_item_price = $total_items_price + $discount;
 					if ( 1 == $this->options['point_coverage'] && $usedpoint >= $target_full_price ) {
 						$target_item_price = $target_full_price;
 					} elseif ( 'products' == $this->options['tax_target'] ) {
-						$target_item_price += $entries['order']['tax'];
+						$target_item_price += $tax;
 					}
 					if ( $usedpoint > $target_item_price ) {
 						$mes .= __( "In the case of settlement method you choose, the upper limit of the point you'll find that will change. If you became a settlement error, please reduce the point that you want to use.", 'usces' ) . '<br />';
@@ -6304,14 +6607,14 @@ class usc_e_shop {
 
 				} else {
 					if ( 1 == $this->options['point_coverage'] ) {
-						$target_full_price = $entries['order']['total_items_price'] + $entries['order']['discount'] + $entries['order']['shipping_charge'] + $entries['order']['cod_fee'] + $entries['order']['tax'];
+						$target_full_price = $total_items_price + $discount + $shipping_charge + $cod_fee + $tax;
 						if ( $usedpoint > $target_full_price ) {
 							$mes .= __( 'You have exceeded the maximum available.', 'usces' ) . ' ' . __( 'Max', 'usces' ) . ' ' . $target_full_price . ' ' . __( 'points', 'usces' ) . '<br />';
 						}
 					} else {
-						$target_item_price = $entries['order']['total_items_price'] + $entries['order']['discount'];
+						$target_item_price = $total_items_price + $discount;
 						if ( 'products' == $this->options['tax_target'] ) {
-							$target_item_price += $entries['order']['tax'];
+							$target_item_price += $tax;
 						}
 						if ( $usedpoint > $target_item_price ) {
 							$mes .= __( 'You have exceeded the maximum available.', 'usces' ) . ' ' . __( 'Max', 'usces' ) . ' ' . $target_item_price . ' ' . __( 'points', 'usces' ) . '<br />';
@@ -6371,8 +6674,8 @@ class usc_e_shop {
 		$end['month']   = empty( $options['campaign_schedule']['end']['month'] ) ? 0 : $options['campaign_schedule']['end']['month'];
 		$end['day']     = empty( $options['campaign_schedule']['end']['day'] ) ? 0 : $options['campaign_schedule']['end']['day'];
 		$end['year']    = empty( $options['campaign_schedule']['end']['year'] ) ? 0 : $options['campaign_schedule']['end']['year'];
-		$starttime      = mktime( $start['hour'], $start['min'], 0, $start['month'], $start['day'], $start['year'] );
-		$endtime        = mktime( $end['hour'], $end['min'], 0, $end['month'], $end['day'], $end['year'] );
+		$starttime      = mktime( (int) $start['hour'], (int) $start['min'], 0, (int) $start['month'], (int) $start['day'], (int) $start['year'] );
+		$endtime        = mktime( (int) $end['hour'], (int) $end['min'], 0, (int) $end['month'], (int) $end['day'], (int) $end['year'] );
 		$current_time   = current_time( 'timestamp' );
 
 		if ( ( $current_time >= $starttime ) && ( $current_time <= $endtime ) ) {
@@ -6396,6 +6699,9 @@ class usc_e_shop {
 		$datenow     = getdate( $dtimestamp );
 		list( $year, $mon, $mday ) = getBeforeMonth( $datenow['year'], $datenow['mon'], 1, 1 );
 
+		if ( ! isset( $options['business_days'] ) || ! is_array( $options['business_days'] ) ) {
+			$options['business_days'] = array();
+		}
 		if ( isset( $options['business_days'][ $year ][ $mon ][1] ) ) {
 			unset( $options['business_days'][ $year ][ $mon ] );
 		}
@@ -6403,6 +6709,12 @@ class usc_e_shop {
 		for ( $i = 0; $i < 12; $i++ ) {
 			list( $year, $mon, $mday ) = getAfterMonth( $datenow['year'], $datenow['mon'], 1, $i );
 			$last                      = getLastDay( $year, $mon );
+			if ( isset( $options['business_days'][ $year ] ) && ! is_array( $options['business_days'][ $year ] ) ) {
+				$options['business_days'][ $year ] = array();
+			}
+			if ( isset( $options['business_days'][ $year ][ $mon ] ) && ! is_array( $options['business_days'][ $year ][ $mon ] ) ) {
+				$options['business_days'][ $year ][ $mon ] = array();
+			}
 			for ( $j = 1; $j <= $last; $j++ ) {
 				if ( ! isset( $options['business_days'][ $year ][ $mon ][ $j ] ) ) {
 					$options['business_days'][ $year ][ $mon ][ $j ] = 1;
@@ -9044,7 +9356,8 @@ class usc_e_shop {
 		$total_items_price = $this->get_total_price();
 		$entries['order']['total_items_price'] = $total_items_price;
 
-		if ( empty( $this->options['postage_privilege'] ) || $total_items_price < $this->options['postage_privilege'] ) {
+		$postage_privilege = str_replace( ',', '', (string) $this->options['postage_privilege'] );
+		if ( empty( $postage_privilege ) || $total_items_price < $postage_privilege ) {
 			$shipping_charge = $this->getShippingCharge( $entries['delivery']['pref'], $carts, $entries );
 		} else {
 			$shipping_charge = 0;
@@ -9055,6 +9368,11 @@ class usc_e_shop {
 		$payments  = $this->getPayments( $entries['order']['payment_name'] );
 		$use_point = ( isset( $entries['order']['usedpoint'] ) ) ? (int) $entries['order']['usedpoint'] : 0;
 		if ( 0 > $use_point ) {
+			$use_point                     = 0;
+			$entries['order']['usedpoint'] = 0;
+		}
+		// Points are not applied to a cart for which they are not available.
+		if ( 0 < $use_point && ! usces_is_available_point() ) {
 			$use_point                     = 0;
 			$entries['order']['usedpoint'] = 0;
 		}
@@ -10311,10 +10629,11 @@ class usc_e_shop {
 	}
 
 	public function sc_postage_privilege() {
-		if ( empty( $this->options['postage_privilege'] ) ) {
+		$postage_privilege = str_replace( ',', '', (string) $this->options['postage_privilege'] );
+		if ( empty( $postage_privilege ) || ! is_numeric( $postage_privilege ) ) {
 			return;
 		}
-		return number_format( $this->options['postage_privilege'] );
+		return number_format( (float) $postage_privilege );
 	}
 
 	public function sc_shipping_charge() {
@@ -10685,7 +11004,7 @@ class usc_e_shop {
 
 	public function filter_itemimg_anchor_rel( $html ) {
 		if ( is_single() ) {
-			$str = ' rel="' . $this->options['itemimg_anchor_rel'] . '"';
+			$str = ' rel="' . esc_attr( $this->options['itemimg_anchor_rel'] ) . '"';
 		} else {
 			$str = '';
 		}

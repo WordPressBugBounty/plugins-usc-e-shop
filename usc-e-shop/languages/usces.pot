@@ -4008,22 +4008,47 @@ msgid "enter the correct amount"
 msgstr ""
 
 #: classes/usceshop.class.php:1562
+#, php-format
+msgid "This article is limited by %s at a time."
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'This article is limited by '+checknum+' at a time.'"
 msgstr ""
 
 #: classes/usceshop.class.php:1564
+#, php-format
+msgid "Stock is remainder %s."
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'Stock is remainder '+checknum+'.'"
 msgstr ""
 
 #: classes/usceshop.class.php:1655 classes/usceshop.class.php:1721
+#, php-format
+msgid "enter the correct amount for the No.%s item"
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'enter the correct amount for the No.' + (i+1) + ' item'"
 msgstr ""
 
 #: classes/usceshop.class.php:1674 classes/usceshop.class.php:1741
+#, php-format
+msgid "This article is limited by %1$s at a time for the No.%2$s item."
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'This article is limited by '+checknum+' at a time for the No.' + (i+1) + ' item.'"
 msgstr ""
 
 #: classes/usceshop.class.php:1676 classes/usceshop.class.php:1743
+#, php-format
+msgid "Stock of No.%1$s item is remainder %2$s."
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'Stock of No.' + (i+1) + ' item is remainder '+checknum+'.'"
 msgstr ""
 
@@ -4893,6 +4918,10 @@ msgstr ""
 
 #: functions/admin_func.php:299
 msgid "The same payment method name exists."
+msgstr ""
+
+#: functions/admin_func.php:350
+msgid "The payment method name cannot contain a backslash."
 msgstr ""
 
 #: functions/admin_func.php:302 includes/order_edit_form.php:501
@@ -6261,6 +6290,11 @@ msgid "update"
 msgstr ""
 
 #: includes/admin_delivery.php:361
+#, php-format
+msgid "Are you sure of deleting the delivery method %s ?"
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'Are you sure of deleting the delivery method ' + delname + ' ?'"
 msgstr ""
 
@@ -6280,19 +6314,39 @@ msgstr ""
 
 # JavaScript
 #: includes/admin_delivery.php:687
+#, php-format
+msgid "Are you sure of deleting shipping [%s]?"
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'Are you sure of deleting shipping [' + delname + ']?'"
 msgstr ""
 
 # JavaScript
 #: includes/admin_delivery.php:718
+#, php-format
+msgid "Are you sure of setting shipping to %1$s%2$s for all the prefecture?"
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'Are you sure of setting shiping to %s' + charge + ' for all the prefecture?'"
 msgstr ""
 
 #: includes/admin_delivery.php:906
+#, php-format
+msgid "Okay to Delete Delivery Days Setting %s?"
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'Okay to Delete Delivery Days Setting ' + delname + '?'"
 msgstr ""
 
 #: includes/admin_delivery.php:937
+#, php-format
+msgid "Okay to Change All Delivery Days to %s?"
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'Okay to Change All Delivery Days to ' + days + '?'"
 msgstr ""
 
@@ -8642,6 +8696,11 @@ msgid "Download"
 msgstr ""
 
 #: includes/memberlist_page.php:360 includes/member_list.php:32
+#, php-format
+msgid "Are you sure of deleting your membership number %s ?"
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'Are you sure of deleting your membership number ' + member_id + ' ?'"
 msgstr ""
 
@@ -8654,10 +8713,15 @@ msgid "close"
 msgstr ""
 
 #: includes/memberlist_page.php:602
+#, php-format
+msgid "%1$s which you have checked will be changed in to %2$s. %3$sDo you agree?"
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "%s + ' which you have checked will be changed in to ' + %s + '. %sDo you agree?'"
 msgstr ""
 
-#: includes/memberlist_page.php:607
+#. Kept for backward compatibility.
 msgid "%s + ' which you have cheked will be changed in to ' + %s + '. %sDo you agree?'"
 msgstr ""
 
@@ -9179,14 +9243,28 @@ msgid "no items are selected"
 msgstr ""
 
 #: includes/usces_item_master_list.php:69
+#, php-format
+msgid "Stock status of items which you have checked will be changed into %1$s. Stock status of each SKU will be all shown as %2$s. Do you agree with this operation?"
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'Stock status of items which you have checked will be changed into ' + %s + ' Stock status of each SKU will be all shown as ' + %s + ' Do you agree with this oparation?'"
 msgstr ""
 
 #: includes/usces_item_master_list.php:73
+#, php-format
+msgid "Are you sure of changing all the items you have checked in to %s ?"
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'Are you sure of changing all the items you have checked in to ' + %s + ' ?'"
 msgstr ""
 
 #: includes/usces_item_master_list.php:76
+msgid "Are you sure of deleting all the items you have checked in bulk?"
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'Are you sure of deleting all the items you have checked in bulk?'"
 msgstr ""
 
@@ -9201,6 +9279,11 @@ msgid "Upload prescribed CSV file and perform the collective registration of the
 msgstr ""
 
 #: includes/usces_item_master_list.php:241
+#, php-format
+msgid "Are you sure of deleting the item, item code %s ?"
+msgstr ""
+
+#. Kept for backward compatibility.
 msgid "'Are you sure of deleting the item, item code ' + item_id + ' ?'"
 msgstr ""
 
@@ -10876,6 +10959,9 @@ msgstr ""
 msgid "Preview email content"
 msgstr ""
 
+msgid "Failure preview email."
+msgstr ""
+
 msgid "Could not send successfully. Please try again."
 msgstr ""
 
@@ -12226,4 +12312,8 @@ msgstr ""
 
 #: classes/paymentESCOTT.main.class.php:4002
 msgid "A session timeout occurred."
+msgstr ""
+
+#: extensions/DataListUpgrade/data_list_upgrade.php:186
+msgid "You do not have sufficient privileges to perform this operation."
 msgstr ""

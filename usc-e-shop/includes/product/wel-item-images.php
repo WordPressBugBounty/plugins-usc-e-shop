@@ -437,6 +437,7 @@ function wel_item_image_ajax() {
 				// register image for item post.
 				$img_post_ids              = explode( ',', $str_pict_ids );
 				$img_post_ids              = wel_validate_item_pict_ids( $img_post_ids );
+				$img_post_ids              = array_values( array_filter( $img_post_ids, 'wel_is_attachment_id' ) );
 				$result                    = wel_add_item_image_ids( $post_id, $img_post_ids );
 				$arr_res['status']         = true;
 				$arr_res['data_tab_file']  = wel_build_list_detail_tab_file( $post_id );
@@ -447,6 +448,7 @@ function wel_item_image_ajax() {
 			check_ajax_referer( 'wel_item_images_nonce' );
 			$item_pict_ids = filter_input( INPUT_POST, 'item_pict_ids', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
 			$item_pict_ids = wel_validate_item_pict_ids( $item_pict_ids );
+			$item_pict_ids = array_values( array_filter( $item_pict_ids, 'wel_is_attachment_id' ) );
 			if ( is_array( $item_pict_ids ) && 0 < count( $item_pict_ids ) ) {
 				// update new item image.
 				$update = wel_update_item_pict( $post_id, $item_pict_ids );
@@ -463,7 +465,7 @@ function wel_item_image_ajax() {
 		case 'exclude_item_image':
 			check_ajax_referer( 'wel_item_images_nonce' );
 			$exclude_pict_ids = filter_input( INPUT_POST, 'item_pict_ids', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
-			$exclude_pict_ids = array_map( 'intval', $exclude_pict_ids );
+			$exclude_pict_ids = wel_validate_item_pict_ids( $exclude_pict_ids );
 			if ( is_array( $exclude_pict_ids ) && 0 < count( $exclude_pict_ids ) ) {
 				$arr_pict_ids   = array();
 				$arr_item_picts = wel_get_item_pict_ids( $post_id, false );
@@ -487,7 +489,7 @@ function wel_item_image_ajax() {
 		case 'validate_item_image_before_delete':
 			check_ajax_referer( 'wel_item_images_nonce' );
 			$item_pict_ids = filter_input( INPUT_POST, 'item_pict_ids', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
-			$item_pict_ids = array_map( 'intval', $item_pict_ids );
+			$item_pict_ids = wel_validate_item_pict_ids( $item_pict_ids );
 			if ( is_array( $item_pict_ids ) && 0 < count( $item_pict_ids ) ) {
 				$check_in_other_product = false;
 				foreach ( $item_pict_ids as $item_pict_id ) {
@@ -509,7 +511,7 @@ function wel_item_image_ajax() {
 		case 'delete_item_image':
 			check_ajax_referer( 'wel_item_images_delete_none' );
 			$delete_pict_ids = filter_input( INPUT_POST, 'item_pict_ids', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
-			$delete_pict_ids = array_map( 'intval', $delete_pict_ids );
+			$delete_pict_ids = wel_validate_item_pict_ids( $delete_pict_ids );
 			$can_delete      = true;
 			foreach ( (array) $delete_pict_ids as $del_pict_id ) {
 				if ( ! current_user_can( 'delete_post', $del_pict_id ) ) {
@@ -569,6 +571,17 @@ function wel_validate_item_pict_ids( $item_pict_ids ) {
 		}
 	}
 	return $result_item_pict_ids;
+}
+
+/**
+ * Whether the ID is an attachment.
+ *
+ * @param int $id Post ID.
+ *
+ * @return bool
+ */
+function wel_is_attachment_id( $id ) {
+	return 'attachment' === get_post_type( $id );
 }
 
 /**

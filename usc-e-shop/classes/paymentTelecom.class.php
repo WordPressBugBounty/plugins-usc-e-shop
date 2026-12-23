@@ -200,26 +200,36 @@ class TELECOM_SETTLEMENT {
 	public function settlement_update() {
 		global $usces;
 
-		if ( $this->paymod_id != $_POST['acting'] ) {
+		if ( $this->paymod_id !== $_POST['acting'] ) {
 			return;
 		}
 
 		$this->error_mes = '';
 		$options         = get_option( 'usces', array() );
 		$payment_method  = usces_get_system_option( 'usces_payment_method', 'settlement' );
+		$post_data       = $_POST;
+		$str             = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice          = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
 
 		unset( $options['acting_settings']['telecom'] );
-		$options['acting_settings']['telecom']['clientip']      = ( isset( $_POST['clientip'] ) ) ? $_POST['clientip'] : '';
-		$options['acting_settings']['telecom']['stype']         = ( isset( $_POST['stype'] ) ) ? $_POST['stype'] : '';
-		$options['acting_settings']['telecom']['card_activate'] = ( isset( $_POST['card_activate'] ) ) ? $_POST['card_activate'] : 'off';
-		$options['acting_settings']['telecom']['oneclick']      = ( isset( $_POST['oneclick'] ) ) ? $_POST['oneclick'] : '';
+		$options['acting_settings']['telecom']['clientip']      = $str( 'clientip' );
+		$options['acting_settings']['telecom']['stype']         = $str( 'stype' );
+		$options['acting_settings']['telecom']['card_activate'] = $choice( 'card_activate', array( 'on', 'off' ), 'off' );
+		$options['acting_settings']['telecom']['oneclick']      = $choice( 'oneclick', array( 'on', 'off' ), '' );
 		// $options['acting_settings']['telecom']['edy_activate'] = ( isset( $_POST['edy_activate'] ) ) ? $_POST['edy_activate'] : 'off';
 		$options['acting_settings']['telecom']['edy_activate'] = 'off';
 
-		if ( WCUtils::is_blank( $_POST['clientip'] ) ) {
+		if ( WCUtils::is_blank( $options['acting_settings']['telecom']['clientip'] ) ) {
 			$this->error_mes .= '※クライアントIPを入力してください<br />';
 		}
-		if ( WCUtils::is_blank( $_POST['stype'] ) ) {
+		if ( WCUtils::is_blank( $options['acting_settings']['telecom']['stype'] ) ) {
 			$this->error_mes .= '※決済タイプを入力してください<br />';
 		}
 

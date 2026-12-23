@@ -141,7 +141,7 @@ function usces_order_confirm_message( $order_id ) {
 		$m_header = $mail_data['header'][ $mail_mode ];
 		if ( 1 === (int) $usces->options['put_customer_name'] ) {
 			// translators: %s: name of user.
-			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $data['order_name1'] ), trim( $data['order_name2'] ), 'return' ) ) );
+			$dear_name = sprintf( __( 'Dear %s', 'usces' ), wel_mail_plain_text( usces_mail_text_value( usces_localized_name( trim( $data['order_name1'] ), trim( $data['order_name2'] ), 'return' ) ) ) );
 			if ( false !== strpos( $m_header, '{customer_name}' ) ) {
 				$m_header = str_replace( '{customer_name}', $dear_name, $m_header );
 			} else {
@@ -219,7 +219,7 @@ function usces_send_ordermail( $order_id ) {
 		$m_header = apply_filters( 'usces_filter_send_order_mail_header_thankyou', $mail_data['header']['thankyou'], $data );
 		if ( 1 === (int) $usces->options['put_customer_name'] ) {
 			// translators: %s: name of user.
-			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $data['order_name1'] ), trim( $data['order_name2'] ), 'return' ) ) );
+			$dear_name = sprintf( __( 'Dear %s', 'usces' ), wel_mail_plain_text( usces_mail_text_value( usces_localized_name( trim( $data['order_name1'] ), trim( $data['order_name2'] ), 'return' ) ) ) );
 			if ( false !== strpos( $m_header, '{customer_name}' ) ) {
 				$m_header = str_replace( '{customer_name}', $dear_name, $m_header );
 			} else {
@@ -279,7 +279,7 @@ function usces_send_ordermail( $order_id ) {
 		$message .= '</tbody></table></td></tr></tbody></table>';
 	} else {
 		$message = do_shortcode( $mail_data['header']['order'] ) . $msg_body
-		. $mail_data['footer']['order']
+		. do_shortcode( $mail_data['footer']['order'] )
 		. "\r\n----------------------------------------------------\r\n"
 		. 'REMOTE_ADDR : ' . usces_get_remote_addr( 'log' )
 		. "\r\n----------------------------------------------------\r\n";
@@ -511,7 +511,7 @@ function usces_get_thanksmail_htmlbody( $args ) {
 	$msg_body .= '<tbody><tr><td style="background-color: #f9f9f9; padding: 30px;">';
 	$msg_body .= '<table style="width: 100%;"><tbody>';
 
-	$msg_payment = '<tr><td colspan="2" style="padding: 0 0 25px 0;">' . $payment['name'] . usces_payment_detail( $entry ) . '</td></tr>';
+	$msg_payment = '<tr><td colspan="2" style="padding: 0 0 25px 0;">' . esc_html( wel_get_payment_raw_name( $payment ) ) . usces_payment_detail( $entry ) . '</td></tr>';
 	if ( 'transferAdvance' === $payment['settlement'] && ! empty( $usces->options['transferee'] ) ) {
 		$transferee   = '<td style="padding: 30px 0 10px; text-align: left; width: 100px; font-weight: normal; border-top: 1px dotted #ccc; vertical-align: text-top;">' . __( 'Transfer', 'usces' ) . '</td>';
 		$transferee  .= '<td style="padding: 30px 0 10px 50px; width: calc( 100% - 100px ); border-top: 1px dotted #ccc; vertical-align: text-top;">' . wpautop( $usces->options['transferee'] ) . '</td>';
@@ -537,7 +537,7 @@ function usces_get_thanksmail_htmlbody( $args ) {
 		if ( 0 <= $deli_index ) {
 			$msg_shipping .= '<tr>';
 			$msg_shipping .= '<td style="padding: 0 0 10px; text-align: left; width: 100px; font-weight: normal; vertical-align: text-top;">' . __( 'Delivery Method', 'usces' ) . '</td>';
-			$msg_shipping .= '<td style="padding: 0 0 10px 50px; width: calc( 100% - 100px );">' . $usces->options['delivery_method'][ $deli_index ]['name'] . '</td>';
+			$msg_shipping .= '<td style="padding: 0 0 10px 50px; width: calc( 100% - 100px );">' . esc_html( wel_get_delivery_method_name( $usces->options['delivery_method'][ $deli_index ]['name'] ) ) . '</td>';
 			$msg_shipping .= '</tr>';
 		}
 	}
@@ -734,7 +734,7 @@ function usces_get_thanksmail_textbody( $args ) {
 	if ( 0 <= $deli_meth ) {
 		$deli_index = $usces->get_delivery_method_index( $deli_meth );
 		if ( 0 <= $deli_index ) {
-			$msg_shipping .= __( 'Delivery Method', 'usces' ) . ' : ' . $usces->options['delivery_method'][ $deli_index ]['name'] . "\r\n";
+			$msg_shipping .= __( 'Delivery Method', 'usces' ) . ' : ' . wel_mail_plain_text( wel_get_delivery_method_name( $usces->options['delivery_method'][ $deli_index ]['name'] ) ) . "\r\n";
 		}
 	}
 	$msg_shipping .= __( 'Delivery date', 'usces' ) . ' : ' . $entry['order']['delivery_date'] . "\r\n";
@@ -744,7 +744,7 @@ function usces_get_thanksmail_textbody( $args ) {
 
 	$msg_payment  = __( '** Payment method **', 'usces' ) . "\r\n";
 	$msg_payment .= usces_mail_line( 1, $entry['customer']['mailaddress1'] ); // ********************
-	$msg_payment .= $payment['name'] . usces_payment_detail( $entry ) . "\r\n\r\n";
+	$msg_payment .= wel_get_payment_raw_name( $payment ) . usces_payment_detail( $entry ) . "\r\n\r\n";
 	if ( 'transferAdvance' === $payment['settlement'] && ! empty( $usces->options['transferee'] ) ) {
 		$transferee   = __( 'Transfer', 'usces' ) . " : \r\n";
 		$transferee  .= $usces->options['transferee'] . "\r\n";
@@ -1005,7 +1005,7 @@ function usces_get_adminmail_htmlbody( $args ) {
 	$msg_body .= '<tbody><tr><td style="background-color: #f9f9f9; padding: 30px;">';
 	$msg_body .= '<table style="width: 100%;"><tbody>';
 
-	$msg_payment = '<tr><td colspan="2" style="padding: 0 0 25px 0;">' . $payment['name'] . usces_payment_detail_confirm( $data ) . '</td></tr>';
+	$msg_payment = '<tr><td colspan="2" style="padding: 0 0 25px 0;">' . esc_html( wel_get_payment_raw_name( $payment ) ) . usces_payment_detail_confirm( $data ) . '</td></tr>';
 	if ( 'orderConfirmMail' === $mail_mode || 'changeConfirmMail' === $mail_mode || 'mitumoriConfirmMail' === $mail_mode || 'otherConfirmMail' === $mail_mode ) {
 		if ( 'transferAdvance' === $payment['settlement'] && ! empty( $usces->options['transferee'] ) ) {
 			$transferee   = '<td style="padding: 30px 0 10px; text-align: left; width: 100px; font-weight: normal; border-top: 1px dotted #ccc; vertical-align: text-top;">' . __( 'Transfer', 'usces' ) . '</td>';
@@ -1033,7 +1033,7 @@ function usces_get_adminmail_htmlbody( $args ) {
 		if ( 0 <= $deli_index ) {
 			$msg_shipping .= '<tr>';
 			$msg_shipping .= '<td style="padding: 0 0 10px; text-align: left; width: 100px; font-weight: normal; vertical-align: text-top;">' . __( 'Delivery Method', 'usces' ) . '</td>';
-			$msg_shipping .= '<td style="padding: 0 0 10px 50px; width: calc( 100% - 100px );">' . $usces->options['delivery_method'][ $deli_index ]['name'] . '</td>';
+			$msg_shipping .= '<td style="padding: 0 0 10px 50px; width: calc( 100% - 100px );">' . esc_html( wel_get_delivery_method_name( $usces->options['delivery_method'][ $deli_index ]['name'] ) ) . '</td>';
 			$msg_shipping .= '</tr>';
 		}
 	}
@@ -1289,7 +1289,7 @@ function usces_get_adminmail_textbody( $args ) {
 	if ( 0 <= $deli_meth ) {
 		$deli_index = $usces->get_delivery_method_index( $deli_meth );
 		if ( 0 <= $deli_index ) {
-			$msg_shipping .= __( 'Delivery Method', 'usces' ) . ' : ' . $usces->options['delivery_method'][ $deli_index ]['name'] . "\r\n";
+			$msg_shipping .= __( 'Delivery Method', 'usces' ) . ' : ' . wel_mail_plain_text( wel_get_delivery_method_name( $usces->options['delivery_method'][ $deli_index ]['name'] ) ) . "\r\n";
 		}
 	}
 	$msg_shipping .= __( 'Delivery date', 'usces' ) . ' : ' . $data['order_delivery_date'] . "\r\n";
@@ -1312,7 +1312,7 @@ function usces_get_adminmail_textbody( $args ) {
 
 	$msg_payment  = __( '** Payment method **', 'usces' ) . "\r\n";
 	$msg_payment .= usces_mail_line( 1, $data['order_email'] ); // ********************
-	$msg_payment .= $payment['name'] . usces_payment_detail_confirm( $data ) . "\r\n\r\n";
+	$msg_payment .= wel_get_payment_raw_name( $payment ) . usces_payment_detail_confirm( $data ) . "\r\n\r\n";
 	if ( 'orderConfirmMail' === $mail_mode || 'changeConfirmMail' === $mail_mode || 'mitumoriConfirmMail' === $mail_mode || 'otherConfirmMail' === $mail_mode ) {
 		if ( 'transferAdvance' === $payment['settlement'] && ! empty( $usces->options['transferee'] ) ) {
 			$transferee   = __( 'Transfer', 'usces' ) . " :\r\n";
@@ -1366,9 +1366,15 @@ function usces_ajax_send_mail() {
 			if ( $result_check_file ) {
 				// upload file to folder.
 				$attachments = usces_upload_file_attach( $attach_file, 'usces_logs' );
+				if ( empty( $attachments ) ) {
+					return 'attachFileError';
+				}
 			} else {
 				return 'attachFileError';
 			}
+		} elseif ( isset( $attach_file['error'] ) && UPLOAD_ERR_NO_FILE !== (int) $attach_file['error'] ) {
+			// The file was selected but not received.
+			return 'attachFileError';
 		}
 	}
 	$headers = '';
@@ -1672,7 +1678,7 @@ function usces_send_regmembermail( $user ) {
 				$message .= $dear_name . '<br>';
 			}
 		}
-		$message .= do_shortcode( wpautop( $m_header ) );
+		$message .= wpautop( $m_header );
 		$message .= '</td></tr>';
 		// add body.
 		$message .= '<tr><td style="padding:20px 30px;">';
@@ -1680,7 +1686,7 @@ function usces_send_regmembermail( $user ) {
 		$message .= '</td></tr>';
 		// add footer.
 		$message .= '<tr><td style="padding:20px 30px;">';
-		$message .= do_shortcode( wpautop( $mail_data['footer']['membercomp'] ) );
+		$message .= wpautop( $mail_data['footer']['membercomp'] );
 		$message .= '</td></tr>';
 		$message .= '</tbody></table>';
 		$message .= '</td></tr></tbody></table>';
@@ -1690,7 +1696,7 @@ function usces_send_regmembermail( $user ) {
 		$m_header = $mail_data['header']['membercomp'];
 		if ( 1 === (int) $usces->options['put_customer_name'] ) {
 			// translators: %s: name of user.
-			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) );
+			$dear_name = sprintf( __( 'Dear %s', 'usces' ), wel_mail_plain_text( usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) ) );
 			if ( false !== strpos( $m_header, '{customer_name}' ) ) {
 				$m_header = str_replace( '{customer_name}', $dear_name, $m_header );
 			} else {
@@ -1735,7 +1741,7 @@ function usces_send_regmembermail( $user ) {
 			$message .= '</td></tr>';
 			// add footer.
 			$message .= '<tr><td style="padding:20px 30px;">';
-			$message .= do_shortcode( wpautop( $mail_data['footer']['membercomp'] ) );
+			$message .= wpautop( $mail_data['footer']['membercomp'] );
 			$message .= '</td></tr>';
 			$message .= '</tbody></table>';
 			$message .= '</td></tr></tbody></table>';
@@ -1814,7 +1820,7 @@ function usces_get_regmembermail_textbody( $hook_args ) {
 	$message  = __( 'Registration contents', 'usces' ) . "\r\n";
 	$message .= '--------------------------------' . "\r\n";
 	$message .= __( 'Member ID', 'usces' ) . ' : ' . esc_attr( $user_id ) . "\r\n";
-	$message .= __( 'Name', 'usces' ) . ' : ' . esc_attr( $name ) . "\r\n";
+	$message .= __( 'Name', 'usces' ) . ' : ' . wel_mail_plain_text( $name ) . "\r\n";
 	$message .= __( 'e-mail adress', 'usces' ) . ' : ' . esc_attr( $mailaddress1 ) . "\r\n";
 	$message .= '--------------------------------' . "\r\n\r\n";
 
@@ -1845,7 +1851,7 @@ function usces_send_updmembermail( $user ) {
 		$message .= __( 'Registration contents', 'usces' ) . "\r\n";
 		$message .= '--------------------------------' . "\r\n";
 		$message .= __( 'Member ID', 'usces' ) . ' : ' . $user['ID'] . "\r\n";
-		$message .= __( 'Name', 'usces' ) . ' : ' . $name . "\r\n";
+		$message .= __( 'Name', 'usces' ) . ' : ' . ( usces_is_html_mail() ? $name : wel_mail_plain_text( $name ) ) . "\r\n";
 		$message .= __( 'e-mail adress', 'usces' ) . ' : ' . $mailaddress1 . "\r\n";
 		$message .= '--------------------------------' . "\r\n\r\n";
 		$message .= __( 'If you have not requested this email, sorry to trouble you, but please contact us.', 'usces' ) . "\r\n\r\n";
@@ -1853,7 +1859,7 @@ function usces_send_updmembermail( $user ) {
 		// $message .= $mail_data['footer']['membercomp'];
 		if ( 1 === (int) $usces->options['put_customer_name'] ) {
 			// translators: %s: name of user.
-			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) );
+			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_is_html_mail() ? usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) : wel_mail_plain_text( usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) ) );
 			$message   = $dear_name . "\r\n\r\n" . $message;
 		}
 		$message = apply_filters( 'usces_filter_send_updmembermail_message', $message, $user );
@@ -1878,7 +1884,7 @@ function usces_send_updmembermail( $user ) {
 		$message .= __( 'Registration contents', 'usces' ) . "\r\n";
 		$message .= '--------------------------------' . "\r\n";
 		$message .= __( 'Member ID', 'usces' ) . ' : ' . $user['ID'] . "\r\n";
-		$message .= __( 'Name', 'usces' ) . ' : ' . $name . "\r\n";
+		$message .= __( 'Name', 'usces' ) . ' : ' . ( usces_is_html_mail() ? $name : wel_mail_plain_text( $name ) ) . "\r\n";
 		$message .= __( 'e-mail adress', 'usces' ) . ' : ' . $mailaddress1 . "\r\n";
 		$message .= '--------------------------------' . "\r\n\r\n";
 		$message  = apply_filters( 'usces_filter_send_updmembermail_notice', $message, $user );
@@ -1923,7 +1929,7 @@ function usces_send_delmembermail( $user ) {
 		// $message .= __( 'Registration contents', 'usces' ) . "\r\n";
 		$message .= '--------------------------------' . "\r\n";
 		$message .= __( 'Member ID', 'usces' ) . ' : ' . $user['ID'] . "\r\n";
-		$message .= __( 'Name', 'usces' ) . ' : ' . $name . "\r\n";
+		$message .= __( 'Name', 'usces' ) . ' : ' . ( usces_is_html_mail() ? $name : wel_mail_plain_text( $name ) ) . "\r\n";
 		$message .= __( 'e-mail adress', 'usces' ) . ' : ' . $mailaddress1 . "\r\n";
 		$message .= '--------------------------------' . "\r\n\r\n";
 		$message .= __( 'If you have not requested this email, sorry to trouble you, but please contact us.', 'usces' ) . "\r\n\r\n";
@@ -1931,7 +1937,7 @@ function usces_send_delmembermail( $user ) {
 		// $message .= $mail_data['footer']['membercomp'];
 		if ( 1 === (int) $usces->options['put_customer_name'] ) {
 			// translators: %s: name of user.
-			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) );
+			$dear_name = sprintf( __( 'Dear %s', 'usces' ), usces_is_html_mail() ? usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) : wel_mail_plain_text( usces_mail_text_value( usces_localized_name( trim( $user['name1'] ), trim( $user['name2'] ), 'return' ) ) ) );
 			$message   = $dear_name . "\r\n\r\n" . $message;
 		}
 		$message = apply_filters( 'usces_filter_send_delmembermail_message', $message, $user );
@@ -1956,7 +1962,7 @@ function usces_send_delmembermail( $user ) {
 		// $message .= __( 'Registration contents', 'usces' ) . "\r\n";
 		$message .= '--------------------------------' . "\r\n";
 		$message .= __( 'Member ID', 'usces' ) . ' : ' . $user['ID'] . "\r\n";
-		$message .= __( 'Name', 'usces' ) . ' : ' . $name . "\r\n";
+		$message .= __( 'Name', 'usces' ) . ' : ' . ( usces_is_html_mail() ? $name : wel_mail_plain_text( $name ) ) . "\r\n";
 		$message .= __( 'e-mail adress', 'usces' ) . ' : ' . $mailaddress1 . "\r\n";
 		$message .= '--------------------------------' . "\r\n\r\n";
 		$message  = apply_filters( 'usces_filter_send_delmembermail_notice', $message, $user );
@@ -2301,6 +2307,7 @@ function usces_send_mail( $para ) {
 		}
 	}
 	$from_name = html_entity_decode( $from_name, ENT_QUOTES );
+	$from_name = usces_sanitize_email_header( $from_name );
 	$from_name = mb_encode_mimeheader( $from_name );
 
 	$para['from_name']   = $from_name;
@@ -2317,7 +2324,7 @@ function usces_send_mail( $para ) {
 	$usces->mail_para = $para;
 	add_action( 'phpmailer_init', 'usces_send_mail_init', 5 );
 
-	$subject     = html_entity_decode( $para['subject'], ENT_QUOTES );
+	$subject     = usces_sanitize_email_header( html_entity_decode( $para['subject'], ENT_QUOTES ) );
 	$message     = $para['message'];
 	$attachments = isset( $para['attachments'] ) ? $para['attachments'] : array();
 
@@ -2465,8 +2472,13 @@ function uesces_get_mail_addressform( $type, $data, $order_id, $out = 'return' )
 
 	foreach ( $values as $key => $val ) {
 		if ( is_string( $val ) ) {
-			$val            = preg_replace( '/[\r\n]/', '', $val );
-			$values[ $key ] = esc_html( $val );
+			$val = preg_replace( '/[\r\n]/', '', $val );
+			// Text mails use the names as plain text.
+			if ( 'return' === $out && ! usces_is_html_mail() && in_array( $key, array( 'name1', 'name2', 'name3', 'name4' ), true ) ) {
+				$values[ $key ] = $val;
+			} else {
+				$values[ $key ] = esc_html( $val );
+			}
 		}
 	}
 
@@ -2514,7 +2526,7 @@ function uesces_get_mail_addressform( $type, $data, $order_id, $out = 'return' )
 				if ( 1 < $target_market_count ) {
 					$formtag .= '<tr>
 						<td style="padding: 0 0 10px; text-align: left; width: 100px; font-weight: normal; vertical-align: text-top;">' . __( 'Country', 'usces' ) . '</td>
-						<td style="padding: 0 0 10px 50px; width: calc( 100% - 100px );">' . $usces_settings['country'][ $values['country'] ] . '</td>
+						<td style="padding: 0 0 10px 50px; width: calc( 100% - 100px );">' . ( $usces_settings['country'][ $values['country'] ] ?? '' ) . '</td>
 					</tr>' . "\r\n";
 				}
 
@@ -2555,7 +2567,7 @@ function uesces_get_mail_addressform( $type, $data, $order_id, $out = 'return' )
 				$formtag .= $name_label . ' : ' . sprintf( _x( '%s', 'honorific', 'usces' ), ( $values['name1'] . ' ' . $values['name2'] ) ) . "\r\n";
 				$formtag .= usces_mail_custom_field_info( $main_mode, 'name_after', $order_id );
 				if ( 1 < $target_market_count ) {
-					$formtag .= __( 'Country', 'usces' ) . ' : ' . $usces_settings['country'][ $values['country'] ] . "\r\n";
+					$formtag .= __( 'Country', 'usces' ) . ' : ' . ( $usces_settings['country'][ $values['country'] ] ?? '' ) . "\r\n";
 				}
 				$formtag .= __( 'State', 'usces' ) . ' : ' . $pref . "\r\n";
 				$formtag .= __( 'City', 'usces' ) . ' : ' . $values['address1'] . "\r\n";
@@ -2584,7 +2596,7 @@ function uesces_get_mail_addressform( $type, $data, $order_id, $out = 'return' )
 				$formtag .= __( 'City', 'usces' ) . ' : ' . $values['address1'] . "\r\n";
 				$formtag .= __( 'State', 'usces' ) . ' : ' . $pref . "\r\n";
 				if ( 1 < $target_market_count ) {
-					$formtag .= __( 'Country', 'usces' ) . ' : ' . $usces_settings['country'][ $values['country'] ] . "\r\n";
+					$formtag .= __( 'Country', 'usces' ) . ' : ' . ( $usces_settings['country'][ $values['country'] ] ?? '' ) . "\r\n";
 				}
 				$formtag .= __( 'Zip/Postal Code', 'usces' ) . ' : ' . $values['zipcode'] . "\r\n";
 				$formtag .= __( 'Phone number', 'usces' ) . ' : ' . $values['tel'] . "\r\n";
@@ -2613,7 +2625,7 @@ function uesces_get_mail_addressform( $type, $data, $order_id, $out = 'return' )
 				}
 				$formtag .= usces_mail_custom_field_info( $main_mode, 'name_after', $order_id );
 				if ( 1 < $target_market_count ) {
-					$formtag .= __( 'Country', 'usces' ) . ' : ' . $usces_settings['country'][ $values['country'] ] . "\r\n";
+					$formtag .= __( 'Country', 'usces' ) . ' : ' . ( $usces_settings['country'][ $values['country'] ] ?? '' ) . "\r\n";
 				}
 				$formtag .= __( 'Zip/Postal Code', 'usces' ) . ' : ' . $values['zipcode'] . "\r\n";
 				$formtag .= __( 'Address', 'usces' ) . ' : ' . $pref . $values['address1'] . $values['address2'] . ' ' . $values['address3'] . "\r\n";
@@ -2636,7 +2648,7 @@ function uesces_get_mail_addressform( $type, $data, $order_id, $out = 'return' )
 				$formtag .= $name_label . ' : ' . sprintf( _x( '%s', 'honorific', 'usces' ), ( $values['name1'] . ' ' . $values['name2'] ) ) . "\r\n";
 				$formtag .= usces_mail_custom_field_info( $main_mode, 'name_after', $order_id );
 				if ( 1 < $target_market_count ) {
-					$formtag .= __( 'Country', 'usces' ) . ' : ' . $usces_settings['country'][ $values['country'] ] . "\r\n";
+					$formtag .= __( 'Country', 'usces' ) . ' : ' . ( $usces_settings['country'][ $values['country'] ] ?? '' ) . "\r\n";
 				}
 				$formtag .= __( 'State', 'usces' ) . ' : ' . $pref . "\r\n";
 				$formtag .= __( 'City', 'usces' ) . ' : ' . $values['address1'] . "\r\n";
@@ -2665,7 +2677,7 @@ function uesces_get_mail_addressform( $type, $data, $order_id, $out = 'return' )
 				$formtag .= __( 'City', 'usces' ) . ' : ' . $values['address1'] . "\r\n";
 				$formtag .= __( 'State', 'usces' ) . ' : ' . $pref . "\r\n";
 				if ( 1 < $target_market_count ) {
-					$formtag .= __( 'Country', 'usces' ) . ' : ' . $usces_settings['country'][ $values['country'] ] . "\r\n";
+					$formtag .= __( 'Country', 'usces' ) . ' : ' . ( $usces_settings['country'][ $values['country'] ] ?? '' ) . "\r\n";
 				}
 				$formtag .= __( 'Zip/Postal Code', 'usces' ) . ' : ' . $values['zipcode'] . "\r\n";
 				$formtag .= __( 'Phone number', 'usces' ) . ' : ' . $values['tel'] . "\r\n";
@@ -2863,6 +2875,9 @@ function wel_email_attach_file_extension( $email_attach_file_extensions ) {
 			if ( in_array( $extension, $extensions, true ) ) {
 				$email_attach_file_extension[] = $extension;
 			}
+		}
+		if ( empty( $email_attach_file_extension ) ) {
+			$email_attach_file_extension = array( 'jpg', 'png', 'pdf' );
 		}
 	}
 

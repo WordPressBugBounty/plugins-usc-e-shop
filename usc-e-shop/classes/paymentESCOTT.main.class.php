@@ -550,12 +550,12 @@ class ESCOTT_MAIN {
 			$url         = $usces->get_order_meta_value( $this->paymod_id . '_conv_url', $order_id );
 			if ( usces_is_html_mail() ) {
 				$msg_payment  = '<tr><td colspan="2" style="padding: 0 0 25px 0;">' . $payment['name'] . usces_payment_detail_confirm( $data ) . '<br><br>';
-				$msg_payment .= sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), $acting_opts['conv_limit'] ) . '<br>';
+				$msg_payment .= sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), (int) $acting_opts['conv_limit'] ) . '<br>';
 				$msg_payment .= __( 'If payment has not yet been completed, please payment procedure from the following URL.', 'usces' ) . '<br><br>';
 				$msg_payment .= '<a href="' . esc_url( $url ) . '">' . esc_url( $url ) . '</a><br>';
 				$msg_payment .= '</td></tr>';
 			} else {
-				$msg_payment .= sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), $acting_opts['conv_limit'] ) . "\r\n";
+				$msg_payment .= sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), (int) $acting_opts['conv_limit'] ) . "\r\n";
 				$msg_payment .= __( 'If payment has not yet been completed, please payment procedure from the following URL.', 'usces' ) . "\r\n\r\n";
 				$msg_payment .= __( '[Payment URL]', 'usces' ) . "\r\n";
 				$msg_payment .= $url . "\r\n";
@@ -610,7 +610,7 @@ class ESCOTT_MAIN {
 		$order_meta['Amount'] = $total_full_price;
 		if ( $this->acting_flg_conv === $acting_flg ) {
 			$acting_opts            = $this->get_acting_settings();
-			$paylimit               = date_i18n( 'Ymd', strtotime( $order_data['order_date'] ) + ( 86400 * $acting_opts['conv_limit'] ) ) . '2359';
+			$paylimit               = date_i18n( 'Ymd', strtotime( $order_data['order_date'] ) + ( 86400 * (int) $acting_opts['conv_limit'] ) ) . '2359';
 			$order_meta['PayLimit'] = $paylimit;
 		}
 		$usces->set_order_meta_value( $acting_flg, usces_serialize( $order_meta ), $order_id );
@@ -821,7 +821,7 @@ class ESCOTT_MAIN {
 			}
 		} elseif ( isset( $payment['settlement'] ) && $this->acting_flg_conv === $payment['settlement'] ) {
 			$acting_opts    = $this->get_acting_settings();
-			$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), $acting_opts['conv_limit'] ) . __( ')', 'usces' );
+			$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), (int) $acting_opts['conv_limit'] ) . __( ')', 'usces' );
 			$str            = apply_filters( 'usces_filter_escott_payment_limit_conv', $payment_detail, $acting_opts['conv_limit'] );
 		}
 		return $str;
@@ -1779,7 +1779,7 @@ class ESCOTT_MAIN {
 			}
 			// ShouhinName は全角文字のみ許容されるため、半角英数・半角カナ・半角スペースを全角へ統一する.
 			$item_name = mb_convert_kana( $item_name, 'ASK', 'UTF-8' );
-			$paylimit  = date_i18n( 'Ymd', current_time( 'timestamp' ) + ( 86400 * $acting_opts['conv_limit'] ) ) . '2359';
+			$paylimit  = date_i18n( 'Ymd', current_time( 'timestamp' ) + ( 86400 * (int) $acting_opts['conv_limit'] ) ) . '2359';
 
 			/* 共通部 */
 			$param_list['MerchantId']      = $acting_opts['merchant_id'];
@@ -2081,12 +2081,12 @@ class ESCOTT_MAIN {
 		if ( ! empty( $url ) ) {
 			if ( usces_is_html_mail() ) {
 				$msg_conv  = '<tr><td colspan="2" style="padding: 0 0 25px 0;">' . $payment['name'] . usces_payment_detail( $entry ) . '<br><br>';
-				$msg_conv .= sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), $acting_opts['conv_limit'] ) . '<br>';
+				$msg_conv .= sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), (int) $acting_opts['conv_limit'] ) . '<br>';
 				$msg_conv .= __( 'If payment has not yet been completed, please payment procedure from the following URL.', 'usces' ) . '<br><br>';
 				$msg_conv .= '<a href="' . $url . '">' . $url . '</a><br>';
 				$msg_conv .= '</td></tr>';
 			} else {
-				$msg_conv  = sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), $acting_opts['conv_limit'] ) . "\r\n";
+				$msg_conv  = sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), (int) $acting_opts['conv_limit'] ) . "\r\n";
 				$msg_conv .= __( 'If payment has not yet been completed, please payment procedure from the following URL.', 'usces' ) . "\r\n\r\n";
 				$msg_conv .= __( '[Payment URL]', 'usces' ) . "\r\n";
 				$msg_conv .= $url . "\r\n";
@@ -2101,6 +2101,9 @@ class ESCOTT_MAIN {
 	 * admin_notices
 	 */
 	public function display_admin_notices() {
+		if ( ! current_user_can( 'wel_manage_setting' ) ) {
+			return;
+		}
 		$acting_opts = $this->get_acting_settings();
 		if ( 'on' === $acting_opts['card_activate'] ) {
 			if ( empty( $acting_opts['token_code'] ) ) {
@@ -2951,7 +2954,7 @@ jQuery(document).ready( function($) {
 				}
 			}
 		}
-		return $cod_fee + $fee;
+		return $cod_fee + (int) $fee;
 	}
 
 	/**

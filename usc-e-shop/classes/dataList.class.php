@@ -76,6 +76,7 @@ class dataList
 				break;
 		}
 
+		$this->SetTotalRow();
 		$this->SetNavi();
 		$this->SetHeaders();
 
@@ -174,9 +175,10 @@ class dataList
 		} else if(isset($_REQUEST['searchIn'])){
 
 			$this->action = 'searchIn';
-			$this->arr_search['column'] = str_replace('`', '', $_REQUEST['search']['column']);
-			$this->arr_search['word'] = $_REQUEST['search']['word'];
-			$this->arr_search['period'] = isset($_REQUEST['search']['period']) ? intval($_REQUEST['search']['period']) : 0;
+			$search = ( isset( $_REQUEST['search'] ) && is_array( $_REQUEST['search'] ) ) ? $_REQUEST['search'] : array();
+			$this->arr_search['column'] = ( isset( $search['column'] ) && is_scalar( $search['column'] ) ) ? str_replace('`', '', $search['column']) : '';
+			$this->arr_search['word'] = ( isset( $search['word'] ) && is_scalar( $search['word'] ) ) ? $search['word'] : '';
+			$this->arr_search['period'] = isset($search['period']) ? intval($search['period']) : 0;
 			$this->searchSwitchStatus = str_replace(',', '', $_REQUEST['searchSwitchStatus']);
 
 			$this->currentPage = 1;
@@ -223,9 +225,25 @@ class dataList
 	}
 
     function validationSearchParameters(){
-        if( 'none' != $this->arr_search['column'] && !in_array($this->arr_search['column'], $this->columns)){
-            $this->arr_search['column'] = reset($this->columns);
-        }
+		if ( ! is_array( $this->arr_search ) ) {
+			$this->arr_search = array();
+		}
+		foreach ( array( 'column', 'word' ) as $search_key ) {
+			if ( ! isset( $this->arr_search[ $search_key ] ) || ! is_scalar( $this->arr_search[ $search_key ] ) ) {
+				$this->arr_search[ $search_key ] = '';
+			}
+		}
+		$csmb_meta = usces_has_custom_field_meta( 'member' );
+		$is_csmb   = ( 'csmb_' === substr( (string) $this->arr_search['column'], 0, 5 ) && is_array( $csmb_meta ) && array_key_exists( substr( (string) $this->arr_search['column'], 5 ), $csmb_meta ) );
+		if( 'none' != $this->arr_search['column'] && !in_array($this->arr_search['column'], $this->columns) && ! $is_csmb ){
+			$this->arr_search['column'] = reset($this->columns);
+		}
+		// Keep the page number within range.
+		$this->currentPage = is_scalar( $this->currentPage ) ? (int) $this->currentPage : 1;
+		if ( $this->currentPage < 1 ) {
+			$this->currentPage = 1;
+		}
+		$this->currentPage = min( $this->currentPage, intdiv( PHP_INT_MAX, max( 1, (int) $this->maxRow ) ) );
     }
 
 	//GetRows
@@ -343,9 +361,9 @@ class dataList
 			$this->searchSql = '';
 		}else{
 			if( 'csmb_' === substr($this->arr_search['column'], 0, 5) ){
-				$this->searchSql = $wpdb->prepare('`meta_value` LIKE %s', "%".$this->arr_search['word']."%");
+				$this->searchSql = $wpdb->prepare('`meta_value` LIKE %s', '%' . $this->escape_like_wildcards( $this->arr_search['word'] ) . '%');
 			}else{
-				$this->searchSql = $wpdb->prepare('`' . esc_sql($this->arr_search['column']) . '` LIKE %s', "%".$this->arr_search['word']."%");
+				$this->searchSql = $wpdb->prepare('`' . esc_sql($this->arr_search['column']) . '` LIKE %s', '%' . $this->escape_like_wildcards( $this->arr_search['word'] ) . '%');
 			}
 		}
 	}
@@ -427,7 +445,7 @@ class dataList
 	{
 		foreach ($this->columns as $key => $value){
 			if($value == $this->sortColumn){
-				if($this->sortSwitchs[$value] == 'ASC'){
+				if( ( $this->sortSwitchs[$value] ?? 'DESC' ) == 'ASC'){
 					$str = __('[ASC]', 'usces');
 					$switch = 'DESC';
 				}else{
@@ -436,7 +454,7 @@ class dataList
 				}
 				$this->headers[$value] = '<a href="' . site_url() . '/wp-admin/admin.php?page=usces_memberlist&changeSort=' . $value . '&switch=' . $switch . '"><span class="sortcolumn">' . $key . ' ' . $str . '</span></a>';
 			}else{
-				$switch = $this->sortSwitchs[$value];
+				$switch = $this->sortSwitchs[$value] ?? 'DESC';
 				$this->headers[$value] = '<a href="' . site_url() . '/wp-admin/admin.php?page=usces_memberlist&changeSort=' . $value . '&switch=' . $switch . '"><span>' . $key . '</span></a>';
 			}
 		}
@@ -457,4 +475,17 @@ class dataList
 		return $this->dataTableNavigation;
 	}
 
+	/**
+	 * Escape the wildcard characters of LIKE in a search word.
+	 *
+	 * @param mixed $word Search word.
+	 * @return string
+	 */
+	public function escape_like_wildcards( $word ) {
+		if ( ! is_scalar( $word ) ) {
+			return '';
+		}
+		// The backslashes in the word are kept as they are.
+		return addcslashes( (string) $word, '%_' );
+	}
 }

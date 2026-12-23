@@ -21,6 +21,13 @@ class OPERATION_LOG {
 	public static $opts;
 
 	/**
+	 * Retention period choices.
+	 *
+	 * @var array
+	 */
+	private static $retention_periods = array( '6 months', '1 year', '3 years', '5 years' );
+
+	/**
 	 * Construct.
 	 */
 	public function __construct() {
@@ -80,7 +87,8 @@ class OPERATION_LOG {
 	 * @return string
 	 */
 	public static function get_retention_period() {
-		return self::$opts['admin_log_retention_period'];
+		$period = self::$opts['admin_log_retention_period'];
+		return in_array( $period, self::$retention_periods, true ) ? $period : '6 months';
 	}
 
 	/**
@@ -119,11 +127,19 @@ class OPERATION_LOG {
 			$member_status              = filter_input( INPUT_POST, 'member_operation_log_status' );
 			$admin_log_retention_period = filter_input( INPUT_POST, 'admin_log_retention_period' );
 
-			self::$opts['status'] = (int) $status;
+			if ( null === $status || false === $status ) {
+				self::$opts['status'] = 0;
+			} elseif ( in_array( $status, array( '0', '1' ), true ) ) {
+				self::$opts['status'] = (int) $status;
+			}
 			if ( self::is_disabled() ) {
 				$order_status               = 0;
 				$member_status              = 0;
 				$admin_log_retention_period = '6 months';
+			}
+			// Keep the current value when the posted value is not one of the choices.
+			if ( ! in_array( $admin_log_retention_period, self::$retention_periods, true ) ) {
+				$admin_log_retention_period = self::$opts['admin_log_retention_period'];
 			}
 			self::$opts['order_status']               = (int) $order_status;
 			self::$opts['member_status']              = (int) $member_status;
@@ -166,7 +182,7 @@ class OPERATION_LOG {
 							<span class="screen-reader-text">
 								<?php
 								// translators: %s: Toggle panel name.
-								sprintf( esc_html__( 'Toggle panel: %s' ), esc_html__( 'Operation Log', 'usces' ) );
+								echo esc_html( sprintf( __( 'Toggle panel: %s' ), __( 'Operation Log', 'usces' ) ) );
 								?>
 							</span>
 							<span class="toggle-indicator"></span>

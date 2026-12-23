@@ -3972,25 +3972,47 @@ msgstr "จำนวนไม่ถูกต้อง"
 msgid "This article is limited by %s at a time."
 msgstr "สินค้ารายการนี้สามารดสั่งซื้อได้%sชิ้นต่อคน"
 
+#. Kept for backward compatibility.
+msgid "'This article is limited by '+checknum+' at a time.'"
+msgstr "'สินค้ารายการนี้สามารดสั่งซื้อได้' + checknum + 'ชิ้นต่อคน'"
+
 #: classes/usceshop.class.php:1564
 #, php-format
 msgid "Stock is remainder %s."
 msgstr "สินค้าที่อยู่ในสต๊อกเหลือ%s"
+
+#. Kept for backward compatibility.
+msgid "'Stock is remainder '+checknum+'.'"
+msgstr "'สินค้าที่อยู่ในสต๊อกเหลือ' + checknum"
 
 #: classes/usceshop.class.php:1655 classes/usceshop.class.php:1721
 #, php-format
 msgid "enter the correct amount for the No.%s item"
 msgstr "กรุณาใส่จำนวนถูกต้องในสินค้าเบอร์%s"
 
+#. Kept for backward compatibility.
+msgid "'enter the correct amount for the No.' + (i+1) + ' item'"
+msgstr "'กรุณาใส่จำนวนถูกต้องในสินค้าเบอร์' + (i+1)"
+
 #: classes/usceshop.class.php:1674 classes/usceshop.class.php:1741
 #, php-format
 msgid "This article is limited by %1$s at a time for the No.%2$s item."
 msgstr "รหัสสินค้า%2$sสามารถซื้อได้%1$sชิ้นต่อคน"
 
+#. Kept for backward compatibility.
+msgid ""
+"'This article is limited by '+checknum+' at a time for the No.' + (i+1) + ' "
+"item.'"
+msgstr "'รหัสสินค้า' + (i+1) + 'สามารถซื้อได้' + checknum + 'ชิ้นต่อคน'"
+
 #: classes/usceshop.class.php:1676 classes/usceshop.class.php:1743
 #, php-format
 msgid "Stock of No.%1$s item is remainder %2$s."
 msgstr "สินค้าหมายเลข%1$sเหลือ%2$s"
+
+#. Kept for backward compatibility.
+msgid "'Stock of No.' + (i+1) + ' item is remainder '+checknum+'.'"
+msgstr "'สินค้าหมายเลข' + (i+1) + 'เหลือ' + checknum"
 
 #: classes/usceshop.class.php:1858
 msgid "now loading"
@@ -6241,6 +6263,10 @@ msgstr "อัพเดท"
 msgid "Are you sure of deleting the delivery method %s ?"
 msgstr "ยืนยังว่าลบวิธีการจัดส่งสินค้า「%s」"
 
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting the delivery method ' + delname + ' ?'"
+msgstr "'ยืนยังว่าลบวิธีการจัดส่งสินค้า「' + delname + '」'"
+
 #: includes/admin_delivery.php:392 includes/admin_delivery.php:394
 msgid "Not fixing shipping."
 msgstr "ไม่ FIX ค่าขนส่ง"
@@ -6261,11 +6287,20 @@ msgstr ""
 msgid "Are you sure of deleting shipping [%s]?"
 msgstr "ยืนยังจะลบค่าขนส่ง「%s」"
 
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting shipping [' + delname + ']?'"
+msgstr "'ยืนยังจะลบค่าขนส่ง「' + delname + '」'"
+
 # JavaScript
 #: includes/admin_delivery.php:718
 #, php-format
 msgid "Are you sure of setting shipping to %1$s%2$s for all the prefecture?"
 msgstr "ตั้งค่าค่าขนส่งเป็น %1$s%2$sสำหรับทุกทุกจังหวัด"
+
+#. Kept for backward compatibility.
+msgid ""
+"'Are you sure of setting shiping to %s' + charge + ' for all the prefecture?'"
+msgstr "'ตั้งค่าค่าขนส่งเป็น %s' + charge + 'สำหรับทุกทุกจังหวัด'"
 
 #: includes/admin_delivery.php:906
 #, php-format
@@ -8739,6 +8774,10 @@ msgstr "โหลด"
 msgid "Are you sure of deleting your membership number %s ?"
 msgstr "ยืนยังลบหมายเลขสมาชิก %s ?"
 
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting your membership number ' + member_id + ' ?'"
+msgstr "'ยืนยังลบหมายเลขสมาชิก ' + member_id + ' ?'"
+
 #: includes/memberlist_page.php:395 includes/member_list.php:66
 #: includes/orderlist_page.php:1360 includes/orderlist_page.php:1388
 #: includes/order_edit_form.php:348 includes/order_edit_form.php:377
@@ -9291,14 +9330,30 @@ msgstr "เลือกสินค้าหน่อย"
 msgid "Stock status of items which you have checked will be changed into %1$s. Stock status of each SKU will be all shown as %2$s. Do you agree with this operation?"
 msgstr "ยืนยังว่าแก้ไขข้อมูลสต๊อกเป็น%1$s"
 
+#. Kept for backward compatibility.
+msgid ""
+"'Stock status of items which you have checked will be changed into ' + %s + "
+"' Stock status of each SKU will be all shown as ' + %s + ' Do you agree with "
+"this oparation?'"
+msgstr "'ยืนยังว่าแก้ไขข้อมูลสต๊อกเป็น' + %s"
+
 #: includes/usces_item_master_list.php:73
 #, php-format
 msgid "Are you sure of changing all the items you have checked in to %s ?"
 msgstr "ยืนยังว่าแก้ไขข้อมูลที่เลือกทั้งหมดเป็น「%s」"
 
+#. Kept for backward compatibility.
+msgid ""
+"'Are you sure of changing all the items you have checked in to ' + %s + ' ?'"
+msgstr "'ยืนยังว่าแก้ไขข้อมูลที่เลือกทั้งหมดเป็น「' + %s + '」'"
+
 #: includes/usces_item_master_list.php:76
 msgid "Are you sure of deleting all the items you have checked in bulk?"
 msgstr "ยืนยังว่าลบสินค้าที่เลือกทั้งหมด"
+
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting all the items you have checked in bulk?'"
+msgstr "'ยืนยังว่าลบสินค้าที่เลือกทั้งหมด'"
 
 #: includes/usces_item_master_list.php:205
 #: includes/usces_item_master_list.php:328
@@ -9316,6 +9371,10 @@ msgstr ""
 #, php-format
 msgid "Are you sure of deleting the item, item code %s ?"
 msgstr "ลบสินค้าที่รหัสสินค้า %s"
+
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting the item, item code ' + item_id + ' ?'"
+msgstr "'ลบสินค้าที่รหัสสินค้า ' + item_id"
 
 #: includes/usces_item_master_list.php:278
 #: includes/usces_item_master_upload_register.php:41

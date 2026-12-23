@@ -3974,25 +3974,47 @@ msgstr "请核对数量没问题再输入。"
 msgid "This article is limited by %s at a time."
 msgstr "此商品每次最多可以选择%s个。"
 
+#. Kept for backward compatibility.
+msgid "'This article is limited by '+checknum+' at a time.'"
+msgstr "'此商品每次最多可以选择'+checknum+'个。'"
+
 #: classes/usceshop.class.php:1564
 #, php-format
 msgid "Stock is remainder %s."
 msgstr "此商品库存还有%s个。"
+
+#. Kept for backward compatibility.
+msgid "'Stock is remainder '+checknum+'.'"
+msgstr "'此商品库存还有'+checknum+'个。'"
 
 #: classes/usceshop.class.php:1655 classes/usceshop.class.php:1721
 #, php-format
 msgid "enter the correct amount for the No.%s item"
 msgstr "%s号商品的数量核对没问题再输入。"
 
+#. Kept for backward compatibility.
+msgid "'enter the correct amount for the No.' + (i+1) + ' item'"
+msgstr "(i+1) + '号商品的数量核对没问题再输入。'"
+
 #: classes/usceshop.class.php:1674 classes/usceshop.class.php:1741
 #, php-format
 msgid "This article is limited by %1$s at a time for the No.%2$s item."
 msgstr "%2$s号商品每次最多可以选择%1$s个。"
 
+#. Kept for backward compatibility.
+msgid ""
+"'This article is limited by '+checknum+' at a time for the No.' + (i+1) + ' "
+"item.'"
+msgstr "(i+1) + '号商品每次最多可以选择'+checknum+'个。'"
+
 #: classes/usceshop.class.php:1676 classes/usceshop.class.php:1743
 #, php-format
 msgid "Stock of No.%1$s item is remainder %2$s."
 msgstr "%1$s号商品库存还有%2$s个。"
+
+#. Kept for backward compatibility.
+msgid "'Stock of No.' + (i+1) + ' item is remainder '+checknum+'.'"
+msgstr "(i+1) + '号商品库存还有'+checknum+'个。'"
 
 #: classes/usceshop.class.php:1858
 msgid "now loading"
@@ -6242,6 +6264,10 @@ msgstr "更新"
 msgid "Are you sure of deleting the delivery method %s ?"
 msgstr "送货方法「%s」将被删除。确定吗？"
 
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting the delivery method ' + delname + ' ?'"
+msgstr "'送货方法「'+delname+'」将被删除。确定吗？'"
+
 #: includes/admin_delivery.php:392 includes/admin_delivery.php:394
 msgid "Not fixing shipping."
 msgstr "运送费用不固定"
@@ -6262,21 +6288,38 @@ msgstr ""
 msgid "Are you sure of deleting shipping [%s]?"
 msgstr "删除运送费用「%s」。确定吗？"
 
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting shipping [' + delname + ']?'"
+msgstr "'删除运送费用「'+delname+'」。确定吗？'"
+
 # JavaScript
 #: includes/admin_delivery.php:718
 #, php-format
 msgid "Are you sure of setting shipping to %1$s%2$s for all the prefecture?"
 msgstr "各个省份的运送费用%1$s%2$s一起设定。确定吗？"
 
+#. Kept for backward compatibility.
+msgid ""
+"'Are you sure of setting shiping to %s' + charge + ' for all the prefecture?'"
+msgstr "'各个省份的运送费用%s' + charge + '一起设定。确定吗？'"
+
 #: includes/admin_delivery.php:906
 #, php-format
 msgid "Okay to Delete Delivery Days Setting %s?"
 msgstr "确定删除交货天数「%s」吗?"
 
+#. Kept for backward compatibility.
+msgid "'Okay to Delete Delivery Days Setting ' + delname + '?'"
+msgstr "'确定删除交货天数「' + delname + '」吗?'"
+
 #: includes/admin_delivery.php:937
 #, php-format
 msgid "Okay to Change All Delivery Days to %s?"
 msgstr "交货天数全部更改为 %s 天是吗?"
+
+#. Kept for backward compatibility.
+msgid "'Okay to Change All Delivery Days to ' + days + '?'"
+msgstr "'交货天数全部更改为 ' + days + ' 天是吗?'"
 
 #: includes/admin_delivery.php:1008
 msgid ""
@@ -8743,6 +8786,10 @@ msgstr "下载"
 msgid "Are you sure of deleting your membership number %s ?"
 msgstr "会员号 %s删除。确定吗？"
 
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting your membership number ' + member_id + ' ?'"
+msgstr "'会员号 ' + member_id + '删除。确定吗？'"
+
 #: includes/memberlist_page.php:395 includes/member_list.php:66
 #: includes/orderlist_page.php:1360 includes/orderlist_page.php:1388
 #: includes/order_edit_form.php:348 includes/order_edit_form.php:377
@@ -9296,14 +9343,32 @@ msgstr "没有选择商品。"
 msgid "Stock status of items which you have checked will be changed into %1$s. Stock status of each SKU will be all shown as %2$s. Do you agree with this operation?"
 msgstr "已选择商品的库存情况将更改为「%1$s」。ＳＫＵ的库存情况将全部更改为「%2$s」。确定吗？"
 
+#. Kept for backward compatibility.
+msgid ""
+"'Stock status of items which you have checked will be changed into ' + %s + "
+"' Stock status of each SKU will be all shown as ' + %s + ' Do you agree with "
+"this oparation?'"
+msgstr ""
+"'已选择商品的库存情况将更改为「' + %s + '」。ＳＫＵ的库存情况将全部更改为「' "
+"+ %s + '」。确定吗？'"
+
 #: includes/usces_item_master_list.php:73
 #, php-format
 msgid "Are you sure of changing all the items you have checked in to %s ?"
 msgstr "已选择的商品的显示情况将全部更改为「%s」。确定吗？"
 
+#. Kept for backward compatibility.
+msgid ""
+"'Are you sure of changing all the items you have checked in to ' + %s + ' ?'"
+msgstr "'已选择的商品的显示情况将全部更改为「' + %s + '」。确定吗？'"
+
 #: includes/usces_item_master_list.php:76
 msgid "Are you sure of deleting all the items you have checked in bulk?"
 msgstr "已选择的商品将全部删除。确定吗？"
+
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting all the items you have checked in bulk?'"
+msgstr "'已选择的商品将全部删除。确定吗？'"
 
 #: includes/usces_item_master_list.php:205
 #: includes/usces_item_master_list.php:328
@@ -9321,6 +9386,10 @@ msgstr "上传规定的CSV或EXCEL文件一次性登录商品。<br />选择文�
 #, php-format
 msgid "Are you sure of deleting the item, item code %s ?"
 msgstr "商品编号 %s的商品将被删除。确定吗？"
+
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting the item, item code ' + item_id + ' ?'"
+msgstr "'商品编号 ' + item_id + '的商品将被删除。确定吗？'"
 
 #: includes/usces_item_master_list.php:278
 #: includes/usces_item_master_upload_register.php:41

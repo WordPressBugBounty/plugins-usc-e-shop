@@ -56,7 +56,10 @@ class WlcMemberList {
 		$this->set_column();
 		$this->rows = array();
 
-		$this->maxRow         = $this->listOption['max_row'] ?? 50;
+		$this->maxRow = (int) ( $this->listOption['max_row'] ?? 50 );
+		if ( $this->maxRow < 1 ) {
+			$this->maxRow = 50;
+		}
 		$this->naviMaxButton  = 11;
 		$this->firstPage      = 1;
 		$this->pageLimit      = 'on';
@@ -149,21 +152,30 @@ class WlcMemberList {
 				break;
 
 			case 'collective_rank':
-				check_admin_referer( 'member_list', 'wc_nonce' );
+				if ( ! current_user_can( 'wel_manage_order' ) ) {
+					wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+				}
+				check_admin_referer( 'member_list_post', 'wc_post_nonce' );
 				usces_all_change_member_rank( $this );
 				$this->SearchIn();
 				$res = $this->GetRows();
 				break;
 
 			case 'collective_point':
-				check_admin_referer( 'member_list', 'wc_nonce' );
+				if ( ! current_user_can( 'wel_manage_order' ) ) {
+					wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+				}
+				check_admin_referer( 'member_list_post', 'wc_post_nonce' );
 				usces_all_change_member_point( $this );
 				$this->SearchIn();
 				$res = $this->GetRows();
 				break;
 
 			case 'collective_delete':
-				check_admin_referer( 'member_list', 'wc_nonce' );
+				if ( ! current_user_can( 'wel_manage_order' ) ) {
+					wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+				}
+				check_admin_referer( 'member_list_post', 'wc_post_nonce' );
 				usces_all_delete_member_data( $this );
 				$this->SearchIn();
 				$res = $this->GetRows();
@@ -181,6 +193,7 @@ class WlcMemberList {
 				break;
 		}
 
+		$this->SetTotalRow();
 		$this->SetNavi();
 		$this->SetHeaders();
 
@@ -308,34 +321,35 @@ class WlcMemberList {
 		} elseif ( isset( $_REQUEST['searchIn'] ) ) {
 
 			$this->action                            = 'searchIn';
-			$this->arr_search['member_column'][0]    = ! WCUtils::is_blank( $_REQUEST['search']['member_column'][0] ) ? str_replace( '`', '', $_REQUEST['search']['member_column'][0] ) : '';
-			$this->arr_search['member_column'][1]    = ! WCUtils::is_blank( $_REQUEST['search']['member_column'][1] ) ? str_replace( '`', '', $_REQUEST['search']['member_column'][1] ) : '';
-			$this->arr_search['member_word'][0]      = ! WCUtils::is_blank( $_REQUEST['search']['member_word'][0] ) ? trim( $_REQUEST['search']['member_word'][0] ) : '';
-			$this->arr_search['member_word'][1]      = ! WCUtils::is_blank( $_REQUEST['search']['member_word'][1] ) ? trim( $_REQUEST['search']['member_word'][1] ) : '';
-			$this->arr_search['member_word_term'][0] = isset( $_REQUEST['search']['member_word_term'][0] ) ? $_REQUEST['search']['member_word_term'][0] : 'contain';
-			$this->arr_search['member_word_term'][1] = isset( $_REQUEST['search']['member_word_term'][1] ) ? $_REQUEST['search']['member_word_term'][1] : 'contain';
-			if ( WCUtils::is_blank( $_REQUEST['search']['member_column'][0] ) ) {
+			$search                                  = $this->normalize_arr_search( ( isset( $_REQUEST['search'] ) && is_array( $_REQUEST['search'] ) ) ? wp_unslash( $_REQUEST['search'] ) : array() );
+			$this->arr_search['member_column'][0]    = ! WCUtils::is_blank( $search['member_column'][0] ) ? str_replace( '`', '', $search['member_column'][0] ) : '';
+			$this->arr_search['member_column'][1]    = ! WCUtils::is_blank( $search['member_column'][1] ) ? str_replace( '`', '', $search['member_column'][1] ) : '';
+			$this->arr_search['member_word'][0]      = ! WCUtils::is_blank( $search['member_word'][0] ) ? trim( $search['member_word'][0] ) : '';
+			$this->arr_search['member_word'][1]      = ! WCUtils::is_blank( $search['member_word'][1] ) ? trim( $search['member_word'][1] ) : '';
+			$this->arr_search['member_word_term'][0] = isset( $search['member_word_term'][0] ) ? $search['member_word_term'][0] : 'contain';
+			$this->arr_search['member_word_term'][1] = isset( $search['member_word_term'][1] ) ? $search['member_word_term'][1] : 'contain';
+			if ( WCUtils::is_blank( $search['member_column'][0] ) ) {
 				$this->arr_search['member_column'][1]    = '';
 				$this->arr_search['member_word'][0]      = '';
 				$this->arr_search['member_word'][1]      = '';
 				$this->arr_search['member_word_term'][0] = 'contain';
 				$this->arr_search['member_word_term'][1] = 'contain';
 			}
-			$this->arr_search['member_term']        = $_REQUEST['search']['member_term'];
-			$this->arr_search['order_column'][0]    = ! WCUtils::is_blank( $_REQUEST['search']['order_column'][0] ) ? str_replace( '`', '', $_REQUEST['search']['order_column'][0] ) : '';
-			$this->arr_search['order_column'][1]    = ! WCUtils::is_blank( $_REQUEST['search']['order_column'][1] ) ? str_replace( '`', '', $_REQUEST['search']['order_column'][1] ) : '';
-			$this->arr_search['order_word'][0]      = ! WCUtils::is_blank( $_REQUEST['search']['order_word'][0] ) ? trim( $_REQUEST['search']['order_word'][0] ) : '';
-			$this->arr_search['order_word'][1]      = ! WCUtils::is_blank( $_REQUEST['search']['order_word'][1] ) ? trim( $_REQUEST['search']['order_word'][1] ) : '';
-			$this->arr_search['order_word_term'][0] = isset( $_REQUEST['search']['order_word_term'][0] ) ? $_REQUEST['search']['order_word_term'][0] : 'contain';
-			$this->arr_search['order_word_term'][1] = isset( $_REQUEST['search']['order_word_term'][1] ) ? $_REQUEST['search']['order_word_term'][1] : 'contain';
-			if ( WCUtils::is_blank( $_REQUEST['search']['order_column'][0] ) ) {
+			$this->arr_search['member_term']        = $search['member_term'];
+			$this->arr_search['order_column'][0]    = ! WCUtils::is_blank( $search['order_column'][0] ) ? str_replace( '`', '', $search['order_column'][0] ) : '';
+			$this->arr_search['order_column'][1]    = ! WCUtils::is_blank( $search['order_column'][1] ) ? str_replace( '`', '', $search['order_column'][1] ) : '';
+			$this->arr_search['order_word'][0]      = ! WCUtils::is_blank( $search['order_word'][0] ) ? trim( $search['order_word'][0] ) : '';
+			$this->arr_search['order_word'][1]      = ! WCUtils::is_blank( $search['order_word'][1] ) ? trim( $search['order_word'][1] ) : '';
+			$this->arr_search['order_word_term'][0] = isset( $search['order_word_term'][0] ) ? $search['order_word_term'][0] : 'contain';
+			$this->arr_search['order_word_term'][1] = isset( $search['order_word_term'][1] ) ? $search['order_word_term'][1] : 'contain';
+			if ( WCUtils::is_blank( $search['order_column'][0] ) ) {
 				$this->arr_search['order_column'][1]    = '';
 				$this->arr_search['order_word'][0]      = '';
 				$this->arr_search['order_word'][1]      = '';
 				$this->arr_search['order_word_term'][0] = 'contain';
 				$this->arr_search['order_word_term'][1] = 'contain';
 			}
-			$this->arr_search['order_term'] = $_REQUEST['search']['order_term'];
+			$this->arr_search['order_term'] = $search['order_term'];
 			$this->currentPage              = 1;
 			$this->sortColumn               = ( isset( $this->data_cookie['sortColumn'] ) ) ? $this->data_cookie['sortColumn'] : $this->sortColumn;
 			$this->sortSwitchs              = ( isset( $this->data_cookie['sortSwitchs'] ) ) ? $this->data_cookie['sortSwitchs'] : $this->sortSwitchs;
@@ -404,7 +418,13 @@ class WlcMemberList {
 	 * Validation Search Parameters.
 	 */
 	public function validationSearchParameters() {
-		$this->arr_search = wp_parse_args( (array) $this->arr_search, $this->get_default_arr_search() );
+		$this->arr_search = $this->normalize_arr_search( $this->arr_search );
+		// Keep the page number within range.
+		$this->currentPage = is_scalar( $this->currentPage ) ? (int) $this->currentPage : 1;
+		if ( $this->currentPage < 1 ) {
+			$this->currentPage = 1;
+		}
+		$this->currentPage = min( $this->currentPage, intdiv( PHP_INT_MAX, $this->maxRow ) );
 
 		$default_member_word_term = [ 'contain', 'notcontain', 'equal', 'morethan', 'lessthan' ];
 		$default_order_word_term  = [ 'contain', 'notcontain', 'equal', 'morethan', 'lessthan' ];
@@ -428,10 +448,10 @@ class WlcMemberList {
 			$this->arr_search['member_term'] = $default_member_term[0];
 		}
 
-		if ( ! empty( $this->arr_search['order_column'][0] ) && ! in_array( $this->arr_search['order_column'][0], $default_order_columns ) ) {
+		if ( ! empty( $this->arr_search['order_column'][0] ) && ! in_array( $this->arr_search['order_column'][0], $default_order_columns ) && ! ( 'csod_' === substr( $this->arr_search['order_column'][0], 0, 5 ) && array_key_exists( $this->arr_search['order_column'][0], $this->columns ) ) ) {
 			$this->arr_search['order_column'][0] = $default_order_columns[0];
 		}
-		if ( ! empty( $this->arr_search['order_column'][1] ) && ! in_array( $this->arr_search['order_column'][1], $default_order_columns ) ) {
+		if ( ! empty( $this->arr_search['order_column'][1] ) && ! in_array( $this->arr_search['order_column'][1], $default_order_columns ) && ! ( 'csod_' === substr( $this->arr_search['order_column'][1], 0, 5 ) && array_key_exists( $this->arr_search['order_column'][1], $this->columns ) ) ) {
 			$this->arr_search['order_column'][1] = $default_order_columns[0];
 		}
 
@@ -499,8 +519,8 @@ class WlcMemberList {
 		$sort_column = in_array( $this->sortColumn, array_keys( $this->columns ), true ) ? $this->sortColumn : $init_column;
 		$init_switch = 'DESC';
 		$sort_switch = $this->sortSwitchs[ $sort_column ] ?? $init_switch;
-		$sort_switch = in_array( strtoupper( $sort_switch ), array( 'ASC', 'DESC' ), true ) ? $sort_switch : $init_switch;
-		$order       = ' ORDER BY ' . esc_sql( $sort_column ) . ' ' . esc_sql( $sort_switch );
+		$sort_switch = ( is_string( $sort_switch ) && in_array( strtoupper( $sort_switch ), array( 'ASC', 'DESC' ), true ) ) ? $sort_switch : $init_switch;
+		$order       = ' ORDER BY `' . esc_sql( str_replace( '`', '', $sort_column ) ) . '` ' . esc_sql( $sort_switch );
 		$order       = apply_filters( 'usces_filter_memberlist_sql_order', $order, $sort_column, $sort_switch, $this );
 
 		$query = $wpdb->prepare(
@@ -541,6 +561,11 @@ class WlcMemberList {
 
 		$this->selectedRow = ( $rows && is_array( $rows ) ) ? count( $rows ) : 0;
 		if ( 'on' == $this->pageLimit ) {
+			// Show the last page when the page number is beyond the rows.
+			if ( 0 < $this->selectedRow && $this->startRow >= $this->selectedRow ) {
+				$this->currentPage = (int) ceil( $this->selectedRow / $this->maxRow );
+				$this->startRow    = ( $this->currentPage - 1 ) * $this->maxRow;
+			}
 			$this->rows           = array_slice( $rows, $this->startRow, $this->maxRow );
 			$this->currentPageIds = array();
 			foreach ( $this->rows as $row ) {
@@ -616,7 +641,7 @@ class WlcMemberList {
 			switch ( $this->arr_search['order_word_term'][0] ) {
 				case 'notcontain':
 					$wordterm0 = ' NOT LIKE %s';
-					$word0     = '%' . $this->arr_search['order_word'][0] . '%';
+					$word0     = $this->get_like_word( $this->arr_search['order_word'][0] );
 					break;
 				case 'equal':
 					$wordterm0 = ' = %s';
@@ -633,14 +658,14 @@ class WlcMemberList {
 				case 'contain':
 				default:
 					$wordterm0 = ' LIKE %s';
-					$word0     = '%' . $this->arr_search['order_word'][0] . '%';
+					$word0     = $this->get_like_word( $this->arr_search['order_word'][0] );
 					break;
 			}
 
 			switch ( $this->arr_search['order_word_term'][1] ) {
 				case 'notcontain':
 					$wordterm1 = ' NOT LIKE %s';
-					$word1     = '%' . $this->arr_search['order_word'][1] . '%';
+					$word1     = $this->get_like_word( $this->arr_search['order_word'][1] );
 					break;
 				case 'equal':
 					$wordterm1 = ' = %s';
@@ -657,21 +682,21 @@ class WlcMemberList {
 				case 'contain':
 				default:
 					$wordterm1 = ' LIKE %s';
-					$word1     = '%' . $this->arr_search['order_word'][1] . '%';
+					$word1     = $this->get_like_word( $this->arr_search['order_word'][1] );
 					break;
 			}
 
 			$this->searchWhere .= ' ( ';
 
 			if ( 'csod_' == substr( $this->arr_search['order_column'][0], 0, 5) ) {
-				$this->searchWhere .= $wpdb->prepare( '`p' . esc_sql( $this->arr_search['order_column'][0] ) . '`.meta_value LIKE %s', '%' . $this->arr_search['order_word'][0] . '%' );
+				$this->searchWhere .= $wpdb->prepare( '`p' . esc_sql( $this->arr_search['order_column'][0] ) . '`.meta_value LIKE %s', $this->get_like_word( $this->arr_search['order_word'][0] ) );
 			} else {
 				$this->searchWhere .= '`' . $wpdb->prepare( esc_sql( $this->arr_search['order_column'][0] ) . '`' . $wordterm0, $word0 );
 			}
 			if ( ! empty( $this->arr_search['order_column'][1] ) && ! WCUtils::is_blank( $this->arr_search['order_word'][1] ) ) {
 				$this->searchWhere .= ' ' . $this->arr_search['order_term'] . ' ';
 				if ( 'csod_' == substr( $this->arr_search['order_column'][1], 0, 5 ) ) {
-					$this->searchWhere .= $wpdb->prepare( '`p' . esc_sql( $this->arr_search['order_column'][1] ) . '`.meta_value LIKE %s', '%' . $this->arr_search['order_word'][1] . '%' );
+					$this->searchWhere .= $wpdb->prepare( '`p' . esc_sql( $this->arr_search['order_column'][1] ) . '`.meta_value LIKE %s', $this->get_like_word( $this->arr_search['order_word'][1] ) );
 				} else {
 					$this->searchWhere .= '`' . $wpdb->prepare( esc_sql( $this->arr_search['order_column'][1] ) . '`' . $wordterm1, $word1 );
 				}
@@ -689,7 +714,7 @@ class WlcMemberList {
 						$word0     = (int) $this->arr_search['member_word'][0];
 					} else {
 						$wordterm0 = ' NOT LIKE %s';
-						$word0     = '%' . $this->arr_search['member_word'][0] . '%';
+						$word0     = $this->get_like_word( $this->arr_search['member_word'][0] );
 					}
 					break;
 				case 'equal':
@@ -711,7 +736,7 @@ class WlcMemberList {
 						$word0     = (int) $this->arr_search['member_word'][0];
 					} else {
 						$wordterm0 = ' LIKE %s';
-						$word0     = '%' . $this->arr_search['member_word'][0] . '%';
+						$word0     = $this->get_like_word( $this->arr_search['member_word'][0] );
 					}
 					break;
 			}
@@ -723,7 +748,7 @@ class WlcMemberList {
 						$word1     = (int) $this->arr_search['member_word'][1];
 					} else {
 						$wordterm1 = ' NOT LIKE %s';
-						$word1     = '%' . $this->arr_search['member_word'][1] . '%';
+						$word1     = $this->get_like_word( $this->arr_search['member_word'][1] );
 					}
 					break;
 				case 'equal':
@@ -745,7 +770,7 @@ class WlcMemberList {
 						$word1     = (int) $this->arr_search['member_word'][1];
 					} else {
 						$wordterm1 = ' LIKE %s';
-						$word1     = '%' . $this->arr_search['member_word'][1] . '%';
+						$word1     = $this->get_like_word( $this->arr_search['member_word'][1] );
 					}
 					break;
 			}
@@ -848,7 +873,51 @@ class WlcMemberList {
 	 * Get Cookie.
 	 */
 	public function getCookie() {
-		$this->data_cookie = ( isset( $_COOKIE[ $this->table ] ) ) ? json_decode( str_replace( "\'", "'", str_replace( '\"','"', $_COOKIE[ $this->table ] ) ), true ) : array();
+		$this->data_cookie = ( isset( $_COOKIE[ $this->table ] ) && is_string( $_COOKIE[ $this->table ] ) ) ? json_decode( wp_unslash( $_COOKIE[ $this->table ] ), true ) : array();
+		if ( ! is_array( $this->data_cookie ) ) {
+			$this->data_cookie = array();
+		}
+	}
+
+	/**
+	 * Get the LIKE pattern of a search word.
+	 *
+	 * @param string $word Search word.
+	 * @return string
+	 */
+	public function get_like_word( $word ) {
+		global $wpdb;
+
+		// Escape the special characters of LIKE.
+		return '%' . $wpdb->esc_like( (string) $word ) . '%';
+	}
+
+	/**
+	 * Normalize the search conditions.
+	 *
+	 * @param mixed $arr_search Search conditions.
+	 * @return array
+	 */
+	private function normalize_arr_search( $arr_search ) {
+		$default_arr_search = $this->get_default_arr_search();
+		$arr_search         = wp_parse_args( (array) $arr_search, $default_arr_search );
+		foreach ( array( 'member_column', 'member_word', 'member_word_term', 'order_column', 'order_word', 'order_word_term' ) as $search_key ) {
+			$default_pair = (array) $default_arr_search[ $search_key ];
+			if ( ! is_array( $arr_search[ $search_key ] ) ) {
+				$arr_search[ $search_key ] = $default_pair;
+			}
+			for ( $i = 0; $i < 2; $i++ ) {
+				if ( ! isset( $arr_search[ $search_key ][ $i ] ) || ! is_scalar( $arr_search[ $search_key ][ $i ] ) ) {
+					$arr_search[ $search_key ][ $i ] = $default_pair[ $i ];
+				}
+			}
+		}
+		foreach ( array( 'period', 'member_term', 'order_term' ) as $search_key ) {
+			if ( ! is_scalar( $arr_search[ $search_key ] ) ) {
+				$arr_search[ $search_key ] = $default_arr_search[ $search_key ];
+			}
+		}
+		return $arr_search;
 	}
 
 	/**
@@ -869,12 +938,12 @@ class WlcMemberList {
 				}
 				$url                   = admin_url( 'admin.php?page=usces_memberlist&changeSort=' . $key . '&switch=' . $switch );
 				$nonce_url             = wp_nonce_url( $url, 'member_list', 'wc_nonce' );
-				$this->headers[ $key ] = '<a href="' . esc_url( $nonce_url ) . '"><span class="sortcolumn">' . $value . ' ' . $str . '</span></a>';
+				$this->headers[ $key ] = '<a href="' . esc_url( $nonce_url ) . '"><span class="sortcolumn">' . esc_html( $value ) . ' ' . $str . '</span></a>';
 			} else {
 				$switch                = isset( $this->sortSwitchs[ $key ] ) ? $this->sortSwitchs[ $key ] : 'DESC';
 				$url                   = admin_url( 'admin.php?page=usces_memberlist&changeSort=' . $key . '&switch=' . $switch );
 				$nonce_url             = wp_nonce_url( $url, 'member_list', 'wc_nonce' );
-				$this->headers[ $key ] = '<a href="' . esc_url( $nonce_url ) . '"><span>' . $value . '</span></a>';
+				$this->headers[ $key ] = '<a href="' . esc_url( $nonce_url ) . '"><span>' . esc_html( $value ) . '</span></a>';
 			}
 		}
 	}

@@ -17,22 +17,22 @@ if ( 'new' === $member_action ) {
 	$post_data    = wp_unslash( $_POST );
 	$data         = array(
 		'ID'                => '',
-		'mem_email'         => ( isset( $post_data['member']['email'] ) ) ? $post_data['member']['email'] : '',
-		'mem_pass'          => ( isset( $post_data['member']['password'] ) ) ? $post_data['member']['password'] : '',
-		'mem_status'        => ( isset( $post_data['member']['status'] ) ) ? $post_data['member']['status'] : 0,
+		'mem_email'         => ( isset( $post_data['member']['email'] ) && is_scalar( $post_data['member']['email'] ) ) ? $post_data['member']['email'] : '',
+		'mem_pass'          => ( isset( $post_data['member']['password'] ) && is_scalar( $post_data['member']['password'] ) ) ? $post_data['member']['password'] : '',
+		'mem_status'        => ( isset( $post_data['member']['status'] ) && is_scalar( $post_data['member']['status'] ) ) ? $post_data['member']['status'] : 0,
 		'mem_cookie'        => '',
-		'mem_point'         => ( isset( $post_data['member']['point'] ) ) ? $post_data['member']['point'] : 0,
-		'mem_name1'         => ( isset( $post_data['member']['name1'] ) ) ? $post_data['member']['name1'] : '',
-		'mem_name2'         => ( isset( $post_data['member']['name2'] ) ) ? $post_data['member']['name2'] : '',
-		'mem_name3'         => ( isset( $post_data['member']['name3'] ) ) ? $post_data['member']['name3'] : '',
-		'mem_name4'         => ( isset( $post_data['member']['name4'] ) ) ? $post_data['member']['name4'] : '',
-		'mem_zip'           => ( isset( $post_data['member']['zipcode'] ) ) ? usces_convert_zipcode( $post_data['member']['zipcode'] ) : '',
-		'mem_pref'          => ( isset( $post_data['member']['pref'] ) ) ? $post_data['member']['pref'] : '',
-		'mem_address1'      => ( isset( $post_data['member']['address1'] ) ) ? $post_data['member']['address1'] : '',
-		'mem_address2'      => ( isset( $post_data['member']['address2'] ) ) ? $post_data['member']['address2'] : '',
-		'mem_address3'      => ( isset( $post_data['member']['address3'] ) ) ? $post_data['member']['address3'] : '',
-		'mem_tel'           => ( isset( $post_data['member']['tel'] ) ) ? $post_data['member']['tel'] : '',
-		'mem_fax'           => ( isset( $post_data['member']['fax'] ) ) ? $post_data['member']['fax'] : '',
+		'mem_point'         => ( isset( $post_data['member']['point'] ) && is_scalar( $post_data['member']['point'] ) ) ? $post_data['member']['point'] : 0,
+		'mem_name1'         => ( isset( $post_data['member']['name1'] ) && is_scalar( $post_data['member']['name1'] ) ) ? $post_data['member']['name1'] : '',
+		'mem_name2'         => ( isset( $post_data['member']['name2'] ) && is_scalar( $post_data['member']['name2'] ) ) ? $post_data['member']['name2'] : '',
+		'mem_name3'         => ( isset( $post_data['member']['name3'] ) && is_scalar( $post_data['member']['name3'] ) ) ? $post_data['member']['name3'] : '',
+		'mem_name4'         => ( isset( $post_data['member']['name4'] ) && is_scalar( $post_data['member']['name4'] ) ) ? $post_data['member']['name4'] : '',
+		'mem_zip'           => ( isset( $post_data['member']['zipcode'] ) && is_scalar( $post_data['member']['zipcode'] ) ) ? usces_convert_zipcode( $post_data['member']['zipcode'] ) : '',
+		'mem_pref'          => ( isset( $post_data['member']['pref'] ) && is_scalar( $post_data['member']['pref'] ) ) ? $post_data['member']['pref'] : '',
+		'mem_address1'      => ( isset( $post_data['member']['address1'] ) && is_scalar( $post_data['member']['address1'] ) ) ? $post_data['member']['address1'] : '',
+		'mem_address2'      => ( isset( $post_data['member']['address2'] ) && is_scalar( $post_data['member']['address2'] ) ) ? $post_data['member']['address2'] : '',
+		'mem_address3'      => ( isset( $post_data['member']['address3'] ) && is_scalar( $post_data['member']['address3'] ) ) ? $post_data['member']['address3'] : '',
+		'mem_tel'           => ( isset( $post_data['member']['tel'] ) && is_scalar( $post_data['member']['tel'] ) ) ? $post_data['member']['tel'] : '',
+		'mem_fax'           => ( isset( $post_data['member']['fax'] ) && is_scalar( $post_data['member']['fax'] ) ) ? $post_data['member']['fax'] : '',
 		'mem_delivery_flag' => '',
 		'mem_delivery'      => '',
 		'mem_registered'    => '',
@@ -60,10 +60,11 @@ if ( 'new' === $member_action ) {
 		}
 	}
 	$navibutton = '';
+	$point_org  = $data['mem_point'];
 } else {
 	$page         = 'usces_memberlist';
 	$oa           = 'editpost';
-	$member_id    = wp_unslash( $_REQUEST['member_id'] );
+	$member_id    = ( isset( $_REQUEST['member_id'] ) && is_scalar( $_REQUEST['member_id'] ) ) ? (int) wp_unslash( $_REQUEST['member_id'] ) : 0;
 	$member_metas = $this->get_member_meta( $member_id );
 	if ( ! $member_metas ) {
 		$member_metas = array();
@@ -93,6 +94,51 @@ if ( 'new' === $member_action ) {
 			$admb_meta[ $key ]['data'] = wel_safe_maybe_unserialize( $this->get_member_meta_value( 'admb_' . $key, $member_id ) );
 		}
 	}
+	$point_org = $data['mem_point'];
+
+	// Show the entered values again when the input check failed.
+	if ( 'editpost' === $member_action && ! WCUtils::is_blank( $this->error_message ) ) {
+		$post_data = wp_unslash( $_POST );
+		$post_keys = array(
+			'mem_email'    => 'email',
+			'mem_status'   => 'status',
+			'mem_point'    => 'point',
+			'mem_name1'    => 'name1',
+			'mem_name2'    => 'name2',
+			'mem_name3'    => 'name3',
+			'mem_name4'    => 'name4',
+			'mem_zip'      => 'zipcode',
+			'mem_pref'     => 'pref',
+			'mem_address1' => 'address1',
+			'mem_address2' => 'address2',
+			'mem_address3' => 'address3',
+			'mem_tel'      => 'tel',
+			'mem_fax'      => 'fax',
+			'mem_country'  => 'country',
+		);
+		foreach ( $post_keys as $data_key => $post_key ) {
+			if ( isset( $post_data['member'][ $post_key ] ) && is_scalar( $post_data['member'][ $post_key ] ) ) {
+				$data[ $data_key ] = $post_data['member'][ $post_key ];
+			}
+		}
+		if ( isset( $post_data['member_point_org'] ) && is_scalar( $post_data['member_point_org'] ) ) {
+			$point_org = $post_data['member_point_org'];
+		}
+		if ( is_array( $csmb_meta ) ) {
+			foreach ( array_keys( $csmb_meta ) as $key ) {
+				if ( isset( $post_data['custom_member'][ $key ] ) && ( is_scalar( $post_data['custom_member'][ $key ] ) || ( is_array( $post_data['custom_member'][ $key ] ) && in_array( (int) ( $csmb_meta[ $key ]['means'] ?? 0 ), array( 1, 4 ), true ) ) ) ) {
+					$csmb_meta[ $key ]['data'] = $post_data['custom_member'][ $key ];
+				}
+			}
+		}
+		if ( is_array( $admb_meta ) ) {
+			foreach ( array_keys( $admb_meta ) as $key ) {
+				if ( isset( $post_data['admin_custom_member'][ $key ] ) && ( is_scalar( $post_data['admin_custom_member'][ $key ] ) || ( is_array( $post_data['admin_custom_member'][ $key ] ) && in_array( (int) ( $admb_meta[ $key ]['means'] ?? 0 ), array( 1, 4 ), true ) ) ) ) {
+					$admb_meta[ $key ]['data'] = $post_data['admin_custom_member'][ $key ];
+				}
+			}
+		}
+	}
 
 	$exopt = get_option( 'usces_ex', array() );
 	if ( isset( $exopt['system']['datalistup']['memberlist_flag'] ) && $exopt['system']['datalistup']['memberlist_flag'] ) {
@@ -118,7 +164,7 @@ $curent_url = urlencode( esc_url( USCES_ADMIN_URL . '?' . $_SERVER['QUERY_STRING
 jQuery(document).ready(function($) {
 	// load show nav prev, next link.
 	var sub_uri_link = '<?php echo esc_url_raw( USCES_ADMIN_URL . '?page=usces_memberlist&member_action=edit&wc_nonce=' . wp_create_nonce( 'member_list' ) . '&member_id=' ); ?>';
-	welPageNav.checkShowNextprevPage( 'wel_member_current_page_ids', sub_uri_link, <?php echo esc_attr( $member_id ); ?> );
+	welPageNav.checkShowNextprevPage( 'wel_member_current_page_ids', sub_uri_link, <?php echo (int) $member_id; ?> );
 });
 function addComma(str) {
 	cnt = 0;
@@ -163,7 +209,7 @@ if ( $navibutton ) {
 <?php if ( 'new' === $member_action ) : ?>
 		<tr>
 			<td class="label"><?php esc_html_e( 'password', 'usces' ); ?></td>
-			<td><input name="member[password]" type="text" class="text" value="<?php echo esc_attr( $data['mem_pass'] ); ?>" autocomplete="off" /></td>
+			<td><input name="member[password]" type="password" class="text" value="" autocomplete="new-password" /></td>
 		</tr>
 <?php endif; ?>
 <?php
@@ -185,6 +231,9 @@ usces_admin_custom_field_input( $admb_meta, 'admin_member', 'fax_after' );
 <?php foreach ( (array) $this->member_status as $rk => $rv ) : ?>
 	<option value="<?php echo esc_attr( $rk ); ?>"<?php selected( $data['mem_status'], $rk ); ?>><?php echo esc_html( $rv ); ?></option>
 <?php endforeach; ?>
+<?php if ( is_scalar( $data['mem_status'] ) && '' !== (string) $data['mem_status'] && ! array_key_exists( $data['mem_status'], (array) $this->member_status ) ) : ?>
+	<option value="<?php echo esc_attr( $data['mem_status'] ); ?>" selected="selected"><?php echo esc_html( $data['mem_status'] ); ?></option>
+<?php endif; ?>
 </select></td>
 </tr>
 <?php if ( usces_is_membersystem_point() ) : ?>
@@ -202,6 +251,7 @@ usces_admin_custom_field_input( $admb_meta, 'admin_member', 'fax_after' );
 <?php if ( ! usces_is_membersystem_point() ) : ?>
 <input name="member[point]" type="hidden" value="<?php echo esc_attr( $data['mem_point'] ); ?>" />
 <?php endif; ?>
+<input name="member_point_org" type="hidden" value="<?php echo esc_attr( $point_org ); ?>" />
 </div>
 <div id="member_history">
 <table>

@@ -230,8 +230,8 @@ jQuery(document).ready(function($){
 		<?php elseif( $key == 'name' ): ?>
 		<td>
 		<?php
-			$names = explode(' ', $value);
-			usces_localized_name( esc_html($names[0]), esc_html($names[1]));
+			$names = explode(' ', $value, 2);
+			usces_localized_name( esc_html($names[0]), esc_html( isset( $names[1] ) ? $names[1] : '' ));
 		?>
 		</td>
 		<?php elseif( $key == 'address' ):
@@ -247,7 +247,7 @@ jQuery(document).ready(function($){
 <?php endforeach; ?>
 
 <?php if ( $member_list_delete_link ) : ?>
-	<td><a href="<?php echo esc_url( USCES_ADMIN_URL ); ?>?page=usces_memberlist&member_action=delete&member_id=<?php echo esc_html( $array['ID'] ); ?>&wc_nonce=<?php echo esc_attr( wp_create_nonce( 'delete_member' ) ); ?>" onclick="return deleteconfirm('<?php echo esc_js( $array['ID'] ); ?>');"><span style="color:#FF0000; font-size:9px;"><?php esc_html_e( 'Delete', 'usces' ); ?></span></a></td>
+	<td><a href="<?php echo esc_url( USCES_ADMIN_URL ); ?>?page=usces_memberlist&member_action=delete&member_id=<?php echo esc_html( $array['ID'] ); ?>&wc_nonce=<?php echo esc_attr( wp_create_nonce( 'delete_member_' . (int) $array['ID'] ) ); ?>" onclick="return deleteconfirm('<?php echo esc_js( $array['ID'] ); ?>');"><span style="color:#FF0000; font-size:9px;"><?php esc_html_e( 'Delete', 'usces' ); ?></span></a></td>
 <?php endif; ?>
 
 </tr>

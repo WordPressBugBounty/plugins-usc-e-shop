@@ -3,7 +3,7 @@ msgstr ""
 "Project-Id-Version: Welcart e-Commerce\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/usc-e-shop\n"
 "POT-Creation-Date: 2020-10-19T15:20:12+09:00\n"
-"PO-Revision-Date: 2026-12-16 17:54+0900\n"
+"PO-Revision-Date: 2026-12-23 11:14+0900\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: ja\n"
@@ -4011,25 +4011,45 @@ msgstr "数量を正しく入力してください。"
 msgid "This article is limited by %s at a time."
 msgstr "この商品は一度に%sまでの数量制限があります。"
 
+#. Kept for backward compatibility.
+msgid "'This article is limited by '+checknum+' at a time.'"
+msgstr "'この商品は一度に'+checknum+'までの数量制限があります。'"
+
 #: classes/usceshop.class.php:1564
 #, php-format
 msgid "Stock is remainder %s."
 msgstr "この商品の在庫は残り%sです。"
+
+#. Kept for backward compatibility.
+msgid "'Stock is remainder '+checknum+'.'"
+msgstr "'この商品の在庫は残り'+checknum+'です。'"
 
 #: classes/usceshop.class.php:1655 classes/usceshop.class.php:1721
 #, php-format
 msgid "enter the correct amount for the No.%s item"
 msgstr "%s番の商品の数量を正しく入力してください。"
 
+#. Kept for backward compatibility.
+msgid "'enter the correct amount for the No.' + (i+1) + ' item'"
+msgstr "(i+1) + '番の商品の数量を正しく入力してください。'"
+
 #: classes/usceshop.class.php:1674 classes/usceshop.class.php:1741
 #, php-format
 msgid "This article is limited by %1$s at a time for the No.%2$s item."
 msgstr "%2$s番の商品は一度に%1$sまでの数量制限があります。"
 
+#. Kept for backward compatibility.
+msgid "'This article is limited by '+checknum+' at a time for the No.' + (i+1) + ' item.'"
+msgstr "(i+1) + '番の商品は一度に'+checknum+'までの数量制限があります。'"
+
 #: classes/usceshop.class.php:1676 classes/usceshop.class.php:1743
 #, php-format
 msgid "Stock of No.%1$s item is remainder %2$s."
 msgstr "%1$s番の商品の在庫は残り%2$sです。"
+
+#. Kept for backward compatibility.
+msgid "'Stock of No.' + (i+1) + ' item is remainder '+checknum+'.'"
+msgstr "(i+1) + '番の商品の在庫は残り'+checknum+'です。'"
 
 #: classes/usceshop.class.php:1858
 msgid "now loading"
@@ -4898,6 +4918,10 @@ msgstr "決済モジュールの値を入力してください。"
 #: functions/admin_func.php:299
 msgid "The same payment method name exists."
 msgstr "同じ支払方法名が存在します。"
+
+#: functions/admin_func.php:350
+msgid "The payment method name cannot contain a backslash."
+msgstr "支払方法名に半角のバックスラッシュ（円記号）は使えません。"
 
 #: functions/admin_func.php:302 includes/order_edit_form.php:501
 msgid "Please enter a numeric value."
@@ -6269,6 +6293,10 @@ msgstr "更新"
 msgid "Are you sure of deleting the delivery method %s ?"
 msgstr "配送方法「%s」を削除します。よろしいですか ?"
 
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting the delivery method ' + delname + ' ?'"
+msgstr "'配送方法「'+delname+'」を削除します。よろしいですか ?'"
+
 #: includes/admin_delivery.php:392 includes/admin_delivery.php:394
 msgid "Not fixing shipping."
 msgstr "送料を固定しない"
@@ -6289,21 +6317,37 @@ msgstr "データに不備があります。"
 msgid "Are you sure of deleting shipping [%s]?"
 msgstr "送料「%s」を削除します。よろしいですか ?"
 
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting shipping [' + delname + ']?'"
+msgstr "'送料「'+delname+'」を削除します。よろしいですか ?'"
+
 # JavaScript
 #: includes/admin_delivery.php:718
 #, php-format
 msgid "Are you sure of setting shipping to %1$s%2$s for all the prefecture?"
 msgstr "各都道府県の送料を%1$s%2$sに一括設定します。よろしいですか ?"
 
+#. Kept for backward compatibility.
+msgid "'Are you sure of setting shiping to %s' + charge + ' for all the prefecture?'"
+msgstr "'各都道府県の送料を%s' + charge + 'に一括設定します。よろしいですか ?'"
+
 #: includes/admin_delivery.php:906
 #, php-format
 msgid "Okay to Delete Delivery Days Setting %s?"
 msgstr "配達日数設定「%s」を削除してもよろしいですか ?"
 
+#. Kept for backward compatibility.
+msgid "'Okay to Delete Delivery Days Setting ' + delname + '?'"
+msgstr "'配達日数設定「' + delname + '」を削除してもよろしいですか ?'"
+
 #: includes/admin_delivery.php:937
 #, php-format
 msgid "Okay to Change All Delivery Days to %s?"
 msgstr "配達日数を全て %s 日に変更してもよろしいですか ?"
+
+#. Kept for backward compatibility.
+msgid "'Okay to Change All Delivery Days to ' + days + '?'"
+msgstr "'配達日数を全て ' + days + ' 日に変更してもよろしいですか ?'"
 
 #: includes/admin_delivery.php:1008
 msgid "* It is necessary to perform the delivery setting before than the item registration."
@@ -8655,6 +8699,10 @@ msgstr "ダウンロード"
 msgid "Are you sure of deleting your membership number %s ?"
 msgstr "会員No %s を削除します。よろしいですか ?"
 
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting your membership number ' + member_id + ' ?'"
+msgstr "'会員No ' + member_id + 'を削除します。よろしいですか ?'"
+
 #: includes/memberlist_page.php:395 includes/member_list.php:66
 #: includes/orderlist_page.php:1360 includes/orderlist_page.php:1388
 #: includes/order_edit_form.php:348 includes/order_edit_form.php:377
@@ -8667,6 +8715,14 @@ msgstr "閉じる"
 #, php-format
 msgid "%1$s which you have checked will be changed in to %2$s. %3$sDo you agree?"
 msgstr "チェックされた項目の%1$sを「%2$s」に変更します。%3$sよろしいですか ?"
+
+#. Kept for backward compatibility.
+msgid "%s + ' which you have checked will be changed in to ' + %s + '. %sDo you agree?'"
+msgstr "'チェックされた項目の' + %s + 'を「' + %s + '」に変更します。%sよろしいですか ?'"
+
+#. Kept for backward compatibility.
+msgid "%s + ' which you have cheked will be changed in to ' + %s + '. %sDo you agree?'"
+msgstr "'チェックされた項目の' + %s + 'を「' + %s + '」に変更します。%sよろしいですか ?'"
 
 #: includes/memberlist_page.php:612 includes/orderlist_page.php:1246
 #: includes/order_list.php:116
@@ -9190,14 +9246,26 @@ msgstr "商品が選択されていません。"
 msgid "Stock status of items which you have checked will be changed into %1$s. Stock status of each SKU will be all shown as %2$s. Do you agree with this operation?"
 msgstr "チェックされた商品の在庫状況を「%1$s」に変更します。SKU ごとの在庫状態がすべて「%2$s」となります。よろしいですか ?"
 
+#. Kept for backward compatibility.
+msgid "'Stock status of items which you have checked will be changed into ' + %s + ' Stock status of each SKU will be all shown as ' + %s + ' Do you agree with this oparation?'"
+msgstr "'チェックされた商品の在庫状況を「' + %s + '」に変更します。SKU ごとの在庫状態がすべて「' + %s + '」となります。よろしいですか ?'"
+
 #: includes/usces_item_master_list.php:73
 #, php-format
 msgid "Are you sure of changing all the items you have checked in to %s ?"
 msgstr "チェックされた商品の表示状況を、すべて「%s」に変更します。よろしいですか ?"
 
+#. Kept for backward compatibility.
+msgid "'Are you sure of changing all the items you have checked in to ' + %s + ' ?'"
+msgstr "'チェックされた商品の表示状況を、すべて「' + %s + '」に変更します。よろしいですか ?'"
+
 #: includes/usces_item_master_list.php:76
 msgid "Are you sure of deleting all the items you have checked in bulk?"
 msgstr "チェックされた商品を一括削除します。よろしいですか ?"
+
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting all the items you have checked in bulk?'"
+msgstr "'チェックされた商品を一括削除します。よろしいですか ?'"
 
 #: includes/usces_item_master_list.php:205
 #: includes/usces_item_master_list.php:328
@@ -9213,6 +9281,10 @@ msgstr "規定の CSV ファイルをアップロードして商品の一括登�
 #, php-format
 msgid "Are you sure of deleting the item, item code %s ?"
 msgstr "商品コード %s の商品を削除します。よろしいですか ?"
+
+#. Kept for backward compatibility.
+msgid "'Are you sure of deleting the item, item code ' + item_id + ' ?'"
+msgstr "'商品コード ' + item_id + 'の商品を削除します。よろしいですか ?'"
 
 #: includes/usces_item_master_list.php:278
 #: includes/usces_item_master_upload_register.php:41

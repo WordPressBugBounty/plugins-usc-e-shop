@@ -172,26 +172,36 @@ class ANOTHERLANE_SETTLEMENT {
 	public function settlement_update() {
 		global $usces;
 
-		if ( $this->paymod_id != $_POST['acting'] ) {
+		if ( $this->paymod_id !== $_POST['acting'] ) {
 			return;
 		}
 
 		$this->error_mes = '';
 		$options         = get_option( 'usces', array() );
 		$payment_method  = usces_get_system_option( 'usces_payment_method', 'settlement' );
+		$post_data       = $_POST;
+		$str             = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice          = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
 
 		unset( $options['acting_settings']['anotherlane'] );
-		$options['acting_settings']['anotherlane']['siteid']        = ( isset( $_POST['siteid'] ) ) ? trim( $_POST['siteid'] ) : '';
-		$options['acting_settings']['anotherlane']['sitepass']      = ( isset( $_POST['sitepass'] ) ) ? trim( $_POST['sitepass'] ) : '';
-		$options['acting_settings']['anotherlane']['ope']           = ( isset( $_POST['ope'] ) ) ? $_POST['ope'] : '';
-		$options['acting_settings']['anotherlane']['quickcharge']   = ( isset( $_POST['quickcharge'] ) ) ? $_POST['quickcharge'] : '';
-		$options['acting_settings']['anotherlane']['card_activate'] = ( isset( $_POST['card_activate'] ) ) ? $_POST['card_activate'] : 'off';
+		$options['acting_settings']['anotherlane']['siteid']        = trim( $str( 'siteid' ) );
+		$options['acting_settings']['anotherlane']['sitepass']      = trim( $str( 'sitepass' ) );
+		$options['acting_settings']['anotherlane']['ope']           = $choice( 'ope', array( 'test', 'public' ), '' );
+		$options['acting_settings']['anotherlane']['quickcharge']   = $choice( 'quickcharge', array( 'on', 'off' ), '' );
+		$options['acting_settings']['anotherlane']['card_activate'] = $choice( 'card_activate', array( 'on', 'off' ), 'off' );
 
 		if ( 'on' == $options['acting_settings']['anotherlane']['card_activate'] ) {
-			if ( WCUtils::is_blank( $_POST['siteid'] ) ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['anotherlane']['siteid'] ) ) {
 				$this->error_mes .= '※サイトIDを入力してください<br />';
 			}
-			if ( WCUtils::is_blank( $_POST['sitepass'] ) ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['anotherlane']['sitepass'] ) ) {
 				$this->error_mes .= '※サイトパスワードを入力してください<br />';
 			}
 			if ( WCUtils::is_blank( $options['acting_settings']['anotherlane']['ope'] ) ) {
@@ -304,7 +314,7 @@ class ANOTHERLANE_SETTLEMENT {
 				<tr id="ex_siteid_anotherlane" class="explanation"><td colspan="2">契約時に<?php echo esc_html( $this->acting_name ); ?>から発行されるID（半角数字）</td></tr>
 				<tr>
 					<th><a class="explanation-label" id="label_ex_sitepass_anotherlane">サイトパスワード</a></th>
-					<td><input name="sitepass" type="text" id="sitepass_anotherlane" value="<?php echo esc_html( isset( $acting_opts['sitepass'] ) ? $acting_opts['sitepass'] : '' ); ?>" class="regular-text" maxlength="8" /></td>
+					<td><input name="sitepass" type="password" autocomplete="new-password" id="sitepass_anotherlane" value="<?php echo esc_html( isset( $acting_opts['sitepass'] ) ? $acting_opts['sitepass'] : '' ); ?>" class="regular-text" maxlength="8" /></td>
 				</tr>
 				<tr id="ex_sitepass_anotherlane" class="explanation"><td colspan="2">契約時に<?php echo esc_html( $this->acting_name ); ?>から発行されるパスワード（半角英数字）</td></tr>
 				<tr>

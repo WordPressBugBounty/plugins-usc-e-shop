@@ -167,7 +167,7 @@ function usces_action_ogp_meta() {
  * wp_head
  */
 function usces_action_structured_data_json() {
-	global $post, $usces;
+	global $post, $usces, $usces_settings;
 
 	if ( 0 === USCES_STRUCTURED_DATA_PRODUCT::$opts['status'] || empty( $post ) ) {
 		return;
@@ -224,7 +224,7 @@ function usces_action_structured_data_json() {
 	if ( empty( $target_sku ) ) {
 		return;
 	}
-	$target_sku['availability'] = $usces->is_item_zaiko( $post->ID, $sku['code'] ) ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut';
+	$target_sku['availability'] = $usces->is_item_zaiko( $post->ID, $target_sku['code'] ) ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut';
 
 	$url         = get_the_permalink();
 	$image       = usces_the_itemImageURL( 0, 'return' );
@@ -251,7 +251,7 @@ function usces_action_structured_data_json() {
 			'availability'  => $target_sku['availability'],
 		],
 	);
-	$script = json_encode( apply_filters( 'usces_filter_structured_data', $data, $post ) );
+	$script = json_encode( apply_filters( 'usces_filter_structured_data', $data, $post ), JSON_HEX_TAG );
 
 	echo "\n" . '<script type="application/ld+json">' . $script . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-LD encoded by json_encode(), which escapes slashes.
 }
@@ -1411,7 +1411,7 @@ function usces_register_order_memo( $args ) {
 	global $usces;
 	extract( $args );
 
-	if ( isset( $_POST['order_memo'] ) && $order_id ) {
+	if ( isset( $_POST['order_memo'] ) && $order_id && current_user_can( 'wel_manage_order' ) ) {
 		$usces->set_order_meta_value( 'order_memo', $_POST['order_memo'], $order_id );
 	}
 }
@@ -1498,7 +1498,7 @@ function usces_admin_enqueue_scripts( $hook_suffix ) {
 	) {
 		$ui        = $wp_scripts->query( 'jquery-ui-core' );
 		$ui_themes = apply_filters( 'usces_filter_jquery_ui_themes_welcart', 'smoothness' );
-		wp_enqueue_style( 'jquery-ui-welcart', "//code.jquery.com/ui/{$ui->ver}/themes/{$ui_themes}/jquery-ui.css" ); // phpcs:ignore PluginCheck.CodeAnalysis.EnqueuedResourceOffloading.OffloadedContent -- WordPress does not ship the jQuery UI theme CSS, so the theme matching the bundled jQuery UI version is loaded from the jQuery CDN.
+		wp_enqueue_style( 'jquery-ui-welcart', "https://code.jquery.com/ui/{$ui->ver}/themes/{$ui_themes}/jquery-ui.css" ); // phpcs:ignore PluginCheck.CodeAnalysis.EnqueuedResourceOffloading.OffloadedContent -- WordPress does not ship the jQuery UI theme CSS, so the theme matching the bundled jQuery UI version is loaded from the jQuery CDN.
 	}
 	if ( 'welcart-management_page_usces_memberlist' == $hook_suffix
 		|| 'toplevel_page_usces_orderlist' == $hook_suffix
@@ -1532,7 +1532,7 @@ function usces_admin_enqueue_scripts( $hook_suffix ) {
 	$l10n .= "\t'requestFile': \"" . site_url() . "/wp-admin/admin-ajax.php\",\n";
 	$l10n .= "\t'USCES_PLUGIN_URL': \"" . USCES_PLUGIN_URL . "\",\n";
 	$l10n .= "\t'version': \"" . USCES_VERSION . "\",\n";
-	$l10n .= "\t'locale': '" . get_locale() . "',\n";
+	$l10n .= "\t'locale': '" . esc_js( get_locale() ) . "',\n";
 	$l10n .= "\t'cart_number': \"" . get_option( 'usces_cart_number' ) . "\",\n";
 	$l10n .= "\t'purchase_limit': \"" . esc_js( $usces->options['purchase_limit'] ) . "\",\n";
 	$l10n .= "\t'point_rate': \"" . esc_js( $usces->options['point_rate'] ) . "\",\n";
@@ -1866,15 +1866,16 @@ function usces_ssl_charm() {
  * @return array
  */
 function usces_ob_rewrite( $buffer ) {
-	$pattern     = array(
+	$ssl_url_admin = str_replace( array( '\\', '$' ), array( '\\\\', '\\$' ), esc_url( USCES_SSL_URL_ADMIN ) );
+	$pattern       = array(
 		'|(<[^<]*)href=\"' . get_option( 'siteurl' ) . '([^>]*)\.css([^>]*>)|',
 		'|(<[^<]*)src=\"' . get_option( 'siteurl' ) . '([^>]*>)|',
 	);
-	$replacement = array(
-		'${1}href="' . USCES_SSL_URL_ADMIN . '${2}.css${3}',
-		'${1}src="' . USCES_SSL_URL_ADMIN . '${2}',
+	$replacement   = array(
+		'${1}href="' . $ssl_url_admin . '${2}.css${3}',
+		'${1}src="' . $ssl_url_admin . '${2}',
 	);
-	$buffer      = preg_replace( $pattern, $replacement, $buffer );
+	$buffer        = preg_replace( $pattern, $replacement, $buffer );
 	return $buffer;
 }
 
@@ -2037,6 +2038,7 @@ function usces_admin_member_list_hook() {
 	if ( ! isset( $_POST['member_list_options_apply'] ) ) {
 		return;
 	}
+	check_admin_referer( 'screen-options-nonce', 'screenoptionnonce' );
 
 	$list_option = get_option( 'usces_memberlist_option', array() );
 	foreach ( (array) $list_option['view_column'] as $key => $value ) {
@@ -2046,7 +2048,7 @@ function usces_admin_member_list_hook() {
 			$list_option['view_column'][ $key ] = 0;
 		}
 	}
-	$list_option['max_row'] = (int) $_POST['member_list_per_page'];
+	$list_option['max_row'] = min( 999, max( 1, (int) $_POST['member_list_per_page'] ) );
 
 	update_option( 'usces_memberlist_option', $list_option );
 }
@@ -2062,6 +2064,7 @@ function usces_admin_order_list_hook( $hook ) {
 	if ( ! isset( $_POST['order_list_options_apply'] ) ) {
 		return;
 	}
+	check_admin_referer( 'screen-options-nonce', 'screenoptionnonce' );
 
 	$list_option = get_option( 'usces_orderlist_option', array() );
 	foreach ( (array) $list_option['view_column'] as $key => $value ) {
@@ -2071,7 +2074,7 @@ function usces_admin_order_list_hook( $hook ) {
 			$list_option['view_column'][ $key ] = 0;
 		}
 	}
-	$list_option['max_row'] = (int) $_POST['order_list_per_page'];
+	$list_option['max_row'] = min( 999, max( 1, (int) $_POST['order_list_per_page'] ) );
 
 	update_option( 'usces_orderlist_option', $list_option );
 }
@@ -2111,7 +2114,7 @@ function usces_memberlist_screen_settings( $screen_settings, $screen ) {
 		}
 
 		$checked          = $list_option['view_column'][ $key ] ? ' checked="checked"' : '';
-		$screen_settings .= '<label><input class="hide-column-tog" name="hide[' . $key . ']" type="checkbox" id="' . $key . '-hide" value="' . esc_attr( $value ) . '"' . $checked . ' />' . esc_html( $value ) . '</label>' . "\n";
+		$screen_settings .= '<label><input class="hide-column-tog" name="hide[' . esc_attr( $key ) . ']" type="checkbox" id="' . esc_attr( $key ) . '-hide" value="' . esc_attr( $value ) . '"' . $checked . ' />' . esc_html( $value ) . '</label>' . "\n";
 	}
 	$screen_settings .= '</fieldset>';
 
@@ -2647,6 +2650,14 @@ function wc_purchase_payment_method_error( $entry ) {
 	if ( ! is_string( $payment_name ) ) {
 		return 'payment';
 	}
+	// WCEX DLSeller sends its own "no payment" name when the cart has nothing to ship and nothing to pay.
+	if ( function_exists( 'dlseller_have_shipped' ) && function_exists( 'dlseller_require_payment' ) && ! dlseller_have_shipped() && ! dlseller_require_payment() ) {
+		$nopayment_name = apply_filters( 'dlseller_filter_nopayment_name', __( 'no payment', 'dlseller' ) );
+		$total_price    = isset( $entry['order']['total_full_price'] ) ? (float) $entry['order']['total_full_price'] : 0.0;
+		if ( $payment_name === $nopayment_name && 0.0 === $total_price ) {
+			return '';
+		}
+	}
 	$payment = usces_get_payments_by_name( $payment_name );
 	if ( null === $payment['id'] || 'deactivate' === $payment['use'] ) {
 		return 'payment';
@@ -2771,6 +2782,60 @@ function wc_purchase_cart_needs_shipping() {
 function wc_purchase_recheck_fail( $reason ) {
 	usces_log( 'purchase entry recheck failed: ' . $reason, 'acting_transaction.log' );
 	wp_safe_redirect( USCES_CART_URL );
+	exit;
+}
+
+/**
+ * Hidden field that carries the fingerprint of the cart and the entry shown on the confirmation page.
+ *
+ * @since 2.13
+ * @return string
+ */
+function usces_confirm_fingerprint_field() {
+	return '<input type="hidden" name="wc_confirm_fp" value="' . esc_attr( USCES_ACTING_RETURN_GUARD::get_session_fingerprint() ) . '" />';
+}
+
+/**
+ * Compare the fingerprint of the confirmation page with the current session.
+ * usces_purchase_check
+ *
+ * A request without the fingerprint ( a purchase form made by an extension or a theme ) is not checked.
+ *
+ * @since 2.13
+ * @param bool $result Result passed down the filter chain.
+ * @return bool
+ */
+function usces_purchase_fingerprint_check( $result ) {
+	global $usces;
+
+	if ( false === $result ) {
+		return $result;
+	}
+	if ( ! isset( $_POST['wc_confirm_fp'] ) || ! is_string( $_POST['wc_confirm_fp'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked by wc_purchase_nonce_check().
+		return $result;
+	}
+	$posted = sanitize_text_field( wp_unslash( $_POST['wc_confirm_fp'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked by wc_purchase_nonce_check().
+	if ( hash_equals( USCES_ACTING_RETURN_GUARD::get_session_fingerprint(), $posted ) ) {
+		return $result;
+	}
+	$entry = $usces->cart->get_entry();
+	USCES_ACTING_RETURN_GUARD::save_amount_log(
+		isset( $entry['order']['payment_name'] ) ? (string) $entry['order']['payment_name'] : '',
+		'CONTENT MISMATCH (confirm page)',
+		'confirm_check'
+	);
+	usces_confirm_changed_redirect();
+	return false;
+}
+
+/**
+ * Go back to the cart page with the message that the purchase information has been updated.
+ *
+ * @since 2.13
+ * @return void
+ */
+function usces_confirm_changed_redirect() {
+	wp_safe_redirect( add_query_arg( 'wc_changed', '1', USCES_CART_URL ) );
 	exit;
 }
 
@@ -3024,7 +3089,7 @@ function print_google_recaptcha_response( $action, $parent_element_id, $form_nam
  * @return void
  */
 function wel_item_upload_ajax() {
-	check_ajax_referer();
+	check_ajax_referer( 'wel_item_upload_ajax' );
 	$_REQUEST['action'] = 'upload_register';
 	usces_item_uploadcsv();
 }
@@ -3134,6 +3199,10 @@ function usces_create_product_type() {
  */
 function wel_execute_release_card_update_lock( $member_action ) {
 	if ( 'editpost' === $member_action ) {
+		$nonce = ( isset( $_POST['wc_nonce'] ) && is_string( $_POST['wc_nonce'] ) ) ? sanitize_text_field( wp_unslash( $_POST['wc_nonce'] ) ) : '';
+		if ( ! wp_verify_nonce( $nonce, 'post_member' ) ) {
+			return;
+		}
 		$flag      = filter_input( INPUT_POST, 'release_card_update_lock', FILTER_DEFAULT );
 		$member_id = filter_input( INPUT_POST, 'member_id', FILTER_VALIDATE_INT );
 		if ( 'release' === $flag && ! empty( $member_id ) ) {
@@ -3195,7 +3264,7 @@ function wel_item_code_exists_ajax() {
 		'message'   => '',
 	);
 
-	if ( ! wp_verify_nonce( $wc_nonce, 'check_item_code' ) ) {
+	if ( ! wp_verify_nonce( $wc_nonce, 'check_item_code' ) || ! current_user_can( 'wel_publish_products' ) ) {
 		wp_send_json( $res );
 	}
 
@@ -3216,7 +3285,7 @@ function wel_credit_security_unlock() {
 	$wc_nonce = filter_input( INPUT_POST, 'wc_nonce' );
 	$res      = array();
 
-	if ( ! wp_verify_nonce( $wc_nonce, 'credit_security_unlock' ) ) {
+	if ( ! wp_verify_nonce( $wc_nonce, 'credit_security_unlock' ) || ! current_user_can( 'wel_manage_setting' ) ) {
 		wp_send_json( $res );
 	}
 

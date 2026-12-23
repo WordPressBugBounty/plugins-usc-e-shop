@@ -965,7 +965,7 @@ class SBPS_MAIN {
 		if ( isset( $payment['settlement'] ) && $this->acting_flg_conv === $payment['settlement'] ) {
 			$acting_opts = $this->get_acting_settings();
 			if ( ! empty( $acting_opts['conv_limit'] ) ) {
-				$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), $acting_opts['conv_limit'] ) . __( ')', 'usces' );
+				$payment_detail = __( '(', 'usces' ) . sprintf( __( 'Payment is valid for %s days from the date of order.', 'usces' ), (int) $acting_opts['conv_limit'] ) . __( ')', 'usces' );
 				$str            = apply_filters( 'usces_filter_sbps_payment_limit_conv', $payment_detail, $acting_opts['conv_limit'] );
 			}
 		}
@@ -1161,8 +1161,8 @@ class SBPS_MAIN {
 
 			$html  = '<form id="purchase_form" name="purchase_form" action="' . $connection['send_url'] . '" method="post" onKeyDown="if (event.keyCode == 13){return false;}" accept-charset="Shift_JIS">
 				<input type="hidden" name="pay_method" value="' . $pay_method . '" />
-				<input type="hidden" name="merchant_id" value="' . $acting_opts['merchant_id'] . '" />
-				<input type="hidden" name="service_id" value="' . $acting_opts['service_id'] . '" />
+				<input type="hidden" name="merchant_id" value="' . esc_attr( $acting_opts['merchant_id'] ) . '" />
+				<input type="hidden" name="service_id" value="' . esc_attr( $acting_opts['service_id'] ) . '" />
 				<input type="hidden" name="cust_code" value="' . $cust_code . '" />
 				<input type="hidden" name="sps_cust_no" value="' . $sps_cust_no . '" />
 				<input type="hidden" name="sps_payment_no" value="' . $sps_payment_no . '" />
@@ -1327,6 +1327,10 @@ class SBPS_MAIN {
 				USCES_ACTING_RETURN_GUARD::save_amount_log( $control_key, 'AMOUNT MISMATCH (cart, order_id)', $this->acting_card );
 				wp_redirect( USCES_CART_URL );
 				exit();
+			}
+			if ( false === USCES_ACTING_RETURN_GUARD::is_content_matched_acting_data( $control_key ) ) {
+				USCES_ACTING_RETURN_GUARD::save_amount_log( $control_key, 'CONTENT MISMATCH (cart, order_id)', $this->acting_card );
+				usces_confirm_changed_redirect();
 			}
 			// 決済金額は送信値を使わず、注文データから算出する.
 			$amount      = usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false );

@@ -159,6 +159,9 @@ if ( 'new' === $order_action ) {
 
 	$order_id = isset( $_REQUEST['order_id'] ) ? (int) wp_kses( wp_unslash( $_REQUEST['order_id'] ), array() ) : 0;
 	$data     = $this->get_order_data( $order_id, 'direct' );
+	if ( empty( $data ) ) {
+		wp_die( esc_html__( 'Data does not exist.', 'usces' ) );
+	}
 
 	$deli            = stripslashes_deep( wel_safe_maybe_unserialize( $data['order_delivery'] ) );
 	$seriarized_cart = stripslashes_deep( wel_safe_maybe_unserialize( $data['order_cart'] ) );
@@ -345,7 +348,7 @@ $action_args      = compact( 'order_action', 'order_id', 'cart' );
 $payments_str = '';
 $payments     = usces_get_system_option( 'usces_payment_method', 'sort' );
 foreach ( (array) $payments as $array ) {
-	$payments_str .= "'" . esc_js( $array['name'] ) . "': '" . esc_js( $array['settlement'] ) . "', ";
+	$payments_str .= wp_json_encode( wel_get_payment_raw_name( $array ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ": '" . esc_js( $array['settlement'] ) . "', ";
 }
 $payments_str .= "'" . __( 'Transfer (prepayment)', 'usces' ) . "': 'transferAdvance', ";
 $payments_str .= "'" . __( 'Transfer (postpay)', 'usces' ) . "': 'transferDeferred', ";
@@ -1425,16 +1428,6 @@ function removeComma(str) {
 	return parseInt(removed);
 }
 
-function pdfWindow( type ) {
-	var wx = 800;
-	var wy = 900;
-	var x = (screen.width- wx) / 2;
-	var y = (screen.height - wy) / 2;
-	x = 0;
-	y = 0;
-	printWin = window.open("<?php echo esc_url_raw( USCES_ADMIN_URL . '?page=usces_orderlist&order_action=pdfout&order_id=' . $order_id ); ?>"+"&type="+type,"sub","left="+x+",top="+y+",width="+wx+",height="+wy+",scrollbars=yes");
-}
-
 function checkNumMinus( argValue ) {
 	if( argValue.match(/[^0-9|^\-|^\.]/g) ) {
 		return false;
@@ -1470,14 +1463,14 @@ function check_usedPoint( usedpoint ) {
 		var tax = parseFloat(document.getElementById("order_tax").value );
 		var tax_target = '<?php echo ( isset( $tax_target ) ? esc_js( $tax_target ) : '' ); ?>';
 		if( mem_point < usedpoint ){
-			alert('<?php esc_html_e( 'You have exceeded the maximum available.', 'usces' ) . ' ' . esc_html_e( 'Max', 'usces' ); ?>' + mem_point + '<?php esc_html_e( 'points', 'usces' ); ?>' );
+			alert('<?php echo esc_html( __( 'You have exceeded the maximum available.', 'usces' ) . ' ' . __( 'Max', 'usces' ) ); ?>' + mem_point + '<?php esc_html_e( 'points', 'usces' ); ?>' );
 			ret = false;
 		}
 		else{
 			if( point_coverage == 1 ){
 				target_full_price = total_items_price + discount + shipping_charge + cod_fee + tax;
 				if( usedpoint > target_full_price ){
-					alert('<?php esc_html_e( 'You have exceeded the maximum available.', 'usces' ) . ' ' . esc_html_e( 'Max', 'usces' ); ?>' + target_full_price + '<?php esc_html_e( 'points', 'usces' ); ?>' );
+					alert('<?php echo esc_html( __( 'You have exceeded the maximum available.', 'usces' ) . ' ' . __( 'Max', 'usces' ) ); ?>' + target_full_price + '<?php esc_html_e( 'points', 'usces' ); ?>' );
 					ret = false;
 				}
 			}
@@ -1487,7 +1480,7 @@ function check_usedPoint( usedpoint ) {
 					target_item_price += tax;
 				}
 				if( usedpoint > target_item_price ){
-					alert('<?php esc_html_e( 'You have exceeded the maximum available.', 'usces' ) . ' ' . esc_html_e( 'Max', 'usces' ); ?>' + target_item_price + '<?php esc_html_e( 'points', 'usces' ); ?>' );
+					alert('<?php echo esc_html( __( 'You have exceeded the maximum available.', 'usces' ) . ' ' . __( 'Max', 'usces' ) ); ?>' + target_item_price + '<?php esc_html_e( 'points', 'usces' ); ?>' );
 					ret = false;
 				}
 			}
@@ -1735,7 +1728,7 @@ $dsp_member_id      = ( ! empty( $data['mem_id'] ) ) ? $data['mem_id'] : '-';
 $hdn_member_id      = ( isset( $data['mem_id'] ) ) ? $data['mem_id'] : '';
 $hdn_getpoint       = ( isset( $data['order_getpoint'] ) ) ? $data['order_getpoint'] : '';
 $hdn_usedpoint      = ( isset( $data['order_usedpoint'] ) ) ? $data['order_usedpoint'] : '';
-$usces_referer      = ( isset( $_REQUEST['usces_referer'] ) ) ? $_REQUEST['usces_referer'] : '';
+$usces_referer      = ( isset( $_REQUEST['usces_referer'] ) && is_string( $_REQUEST['usces_referer'] ) ) ? $_REQUEST['usces_referer'] : '';
 ?>
 <div class="info_head">
 <table>
@@ -1798,9 +1791,10 @@ $usces_referer      = ( isset( $_REQUEST['usces_referer'] ) ) ? $_REQUEST['usces
 							if ( $payment_method ) {
 								foreach ( (array) $payment_method as $payments ) {
 									if ( '' != $payments['name'] ) {
-										$selected = ( isset( $data['order_payment_name'] ) && $payments['name'] === $data['order_payment_name'] ) ? ' selected="selected"' : '';
+										$payment_name = wel_get_payment_raw_name( $payments );
+										$selected     = ( isset( $data['order_payment_name'] ) && $payment_name === $data['order_payment_name'] ) ? ' selected="selected"' : '';
 										?>
-							<option value="<?php echo esc_attr( $payments['name'] ); ?>"<?php echo esc_attr( $selected ); ?>><?php echo esc_attr( $payments['name'] ); ?></option>
+							<option value="<?php echo esc_attr( $payment_name ); ?>"<?php echo esc_attr( $selected ); ?>><?php echo esc_attr( $payment_name ); ?></option>
 										<?php
 									}
 								}
@@ -1817,7 +1811,7 @@ $usces_referer      = ( isset( $_REQUEST['usces_referer'] ) ) ? $_REQUEST['usces
 						<?php
 						foreach ( (array) $this->options['delivery_method'] as $dkey => $delivery ) {
 							$selected = ( $order_delivery_method == $delivery['id'] ) ? ' selected="selected"' : '';
-							echo "\t<option value='" . esc_attr( $delivery['id'] ) . "'{$selected}>" . esc_attr( $delivery['name'] ) . "</option>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $selected is a fixed attribute string.
+							echo "\t<option value='" . esc_attr( $delivery['id'] ) . "'{$selected}>" . esc_html( wel_get_delivery_method_name( $delivery['name'] ) ) . "</option>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $selected is a fixed attribute string.
 						}
 						?>
 						</select>
@@ -2258,7 +2252,7 @@ endif;
 		<label><?php esc_html_e( 'Item Category', 'usces' ); ?></label>
 		<?php
 		$idobj            = get_category_by_slug( 'item' );
-		$dropdown_options = apply_filters( 'usces_filter_ordereditform_dropdown_options', array( 'show_option_none' => __( 'Select a category', 'usces' ), 'name' => 'newitemcategory', 'id' => 'newitemcategory', 'hide_empty' => 1, 'hierarchical' => 1, 'orderby' => 'name', 'child_of' => $idobj->term_id ) );
+		$dropdown_options = apply_filters( 'usces_filter_ordereditform_dropdown_options', array( 'show_option_none' => __( 'Select a category', 'usces' ), 'name' => 'newitemcategory', 'id' => 'newitemcategory', 'hide_empty' => 1, 'hierarchical' => 1, 'orderby' => 'name', 'child_of' => ( $idobj ? $idobj->term_id : 0 ) ) );
 		wp_dropdown_categories( $dropdown_options );
 		?>
 		<br />

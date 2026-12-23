@@ -54,7 +54,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		add_filter( 'wp_default_editor', 'usces_set_rich_editor_default_open_tab' );
 
 		$order_id = isset( $_GET['orderid'] ) ? stripslashes( $_GET['orderid'] ) : 0;
-		$mode_str = isset( $_GET['mode'] ) ? stripslashes( $_GET['mode'] ) : '';
+		$mode_str = ( isset( $_GET['mode'] ) && is_string( $_GET['mode'] ) ) ? preg_replace( '/[^A-Za-z0-9_]/', '', wp_unslash( $_GET['mode'] ) ) : '';
 		$content  = '';
 		wp_editor(
 			$content,
@@ -76,7 +76,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		};
 		window.onload = function() {
 			jQuery("#email_content_response").html('');
-			var modeControl = '<?php echo esc_attr( $mode_str ); ?>';
+			var modeControl = '<?php echo esc_js( $mode_str ); ?>';
 			var order_id = '<?php echo (int) $order_id; ?>';
 			var s = settings;
 			s.data = "action=order_item_ajax&mode=" + modeControl + "&order_id=" + order_id+ '&wc_nonce=' + '<?php echo esc_js( wp_create_nonce( 'order_edit' ) ); ?>';

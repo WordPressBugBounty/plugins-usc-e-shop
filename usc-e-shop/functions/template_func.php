@@ -2175,9 +2175,10 @@ function usces_the_payment_method( $value = '', $out = '' ) {
 			}
 		}
 		if ( '' !== $payment['name'] && 'deactivate' !== $payment['use'] ) {
-			$module = trim( $payment['module'] );
+			$payment_name = wel_get_payment_raw_name( $payment );
+			$module       = trim( $payment['module'] );
 			if ( ! WCUtils::is_blank( $value ) ) {
-				$checked = ( $payment['name'] === $value ) ? ' checked' : '';
+				$checked = ( $payment_name === $value ) ? ' checked' : '';
 			} elseif ( 1 === $payment_ct ) {
 				$checked = ' checked';
 			} else {
@@ -2188,9 +2189,9 @@ function usces_the_payment_method( $value = '', $out = '' ) {
 			$explanation = apply_filters( 'usces_fiter_the_payment_method_explanation', $payment['explanation'], $payment, $value );
 			if ( ( empty( $module ) || ! file_exists( $usces->options['settlement_path'] . $module ) ) && 'acting' === $payment['settlement'] ) {
 				$checked      = '';
-				$payment_row .= '<dt class="payment_' . $id . '"><label for="payment_name_' . $id . '"><input name="offer[payment_name]" id="payment_name_' . $id . '" type="radio" value="' . esc_attr( $payment['name'] ) . '"' . $checked . ' disabled onKeyDown="if (event.keyCode == 13) {return false;}" />' . esc_attr( $payment['name'] ) . '</label> <b>(' . __( 'cannot use this payment method now.', 'usces' ) . ')</b></dt>';
+				$payment_row .= '<dt class="payment_' . $id . '"><label for="payment_name_' . $id . '"><input name="offer[payment_name]" id="payment_name_' . $id . '" type="radio" value="' . esc_attr( $payment_name ) . '"' . $checked . ' disabled onKeyDown="if (event.keyCode == 13) {return false;}" />' . esc_attr( $payment_name ) . '</label> <b>(' . __( 'cannot use this payment method now.', 'usces' ) . ')</b></dt>';
 			} else {
-				$payment_row .= '<dt class="payment_' . $id . '"><label for="payment_name_' . $id . '"><input name="offer[payment_name]" id="payment_name_' . $id . '" type="radio" value="' . esc_attr( $payment['name'] ) . '"' . $checked . ' onKeyDown="if (event.keyCode == 13) {return false;}" />' . esc_attr( $payment['name'] ) . '</label></dt>';
+				$payment_row .= '<dt class="payment_' . $id . '"><label for="payment_name_' . $id . '"><input name="offer[payment_name]" id="payment_name_' . $id . '" type="radio" value="' . esc_attr( $payment_name ) . '"' . $checked . ' onKeyDown="if (event.keyCode == 13) {return false;}" />' . esc_attr( $payment_name ) . '</label></dt>';
 			}
 			if ( ! empty( $explanation ) ) {
 				$explanation = wel_esc_script( $explanation );
@@ -2264,8 +2265,9 @@ function usces_the_delivery_method( $value = '', $out = '' ) {
 		foreach ( (array) $deli_id as $id ) {
 			$index = $usces->get_delivery_method_index( $id );
 			if ( 0 <= $index ) {
+				$id_value = ( null === $id || '' === $id ) ? '' : (int) $id;
 				$selected = ( (string) $id === (string) $value || 1 === $cdeliid ) ? ' selected="selected"' : '';
-				$html    .= "\t<option value=\"{$id}\"{$selected}>" . esc_html( $usces->options['delivery_method'][ $index ]['name'] ) . "</option>\n";
+				$html    .= "\t<option value=\"{$id_value}\"{$selected}>" . esc_html( wel_get_delivery_method_name( $usces->options['delivery_method'][ $index ]['name'] ) ) . "</option>\n";
 			}
 		}
 		$html .= "</select>\n";
@@ -2566,7 +2568,7 @@ function usces_the_member_status( $out = '' ) {
 
 	$usces->get_current_member();
 	$member      = $usces->get_member_info( $usces->current_member['id'] );
-	$status_name = $usces->member_status[ $member['mem_status'] ];
+	$status_name = isset( $member['mem_status'], $usces->member_status[ $member['mem_status'] ] ) ? $usces->member_status[ $member['mem_status'] ] : '';
 
 	if ( 'return' === $out ) {
 		return $status_name;
@@ -2877,7 +2879,14 @@ function usces_get_categories_checkbox( $parent_id ) {
 	$htm        = '';
 	$retcats    = usces_search_categories();
 	$parent_cat = get_category( $parent_id );
-	$categories = get_categories( 'parent=' . $parent_id . '&hide_empty=0&orderby=' . $usces->options['fukugo_category_orderby'] . '&order=' . $usces->options['fukugo_category_order'] );
+	$categories = get_categories(
+		array(
+			'parent'     => $parent_id,
+			'hide_empty' => 0,
+			'orderby'    => is_string( $usces->options['fukugo_category_orderby'] ) ? $usces->options['fukugo_category_orderby'] : 'ID',
+			'order'      => is_string( $usces->options['fukugo_category_order'] ) ? $usces->options['fukugo_category_order'] : 'ASC',
+		)
+	);
 	$htm       .= '<fieldset class="catfield-' . $parent_cat->term_id . '"><legend>' . $parent_cat->cat_name . "</legend><ul>\n";
 	foreach ( $categories as $cat ) {
 		$children = get_categories( 'parent=' . $cat->term_id . '&hide_empty=0' );
@@ -2926,7 +2935,7 @@ function usces_delivery_method_name( $id, $out = '' ) {
 
 	$id = $usces->get_delivery_method_index( $id );
 	if ( $id > -1 ) {
-		$name = $usces->options['delivery_method'][ $id ]['name'];
+		$name = wel_get_delivery_method_name( $usces->options['delivery_method'][ $id ]['name'] );
 	} else {
 		$name = __( 'No preference', 'usces' );
 	}
@@ -3554,7 +3563,7 @@ function usces_admin_custom_field_input( $meta, $custom_field, $position, $out =
 	if ( ! empty( $meta ) && is_array( $meta ) ) {
 		foreach ( $meta as $key => $entry ) {
 			if ( 'order' === $custom_field || $entry['position'] === $position ) {
-				$name      = $entry['name'];
+				$name      = stripslashes( $entry['name'] );
 				$means     = (int) $entry['means'];
 				$essential = (int) $entry['essential'];
 				$value     = '';
@@ -3565,6 +3574,7 @@ function usces_admin_custom_field_input( $meta, $custom_field, $position, $out =
 				}
 				$value = usces_change_line_break( $value );
 				$value = apply_filters( 'usces_filter_admin_custom_field_input_value', $value, $key, $entry, $custom_field );
+				$value = stripslashes( $value );
 				$data  = ( isset( $entry['data'] ) ) ? $entry['data'] : null;
 
 				$html .= '
@@ -3584,7 +3594,7 @@ function usces_admin_custom_field_input( $meta, $custom_field, $position, $out =
 								<option value="#NONE#">' . __( 'Choose', 'usces' ) . '</option>';
 						}
 						foreach ( $selects as $v ) {
-							$selected = ( $data == $v ) ? ' selected' : '';
+							$selected = ( is_array( $data ) ? in_array( $v, $data, true ) : ( $data == $v ) ) ? ' selected' : '';
 							$html    .= '
 								<option value="' . esc_attr( $v ) . '"' . $selected . '>' . esc_html( $v ) . '</option>';
 						}
@@ -3636,9 +3646,9 @@ function usces_admin_custom_field_input( $meta, $custom_field, $position, $out =
 	$html = apply_filters( 'usces_filter_admin_custom_field_input', $html, $meta, $custom_field, $position, $out );
 
 	if ( 'return' === $out ) {
-		return stripslashes( $html );
+		return $html;
 	} else {
-		echo stripslashes( $html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The filtered HTML may contain markup added by customizations.
 	}
 }
 
@@ -4892,11 +4902,12 @@ function usces_agree_member_field( $out = '' ) {
 		$row = '';
 		if ( isset( $usces->options['agree_member'] ) && 'activate' === $usces->options['agree_member'] ) {
 			$row .= '<div class="agree_member_area">';
-			if ( isset( $usces->options['member_page_data']['agree_member_exp'] ) ) {
+			if ( isset( $usces->options['member_page_data']['agree_member_exp'] ) && is_string( $usces->options['member_page_data']['agree_member_exp'] ) ) {
 				$row .= '<div class="at_exp_text">' . stripslashes( nl2br( $usces->options['member_page_data']['agree_member_exp'] ) ) . '</div>';
 			}
 			if ( isset( $usces->options['member_page_data']['agree_member_cont'] ) ) {
-				$row .= '<textarea name="at_cont_text" class="at_cont_text" readonly="readonly">' . $usces->options['member_page_data']['agree_member_cont'] . '</textarea>
+				$agree_member_cont = is_string( $usces->options['member_page_data']['agree_member_cont'] ) ? $usces->options['member_page_data']['agree_member_cont'] : '';
+				$row              .= '<textarea name="at_cont_text" class="at_cont_text" readonly="readonly">' . $agree_member_cont . '</textarea>
 					<div class="at_check_area"><input name="agree_member_check" value="1" id="agree_member_check" class="at_check" type="checkbox"><label for="agree_member_check" style="cursor:pointer;"> ' . __( 'Accept the membership agreement', 'usces' ) . '</label></div>';
 			}
 			$row .= '</div>';

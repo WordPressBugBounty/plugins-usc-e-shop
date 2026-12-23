@@ -406,6 +406,9 @@ for ( $i = 0; $i < $cal12_row; $i++ ) :
 	<th><?php esc_html_e( 'starting time', 'usces' ); ?></th>
 	<td><select name="campaign_schedule[start][year]">
 		<option value="0"<?php selected( $campaign_schedule_start_year, 0 ); ?>></option>
+		<?php if ( 0 !== (int) $campaign_schedule_start_year && (int) $yearstr !== (int) $campaign_schedule_start_year && (int) $yearstr + 1 !== (int) $campaign_schedule_start_year ) : ?>
+		<option value="<?php echo esc_attr( $campaign_schedule_start_year ); ?>" selected="selected"><?php echo esc_html( $campaign_schedule_start_year ); ?></option>
+		<?php endif; ?>
 		<option value="<?php echo esc_attr( $yearstr ); ?>"<?php selected( $campaign_schedule_start_year, $yearstr ); ?>><?php echo esc_html( $yearstr ); ?></option>
 		<option value="<?php echo esc_attr( $yearstr + 1 ); ?>"<?php selected( $campaign_schedule_start_year, ( $yearstr + 1 ) ); ?>><?php echo esc_html( $yearstr + 1 ); ?></option>
 	</select></td>
@@ -441,6 +444,9 @@ for ( $i = 0; $i < $cal12_row; $i++ ) :
 	<th><?php esc_html_e( 'date and time of termination', 'usces' ); ?></th>
 	<td><select name="campaign_schedule[end][year]">
 		<option value="0"<?php selected( $campaign_schedule_end_year, 0 ); ?>></option>
+		<?php if ( 0 !== (int) $campaign_schedule_end_year && (int) $yearstr !== (int) $campaign_schedule_end_year && (int) $yearstr + 1 !== (int) $campaign_schedule_end_year ) : ?>
+		<option value="<?php echo esc_attr( $campaign_schedule_end_year ); ?>" selected="selected"><?php echo esc_html( $campaign_schedule_end_year ); ?></option>
+		<?php endif; ?>
 		<option value="<?php echo esc_attr( $yearstr ); ?>"<?php selected( $campaign_schedule_end_year, $yearstr ); ?>><?php echo esc_html( $yearstr ); ?></option>
 		<option value="<?php echo esc_attr( $yearstr + 1 ); ?>"<?php selected( $campaign_schedule_end_year, ( $yearstr + 1 ) ); ?>><?php echo esc_html( $yearstr + 1 ); ?></option>
 	</select></td>

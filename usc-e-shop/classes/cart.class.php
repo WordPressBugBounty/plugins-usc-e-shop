@@ -110,6 +110,10 @@ class usces_cart {
 
 		$serial_option = apply_filters( 'usces_filter_upcart_serial_option', false );
 
+		if ( ! $serial_option && ! $this->is_upcart_form_current( $keys ) ) {
+			return str_replace( '\n', '<br />', __( 'Purchase information has been updated. Please repeat the procedure.\n\nPlease do not open and work more than one tab (window).\n', 'usces' ) );
+		}
+
 		$index = 0;
 		foreach ( $_POST['quant'] as $vs ) {
 
@@ -188,6 +192,93 @@ class usces_cart {
 		do_action( 'usces_action_after_upCart' );
 
 		return false;
+	}
+
+	/**
+	 * Whether the posted cart rows match the cart rows in the session.
+	 *
+	 * The posted rows are walked in the same way as upCart(), and each row is
+	 * compared with the session row of the same index.
+	 *
+	 * @param array $keys Serial keys of the cart in the session.
+	 * @return bool
+	 */
+	private function is_upcart_form_current( $keys ) {
+		global $usces;
+
+		$index = 0;
+		foreach ( $_POST['quant'] as $vs ) {
+
+			if ( ! is_array( $vs ) ) {
+				break;
+			}
+
+			if ( ! isset( $_POST['quant'][ $index ] ) ) {
+				continue;
+			}
+
+			if ( empty( $vs ) ) {
+				return false;
+			}
+			$ids     = array_keys( $vs );
+			$post_id = $ids[0];
+			if ( ! is_array( $vs[ $post_id ] ) || empty( $vs[ $post_id ] ) ) {
+				return false;
+			}
+			$skus = array_keys( $vs[ $post_id ] );
+			$sku  = $skus[0];
+
+			$item_skus = $usces->get_skus( $post_id, 'code' );
+			if ( ! $item_skus || ! isset( $item_skus[ urldecode( $sku ) ] ) ) {
+				continue;
+			}
+
+			if ( ! isset( $keys[ $index ] ) ) {
+				return false;
+			}
+			$row = $this->key_unserialize( $keys[ $index ] );
+			if ( false === $row ) {
+				return false;
+			}
+			if ( (int) $row['post_id'] !== (int) $post_id || (string) $row['sku'] !== (string) $sku ) {
+				return false;
+			}
+
+			if ( isset( $_POST['itemOption'][ $index ][ $post_id ][ $sku ] ) && is_array( $_POST['itemOption'][ $index ][ $post_id ][ $sku ] ) ) {
+				$row_options = is_array( $row['options'] ) ? $row['options'] : array();
+				foreach ( $_POST['itemOption'][ $index ][ $post_id ][ $sku ] as $key => $value ) {
+					if ( ! array_key_exists( $key, $row_options ) ) {
+						return false;
+					}
+					$current = $row_options[ $key ];
+					if ( is_array( $value ) || is_array( $current ) ) {
+						if ( ! is_array( $value ) || ! is_array( $current ) ) {
+							return false;
+						}
+						$posted_values  = array_values( $value );
+						$current_values = array_values( $current );
+						foreach ( array_merge( $posted_values, $current_values ) as $v ) {
+							if ( ! is_scalar( $v ) ) {
+								return false;
+							}
+						}
+						$posted_values  = array_map( 'strval', $posted_values );
+						$current_values = array_map( 'strval', $current_values );
+						sort( $posted_values, SORT_STRING );
+						sort( $current_values, SORT_STRING );
+						if ( $posted_values !== $current_values ) {
+							return false;
+						}
+					} elseif ( ! is_scalar( $current ) || (string) $value !== (string) $current ) {
+						return false;
+					}
+				}
+			}
+
+			++$index;
+		}
+
+		return true;
 	}
 
 	/**
@@ -652,6 +743,142 @@ class usces_cart {
 		if ( isset( $_POST['delivery']['delivery_flag'] ) && 0 === (int) $_POST['delivery']['delivery_flag'] ) {
 			$this->set_custom_customer_delivery();
 		}
+	}
+
+	/**
+	 * Use the customer information as the shipping address
+	 * when the delivery page did not send delivery_flag.
+	 *
+	 * Called from usc_e_shop::confirm() only, right after entry(), so that
+	 * a purchase request that skips the confirm page is still rejected by
+	 * wc_purchase_entry_recheck().
+	 *
+	 * - The page sent delivery_flag: nothing to do (entry() handled it).
+	 * - The session says 1 or 2: nothing to do (another address / multiple destinations).
+	 * - The cart needs no shipping: nothing to do (e.g. WCEX DLSeller data / service only).
+	 * - The session says 0: copy, as "same as customer information" does.
+	 * - No flag anywhere and no address at all: copy, and remember 0.
+	 * - No flag anywhere but an address exists: nothing to do (keep the address the buyer entered).
+	 *
+	 * @since 2.12.12
+	 * @return bool True when the customer information was copied.
+	 */
+	public function fill_delivery_with_customer() {
+		if ( isset( $_POST['delivery']['delivery_flag'] ) ) {
+			return false;
+		}
+
+		$has_session_flag = isset( $_SESSION['usces_entry']['delivery']['delivery_flag'] ) && ! WCUtils::is_blank( $_SESSION['usces_entry']['delivery']['delivery_flag'] );
+		if ( $has_session_flag && 0 !== (int) $_SESSION['usces_entry']['delivery']['delivery_flag'] ) {
+			return false;
+		}
+
+		if ( ! wc_purchase_cart_needs_shipping() ) {
+			return false;
+		}
+
+		if ( ! $has_session_flag ) {
+			$delivery = isset( $_SESSION['usces_entry']['delivery'] ) ? (array) $_SESSION['usces_entry']['delivery'] : array();
+			foreach ( array( 'name1', 'zipcode', 'address1', 'address2' ) as $key ) {
+				if ( isset( $delivery[ $key ] ) && ! WCUtils::is_blank( $delivery[ $key ] ) ) {
+					return false;
+				}
+			}
+			if ( isset( $delivery['pref'] ) && ! wc_purchase_recheck_value_is_empty( 'states', $delivery['pref'] ) ) {
+				return false;
+			}
+		}
+
+		/**
+		 * Filters whether to use the customer information as the shipping address
+		 * when the delivery page did not send delivery_flag.
+		 *
+		 * @since 2.12.12
+		 * @param bool  $fill  Whether to copy. Default true.
+		 * @param array $entry Cart entry.
+		 */
+		if ( ! apply_filters( 'usces_filter_fill_delivery_with_customer', true, $this->get_entry() ) ) {
+			return false;
+		}
+
+		if ( isset( $_SESSION['usces_entry']['customer'] ) ) {
+			foreach ( (array) $_SESSION['usces_entry']['customer'] as $key => $value ) {
+				if ( 'password1' === $key || 'password2' === $key ) {
+					continue;
+				}
+				if ( 'country' === $key && empty( $value ) ) {
+					$_SESSION['usces_entry']['delivery'][ $key ] = usces_get_base_country();
+				} else {
+					$_SESSION['usces_entry']['delivery'][ $key ] = trim( $value );
+				}
+			}
+		}
+		$_SESSION['usces_entry']['delivery']['delivery_flag'] = '0';
+		$this->set_custom_customer_delivery();
+
+		return true;
+	}
+
+	/**
+	 * Fill the delivery method when the delivery page does not send one.
+	 *
+	 * Some themes remove the delivery method field from the delivery page, so the
+	 * delivery method of the entry stays empty and the order stops on the confirm page.
+	 * Use the first delivery method that the cart allows for the shipping address,
+	 * which is what the standard field sends when the customer does not change it.
+	 * Only a delivery method that passes wc_purchase_delivery_method_error() is used.
+	 *
+	 * @since 2.12.12
+	 * @return bool True when the delivery method was filled.
+	 */
+	public function fill_delivery_method() {
+		global $usces;
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Only checks whether the field was sent.
+		if ( isset( $_POST['offer']['delivery_method'] ) ) {
+			return false;
+		}
+		if ( ! function_exists( 'wc_purchase_cart_needs_shipping' ) || ! wc_purchase_cart_needs_shipping() ) {
+			return false;
+		}
+		$current = isset( $_SESSION['usces_entry']['order']['delivery_method'] ) ? $_SESSION['usces_entry']['order']['delivery_method'] : '';
+		if ( ! is_scalar( $current ) || ! empty( $current ) || WCUtils::is_zero( $current ) ) {
+			return false;
+		}
+
+		$entry     = $this->get_entry();
+		$method_id = false;
+		$available = apply_filters( 'usces_filter_get_available_delivery_method', $usces->get_available_delivery_method() );
+		foreach ( (array) $available as $id ) {
+			if ( ! is_scalar( $id ) || WCUtils::is_blank( $id ) ) {
+				continue;
+			}
+			$entry['order']['delivery_method'] = (int) $id;
+			if ( '' === wc_purchase_delivery_method_error( $entry ) ) {
+				$method_id = (int) $id;
+				break;
+			}
+		}
+
+		/**
+		 * Filters the delivery method filled when the delivery page does not send one.
+		 *
+		 * @since 2.12.12
+		 * @param int|false $method_id Delivery method ID, or false not to fill.
+		 * @param array     $entry     Cart entry.
+		 */
+		$method_id = apply_filters( 'usces_filter_fill_delivery_method', $method_id, $this->get_entry() );
+		if ( false === $method_id || ! is_scalar( $method_id ) || WCUtils::is_blank( $method_id ) ) {
+			return false;
+		}
+		$entry['order']['delivery_method'] = (int) $method_id;
+		if ( '' !== wc_purchase_delivery_method_error( $entry ) ) {
+			return false;
+		}
+
+		$_SESSION['usces_entry']['order']['delivery_method'] = (int) $method_id;
+
+		return true;
 	}
 
 	/**

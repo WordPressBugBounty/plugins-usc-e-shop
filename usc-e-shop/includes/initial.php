@@ -575,14 +575,13 @@ function usces_essential_mark_init() {
 function usces_available_settlement_init() {
 	$usces_available_settlement = get_option( 'usces_available_settlement', array() );
 	$binding_settlement         = array(
-		'zeus'         => __( 'ZEUS Japanese Settlement', 'usces' ),
-		'remise'       => __( 'Remise Japanese Settlement', 'usces' ),
+		'zeus'         => 'ZEUS Japanese Settlement',
+		'remise'       => 'Remise Japanese Settlement',
 		'jpayment'     => 'ROBOT PAYMENT',
 		'telecom'      => 'テレコムクレジット',
 		'digitalcheck' => 'ペイメントフォー',
 		'mizuho'       => 'みずほファクター',
 		'anotherlane'  => 'アナザーレーン',
-		'veritrans'    => 'ベリトランス Air-Web',
 		'paygent'      => 'ペイジェント',
 	);
 	if ( empty( $usces_available_settlement ) ) {

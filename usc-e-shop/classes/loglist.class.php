@@ -138,22 +138,23 @@ class Log_List_Table extends WP_List_Table {
 	 * @return array The screen option.
 	 */
 	public static function set_screen_options( $status, $option, $value ) {
-		$usces_admin_log_options = filter_input_array(
-			INPUT_POST,
-			array(
-				'usces_admin_log_screen_options' => array(
-					'view_mode'      => array(
-						'filter' => FILTER_DEFAULT,
-					),
-					'items_per_page' => array(
-						'filter' => FILTER_VALIDATE_INT,
-					),
-					'flags'          => FILTER_REQUIRE_ARRAY,
-				),
-			)
-		);
+		$posted = filter_input( INPUT_POST, 'usces_admin_log_screen_options', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+		if ( ! is_array( $posted ) ) {
+			return $status;
+		}
 
-		return $usces_admin_log_options['usces_admin_log_screen_options'];
+		$items_per_page = ( isset( $posted['items_per_page'] ) && is_scalar( $posted['items_per_page'] ) ) ? (int) $posted['items_per_page'] : 0;
+		$view_mode      = ( isset( $posted['view_mode'] ) && in_array( $posted['view_mode'], array( 'compact_view', 'expanded_view' ), true ) ) ? $posted['view_mode'] : false;
+
+		// Keep the current value when the posted value is out of range.
+		if ( 1 > $items_per_page || 999 < $items_per_page || false === $view_mode ) {
+			return $status;
+		}
+
+		return array(
+			'view_mode'      => $view_mode,
+			'items_per_page' => $items_per_page,
+		);
 	}
 
 	/**
@@ -395,14 +396,17 @@ class Log_List_Table extends WP_List_Table {
 			case 'author':
 				$author_login = $item[ $column_name ];
 				$author       = get_user_by( 'login', $author_login );
-				$author_url   = get_edit_user_link( $author->ID );
-				$output       = "<a href='{$author_url}' title='{$author_login}'  target='_blank'>{$author_login}</a>";
+				if ( $author ) {
+					$output = '<a href="' . esc_url( get_edit_user_link( $author->ID ) ) . '" title="' . esc_attr( $author_login ) . '" target="_blank">' . esc_html( $author_login ) . '</a>';
+				} else {
+					$output = esc_html( $author_login );
+				}
 				break;
 			case 'entity_id':
 				$entity_id = $item['entity_id'];
 				$deleted   = 'delete' === $item['action'];
 				if ( $this->is_order_mode() || $this->is_member_mode() || $deleted ) {
-					$output = $entity_id;
+					$output = esc_html( $entity_id );
 				} else {
 					$edit_entity_url = '#';
 					if ( $this->is_order_screen( $item['screen'] ) ) {
@@ -411,7 +415,7 @@ class Log_List_Table extends WP_List_Table {
 					if ( $this->is_member_screen( $item['screen'] ) ) {
 						$edit_entity_url = $this->get_edit_member_url( $entity_id );
 					}
-					$output = "<a href='{$edit_entity_url}' title='{$entity_id}' target='_blank'>{$entity_id}</a>";
+					$output = "<a href='{$edit_entity_url}' title='" . esc_attr( $entity_id ) . "' target='_blank'>" . esc_html( $entity_id ) . '</a>';
 				}
 				break;
 			case 'screen':
@@ -459,8 +463,9 @@ class Log_List_Table extends WP_List_Table {
 			)
 		);
 
-		$this->view_mode      = isset( $screen_options['view_mode'] ) ? $screen_options['view_mode'] : 'compact_view';
-		$this->items_per_page = isset( $screen_options['items_per_page'] ) ? $screen_options['items_per_page'] : 50;
+		$items_per_page       = isset( $screen_options['items_per_page'] ) ? (int) $screen_options['items_per_page'] : 50;
+		$this->items_per_page = ( 1 <= $items_per_page && 999 >= $items_per_page ) ? $items_per_page : 50;
+		$this->view_mode      = ( isset( $screen_options['view_mode'] ) && 'expanded_view' === $screen_options['view_mode'] ) ? 'expanded_view' : 'compact_view';
 	}
 
 	/**
@@ -518,7 +523,7 @@ class Log_List_Table extends WP_List_Table {
 		$sql .= $this->get_sql_order_clause();
 
 		if ( $this->is_all_mode() ) {
-			$current_page = max( filter_input( INPUT_GET, 'paged' ), 1 );
+			$current_page = max( (int) filter_input( INPUT_GET, 'paged' ), 1 );
 			$from         = ( $current_page - 1 ) * $this->items_per_page;
 		} else {
 			$from                 = 0;
@@ -609,6 +614,10 @@ class Log_List_Table extends WP_List_Table {
 
 		$sql = $wpdb->prepare( ' ORDER BY %s %s', esc_sql( $orderby ), esc_sql( $order ) );
 		$sql = str_replace( "'", '', stripslashes( $sql ) );
+		if ( 'entity_id' === $orderby ) {
+			$order = strtoupper( $order );
+			$sql   = " ORDER BY CAST( entity_id AS UNSIGNED ) {$order}, entity_id {$order}";
+		}
 
 		return $sql;
 	}
@@ -645,7 +654,7 @@ class Log_List_Table extends WP_List_Table {
 
 			if ( ! empty( $datetime ) ) {
 				$datetime = trim( $datetime );
-				$where[]  = $wpdb->prepare( 'datetime LIKE %s', esc_sql( $datetime ) . '%' );
+				$where[]  = $wpdb->prepare( 'datetime LIKE %s', esc_sql( $wpdb->esc_like( $datetime ) ) . '%' );
 			}
 
 			if ( ! empty( $entity_id ) ) {
@@ -697,7 +706,7 @@ class Log_List_Table extends WP_List_Table {
 	 */
 	private function set_anchor() {
 		$anchor                 = "#{$this->mode}-log-table";
-		$_SERVER['REQUEST_URI'] = sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) . $anchor;
+		$_SERVER['REQUEST_URI'] = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) . $anchor;
 	}
 
 	/**
@@ -786,8 +795,11 @@ class Log_List_Table extends WP_List_Table {
 			$display_table .= '<tr><th>' . __( 'Field', 'usces' ) . '</th><th colspan="2">' . $label . '</th></tr>';
 		}
 
-		$display_data = $data['display_data'];
+		$display_data = ( is_array( $data ) && isset( $data['display_data'] ) && is_array( $data['display_data'] ) ) ? $data['display_data'] : array();
 		foreach ( $display_data as $key => $data_field ) {
+			if ( ! is_array( $data_field ) ) {
+				continue;
+			}
 			$data_field['compared_mode'] = $compared_mode;
 			$display_table              .= $this->display_field_data( $data_field );
 		}
@@ -1170,34 +1182,8 @@ class Log_List_Table extends WP_List_Table {
 	 */
 	private function get_wc_management_users() {
 		global $wpdb;
-		$management_users      = array();
-		$capabilities_meta_key = $wpdb->prefix . 'capabilities';
-		$args                  = array(
-			'meta_query' => array(
-				'relation' => 'OR',
-				array(
-					'key'     => $capabilities_meta_key,
-					'value'   => 'level_5',
-					'compare' => 'LIKE',
-				),
-				array(
-					'key'     => $capabilities_meta_key,
-					'value'   => 'administrator',
-					'compare' => 'LIKE',
-				),
-			),
-		);
-
-		$user_query = new WP_User_Query( $args );
-		$users      = $user_query->get_results();
-
-		if ( ! empty( $users ) ) {
-			foreach ( $users as $user ) {
-				$management_users[] = $user->user_login;
-			}
-		}
-
-		return $management_users;
+		// The table name is built from $wpdb->prefix.
+		return $wpdb->get_col( "SELECT DISTINCT author FROM {$this->admin_log_table} WHERE author <> '' ORDER BY author" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 	}
 
 	/**

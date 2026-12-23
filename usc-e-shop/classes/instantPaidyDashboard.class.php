@@ -553,6 +553,10 @@ class InstantPaidyDashboard {
 	 * Implementation of hook wp_ajax_{paidy_application}
 	 */
 	public function handle_ajax() {
+		if ( ! current_user_can( 'wel_manage_order' ) ) {
+			wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+		}
+
 		$sub_action = filter_input( INPUT_POST, 'sub_action' );
 		switch ( $sub_action ) {
 			case 'registered':
@@ -589,6 +593,9 @@ class InstantPaidyDashboard {
 				break;
 			case 'set_paidy_test_mode':
 				check_ajax_referer( 'paidy_widget_nonce', 'wcnonce' );
+				if ( empty( $this->settings['status'] ) || self::APPROVED_STATUS !== (int) $this->settings['status'] ) {
+					wp_send_json_error();
+				}
 				$this->activate_paidy( 'test' );
 				$this->settings['mode'] = 'test';
 				$this->update_settings();
@@ -596,6 +603,9 @@ class InstantPaidyDashboard {
 				break;
 			case 'set_paidy_publish_mode':
 				check_ajax_referer( 'paidy_widget_nonce', 'wcnonce' );
+				if ( empty( $this->settings['status'] ) || self::APPROVED_STATUS !== (int) $this->settings['status'] ) {
+					wp_send_json_error();
+				}
 				$this->activate_paidy( 'live' );
 				$this->settings['mode'] = 'publish';
 				$this->update_settings();
@@ -909,13 +919,14 @@ class InstantPaidyDashboard {
 		curl_setopt( $ch, CURLOPT_POST, true );
 		curl_setopt( $ch, CURLOPT_POSTFIELDS, $application );
 		curl_setopt( $ch, CURLOPT_RETURNTRANSFER, 1 );
+		curl_setopt( $ch, CURLOPT_TIMEOUT, 30 );
 		$result = curl_exec( $ch );
 		// phpcs:enable WordPress.WP.AlternativeFunctions
 		unset( $ch );
 		$result = json_decode( $result );
 
 		if ( empty( $result->success ) ) {
-			$this->error = $result->message;
+			$this->error = isset( $result->message ) ? $result->message : '';
 			return false;
 		} else {
 			return true;

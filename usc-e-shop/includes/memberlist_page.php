@@ -14,8 +14,15 @@ $arr_search = $DT->GetSearchs();
 $arr_header = $DT->GetListheaders();
 $dataTableNavigation = $DT->GetDataTableNavigation();
 $rows = $DT->rows;
-$status = apply_filters( 'usces_member_list_action_status', $DT->get_action_status() );
-$message = apply_filters( 'usces_member_list_action_message', $DT->get_action_message() );
+$status  = $DT->get_action_status();
+$message = $DT->get_action_message();
+// Use the result of the action handled before the list, such as a single delete.
+if ( 'none' === $status && 'none' !== $this->action_status ) {
+	$status  = $this->action_status;
+	$message = $this->action_message;
+}
+$status  = apply_filters( 'usces_member_list_action_status', $status );
+$message = apply_filters( 'usces_member_list_action_message', $message );
 
 $usces_admin_path = '';
 $admin_perse = explode('/', $_SERVER['REQUEST_URI']);
@@ -303,7 +310,7 @@ foreach ( (array)$rows as $array ) :
 				break;
 
 			case 'rank':
-				$detail = '<td>' . esc_html($member_status[$value]) . '</td>';
+				$detail = '<td>' . esc_html( isset( $member_status[ $value ] ) ? $member_status[ $value ] : $value ) . '</td>';
 				break;
 
 			case 'point':
@@ -328,7 +335,7 @@ foreach ( (array)$rows as $array ) :
 	}
 
 	if ( $member_list_delete_link ) {
-		$list_detail .= '<td><a href="' . esc_url( USCES_ADMIN_URL ) . '?page=usces_memberlist&member_action=delete&member_id=' . esc_attr( $array['ID'] ) . '&wc_nonce=' . esc_attr( wp_create_nonce( 'delete_member' ) ) . '" onclick="return deleteconfirm(\'' . esc_js( $array['ID'] ) . '\');"><span style="color:#FF0000; font-size:9px;">' . esc_html__( 'Delete', 'usces' ) . '</span></a></td>';
+		$list_detail .= '<td><a href="' . esc_url( USCES_ADMIN_URL ) . '?page=usces_memberlist&member_action=delete&member_id=' . esc_attr( $array['ID'] ) . '&wc_nonce=' . esc_attr( wp_create_nonce( 'delete_member_' . (int) $array['ID'] ) ) . '" onclick="return deleteconfirm(\'' . esc_js( $array['ID'] ) . '\');"><span style="color:#FF0000; font-size:9px;">' . esc_html__( 'Delete', 'usces' ) . '</span></a></td>';
 	}
 ?>
 <tbody>
@@ -341,6 +348,7 @@ endforeach;
 ?>
 </table>
 <?php wp_nonce_field( 'member_list', 'wc_nonce' ); ?>
+<?php wp_nonce_field( 'member_list_post', 'wc_post_nonce', false ); ?>
 
 
 <div class="usces_tablenav usces_tablenav_bottom" ><?php wel_esc_script_e( $dataTableNavigation ); ?></div>
@@ -418,7 +426,7 @@ jQuery(document).ready(function($){
         $data_cookie['arr_search'] = $DT->arr_search;
         ?>
 		$.cookie('<?php echo esc_js( $DT->table . '_path' ); ?>', '<?php echo esc_url( $usces_admin_path ); ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
-		$.cookie('<?php echo esc_js( $DT->table ); ?>', '<?php echo str_replace( "'", "\'", json_encode( $data_cookie ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON in a JavaScript string literal. esc_js() would break the JSON. ?>', { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
+		$.cookie('<?php echo esc_js( $DT->table ); ?>', <?php echo wp_json_encode( wp_json_encode( $data_cookie ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- A JavaScript string literal made by wp_json_encode(). ?>, { path: "<?php echo esc_url( $usces_admin_path ); ?>", domain: ""});
 		// save list current_page_ids to localStorage.
 		window.localStorage.setItem('wel_member_current_page_ids', <?php echo wp_json_encode( $DT->currentPageIds ); ?>);
     })();
@@ -451,7 +459,7 @@ jQuery(document).ready(function($){
 		form.append($('<input>', { type: 'hidden', name: 'search[column]', value: $(':input[name="search[column]"]').val() }));
 		form.append($('<input>', { type: 'hidden', name: 'search[word]', value: $(':input[name="search[word]"]').val() }));
 		form.append($('<input>', { type: 'hidden', name: 'ftype', value: 'csv' }));
-		form.append($('<input>', { type: 'hidden', name: 'wc_nonce', value: $("#wc_nonce").val() }));
+		form.append($('<input>', { type: 'hidden', name: 'wc_nonce', value: $("#wc_post_nonce").val() }));
 
 		$('*[class=check_member]').each(function() {
 			if($(this).prop('checked')) {
@@ -527,7 +535,7 @@ jQuery(document).ready(function($){
 
 			}else{
 
-				html = '<input name="search[member_word][0]" type="text" value="'+ (!is_change ? "<?php echo esc_attr($arr_search['member_word'][0]); ?>" : '') +'" class="regular-text" maxlength="50" />';
+				html = '<input name="search[member_word][0]" type="text" value="'+ (!is_change ? <?php echo wp_json_encode( esc_attr( $arr_search['member_word'][0] ) ); ?> : '') +'" class="regular-text" maxlength="50" />';
 				html += '<select name="search[member_word_term][0]" class="termselect">';
 				html += '<option value="contain"<?php echo ( 'contain' == $arr_search['member_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php echo esc_js( __( 'Contain', 'usces' ) ); ?></option>';
 				html += '<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['member_word_term'][0] ? ' selected="selected"' : '' ); ?>><?php echo esc_js( __( 'Not Contain', 'usces' ) ); ?></option>';
@@ -583,7 +591,7 @@ jQuery(document).ready(function($){
 
 			}else{
 
-				html = '<input name="search[member_word][1]" type="text" value="'+ (!is_change ? "<?php echo esc_attr($arr_search['member_word'][1]); ?>" : "") +'" class="regular-text" maxlength="50" />';
+				html = '<input name="search[member_word][1]" type="text" value="'+ (!is_change ? <?php echo wp_json_encode( esc_attr( $arr_search['member_word'][1] ) ); ?> : "") +'" class="regular-text" maxlength="50" />';
 				html += '<select name="search[member_word_term][1]" class="termselect">';
 				html += '<option value="contain"<?php echo ( 'contain' == $arr_search['member_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php echo esc_js( __( 'Contain', 'usces' ) ); ?></option>';
 				html += '<option value="notcontain"<?php echo ( 'notcontain' == $arr_search['member_word_term'][1] ? ' selected="selected"' : '' ); ?>><?php echo esc_js( __( 'Not Contain', 'usces' ) ); ?></option>';

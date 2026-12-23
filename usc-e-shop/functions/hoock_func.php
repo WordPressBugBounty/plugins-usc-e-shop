@@ -416,6 +416,10 @@ function usces_action_acting_transaction() {
 					$update_rejected = 'CARD UPDATE NOT REQUESTED';
 				}
 			}
+			if ( '' === $update_rejected ) {
+				// When the card update form kept its automatic charge values, the notice must carry the same values.
+				$update_rejected = REMISE_SETTLEMENT::check_autocharge_notice( $rand, $data );
+			}
 			if ( '' !== $update_rejected ) {
 				$log = array(
 					'acting' => 'remise_card',
@@ -476,6 +480,19 @@ function usces_action_acting_transaction() {
 			if ( false === $amount_matched ) {
 				die( '<SDBKDATA>STATUS=' . esc_html( $status ) . '</SDBKDATA>' );
 			}
+		}
+
+		// When the purchase form had the automatic charge, the notice must carry the same values.
+		$autocharge_result = REMISE_SETTLEMENT::check_autocharge_notice( $torihiki_no, $data );
+		if ( '' !== $autocharge_result ) {
+			$log = array(
+				'acting' => 'remise_card',
+				'key'    => $torihiki_no,
+				'result' => $autocharge_result,
+				'data'   => $data,
+			);
+			usces_save_order_acting_error( $log );
+			die( '<SDBKDATA>STATUS=' . esc_html( $status ) . '</SDBKDATA>' );
 		}
 
 		// The payment is confirmed by this notice ( verified source and amount ).

@@ -128,13 +128,12 @@ wel_record_progress( $progress );
 
 <?php
 $progressfile = WP_CONTENT_DIR . USCES_UPLOAD_TEMP . '/db-progress.txt';
-$logfile      = WP_CONTENT_URL . USCES_UPLOAD_TEMP . '/db-log.txt';
 
 ?>
 <script type='text/javascript'>
 (function($) {
 	var progressfile = '<?php echo esc_js( $progressfile ); ?>';
-	var logfile      = '<?php echo esc_js( $logfile ); ?>';
+	var progress_ajax_nonce = '<?php echo esc_js( wp_create_nonce( 'wel_progress_check_ajax' ) ); ?>';
 	var nonce        = '<?php echo esc_js( wp_create_nonce( 'wel_db_update' ) ); ?>';
 
 
@@ -182,8 +181,8 @@ $logfile      = WP_CONTENT_URL . USCES_UPLOAD_TEMP . '/db-log.txt';
 
 				if ( typeof( data.flag ) != 'undefined' && 'complete' == data.flag ) {
 					checkPRG.completed();
-				} else {
-					setTimeout( checkPRG.refreshProgress(), 1000 );
+				} else if ( ! updateDB.finished ) {
+					setTimeout( checkPRG.refreshProgress, 1000 );
 				}
 
 			}).fail(function( msg ){
@@ -200,7 +199,12 @@ $logfile      = WP_CONTENT_URL . USCES_UPLOAD_TEMP . '/db-log.txt';
 			$.ajaxSetup({
 				cache: false
 			});
-			$.get( logfile ).done(function( logdata ) {
+			$.post( uscesL10n.requestFile, {
+				'action': 'wel_item_progress_completed_ajax',
+				'logfile': 'db-log.txt',
+				'nonce': progress_ajax_nonce,
+				'noheader': 'true'
+			} ).done(function( logdata ) {
 				$("#reg_work").html( '<div>' + logdata.replace(/\n/g, '<br>') + '</div>' );
 			});
 			$('#download_file').html('（<?php esc_html_e( 'Download', 'usces' ); ?>）');
@@ -208,6 +212,7 @@ $logfile      = WP_CONTENT_URL . USCES_UPLOAD_TEMP . '/db-log.txt';
 	};
 
 	updateDB = {
+		finished: false,
 		settings: {
 			url: uscesL10n.requestFile,
 			type: 'POST',
@@ -236,11 +241,14 @@ $logfile      = WP_CONTENT_URL . USCES_UPLOAD_TEMP . '/db-log.txt';
 						updateDB.registration( data.work_number, data.comp_num, data.err_num, data.time_start );
 					}
 				} else {
+					updateDB.finished = true;
+					checkPRG.refreshProgress();
 					$("#button_area2").show();
 				}
 				console.log('Update OK');
 				console.log(data);
 			}).fail(function( msg ){
+				updateDB.finished = true;
 				$("#button_area2").show();
 				console.log('Update NG');
 				console.log(msg);
@@ -254,7 +262,7 @@ $logfile      = WP_CONTENT_URL . USCES_UPLOAD_TEMP . '/db-log.txt';
 			$("#info_panel").show();
 			$("#button_area").hide();
 			updateDB.registration( 0, 0, 0, 0 );
-			setTimeout( checkPRG.refreshProgress(), 1000 );
+			setTimeout( checkPRG.refreshProgress, 1000 );
 		}
 	});
 
@@ -268,7 +276,12 @@ $logfile      = WP_CONTENT_URL . USCES_UPLOAD_TEMP . '/db-log.txt';
 
 
 	$("#download_file").on('click', function () {
-		$.get( logfile ).done(function (data) {
+		$.post( uscesL10n.requestFile, {
+			'action': 'wel_item_progress_completed_ajax',
+			'logfile': 'db-log.txt',
+			'nonce': progress_ajax_nonce,
+			'noheader': 'true'
+		} ).done(function (data) {
 			var blob= new Blob([data]);
 			var link= document.createElement('a');
 			link.href= window.URL.createObjectURL(blob);

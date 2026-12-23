@@ -89,7 +89,7 @@ class DSK_SETTLEMENT extends SBPS_MAIN {
 			update_option( 'usces_noreceipt_status', $noreceipt_status );
 		}
 
-		$this->unavailable_method = array( 'acting_sbps_card', 'acting_sbps_conv', 'acting_sbps_payeasy', 'acting_sbps_wallet', 'acting_sbps_mobile' );
+		$this->unavailable_method = array( 'acting_sbps_card', 'acting_sbps_conv', 'acting_sbps_payeasy', 'acting_sbps_wallet', 'acting_sbps_mobile', 'acting_sbps_paypay' );
 	}
 
 	/**
@@ -152,25 +152,42 @@ jQuery( document ).ready( function( $ ) {
 	public function settlement_update() {
 		global $usces;
 
-		if ( isset( $_POST['page'] ) && 'dsk' !== wp_unslash( $_POST['page'] ) ) {
+		if ( 'dsk' !== filter_input( INPUT_POST, 'acting' ) ) {
 			return;
 		}
 
 		$this->error_mes = '';
 		$options         = get_option( 'usces', array() );
 		$payment_method  = usces_get_system_option( 'usces_payment_method', 'settlement' );
-		$post_data       = wp_unslash( $_POST );
+		$post_data       = $_POST;
+		$str             = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice          = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
+		$number          = function ( $key, $fallback = '' ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			$value = is_string( $post_data[ $key ] ) ? trim( $post_data[ $key ] ) : '';
+			return ( '' !== $value && ctype_digit( $value ) ) ? $value : '';
+		};
+		$on_off          = array( 'on', 'off' );
 
 		unset( $options['acting_settings']['dsk'] );
-		$options['acting_settings']['dsk']['merchant_id']      = ( isset( $post_data['merchant_id'] ) ) ? trim( $post_data['merchant_id'] ) : '';
-		$options['acting_settings']['dsk']['service_id']       = ( isset( $post_data['service_id'] ) ) ? trim( $post_data['service_id'] ) : '';
-		$options['acting_settings']['dsk']['hash_key']         = ( isset( $post_data['hash_key'] ) ) ? trim( $post_data['hash_key'] ) : '';
-		$options['acting_settings']['dsk']['ope']              = ( isset( $post_data['ope'] ) ) ? $post_data['ope'] : '';
-		$options['acting_settings']['dsk']['card_activate']    = ( isset( $post_data['card_activate'] ) ) ? $post_data['card_activate'] : 'off';
-		$options['acting_settings']['dsk']['3d_secure']        = ( isset( $post_data['3d_secure'] ) ) ? $post_data['3d_secure'] : 'off';
-		$options['acting_settings']['dsk']['conv_activate']    = ( isset( $post_data['conv_activate'] ) ) ? $post_data['conv_activate'] : 'off';
-		$options['acting_settings']['dsk']['conv_limit']       = ( isset( $post_data['conv_limit'] ) ) ? $post_data['conv_limit'] : '';
-		$options['acting_settings']['dsk']['payeasy_activate'] = ( isset( $post_data['payeasy_activate'] ) ) ? $post_data['payeasy_activate'] : 'off';
+		$options['acting_settings']['dsk']['merchant_id']      = trim( $str( 'merchant_id' ) );
+		$options['acting_settings']['dsk']['service_id']       = trim( $str( 'service_id' ) );
+		$options['acting_settings']['dsk']['hash_key']         = trim( $str( 'hash_key' ) );
+		$options['acting_settings']['dsk']['ope']              = $choice( 'ope', array( 'check', 'test', 'public' ), '' );
+		$options['acting_settings']['dsk']['card_activate']    = $choice( 'card_activate', $on_off, 'off' );
+		$options['acting_settings']['dsk']['3d_secure']        = $choice( '3d_secure', $on_off, 'off' );
+		$options['acting_settings']['dsk']['conv_activate']    = $choice( 'conv_activate', $on_off, 'off' );
+		$options['acting_settings']['dsk']['conv_limit']       = $number( 'conv_limit' );
+		$options['acting_settings']['dsk']['payeasy_activate'] = $choice( 'payeasy_activate', $on_off, 'off' );
 		$options['acting_settings']['dsk']['wallet_activate']  = 'off';
 		$options['acting_settings']['dsk']['mobile_activate']  = 'off';
 
@@ -185,13 +202,13 @@ jQuery( document ).ready( function( $ ) {
 			if ( $unavailable_activate ) {
 				$this->error_mes .= __( '* Settlement that can not be used together is activated.', 'usces' ) . '<br />';
 			} else {
-				if ( WCUtils::is_blank( $post_data['merchant_id'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['dsk']['merchant_id'] ) ) {
 					$this->error_mes .= '※マーチャントID を入力してください<br />';
 				}
-				if ( WCUtils::is_blank( $post_data['service_id'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['dsk']['service_id'] ) ) {
 					$this->error_mes .= '※サービスID を入力してください<br />';
 				}
-				if ( WCUtils::is_blank( $post_data['hash_key'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['dsk']['hash_key'] ) ) {
 					$this->error_mes .= '※ハッシュキーを入力してください<br />';
 				}
 			}
@@ -335,7 +352,7 @@ jQuery( document ).ready( function( $ ) {
 			<tr id="ex_service_id_dsk" class="explanation"><td colspan="2">契約時にDSKから発行されるサービスID（半角数字）</td></tr>
 			<tr>
 				<th><a class="explanation-label" id="label_ex_hash_key_sk">ハッシュキー</a></th>
-				<td><input name="hash_key" type="text" id="hash_key_dsk" value="<?php echo esc_attr( $hash_key ); ?>" class="regular-text" maxlength="40" /></td>
+				<td><input name="hash_key" type="password" autocomplete="new-password" id="hash_key_dsk" value="<?php echo esc_attr( $hash_key ); ?>" class="regular-text" maxlength="40" /></td>
 			</tr>
 			<tr id="ex_hash_key_dsk" class="explanation"><td colspan="2">契約時にDSKから発行されるハッシュキー（半角英数）</td></tr>
 			<tr>

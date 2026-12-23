@@ -206,6 +206,9 @@ class dataList {
 				break;
 
 			case 'collective_order_reciept':
+				if ( ! current_user_can( 'wel_manage_order' ) ) {
+					wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+				}
 				check_admin_referer( 'order_list', 'wc_nonce' );
 				usces_all_change_order_reciept( $this );
 				$this->SearchIn();
@@ -213,6 +216,9 @@ class dataList {
 				break;
 
 			case 'collective_order_status':
+				if ( ! current_user_can( 'wel_manage_order' ) ) {
+					wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+				}
 				check_admin_referer( 'order_list', 'wc_nonce' );
 				usces_all_change_order_status( $this );
 				$this->SearchIn();
@@ -220,6 +226,9 @@ class dataList {
 				break;
 
 			case 'collective_delete':
+				if ( ! current_user_can( 'wel_manage_order' ) ) {
+					wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+				}
 				check_admin_referer( 'order_list', 'wc_nonce' );
 				usces_all_delete_order_data( $this );
 				$this->SetTotalRow();
@@ -654,11 +663,11 @@ class dataList {
 				break;
 			case 'deco_id':
 				$column          = 'deco_id';
-				$this->searchSql = $wpdb->prepare( '`' . $column . '` LIKE %s', "%" . $this->arr_search['word']['deco_id'] . "%" );
+				$this->searchSql = $wpdb->prepare( '`' . $column . '` LIKE %s', '%' . $this->escape_like_wildcards( $this->arr_search['word']['deco_id'] ) . '%' );
 				break;
 			case 'date':
 				$column          = 'date';
-				$this->searchSql = $wpdb->prepare( '`' . $column . '` LIKE %s', "%" . $this->arr_search['word']['date'] . "%" );
+				$this->searchSql = $wpdb->prepare( '`' . $column . '` LIKE %s', '%' . $this->escape_like_wildcards( $this->arr_search['word']['date'] ) . '%' );
 				break;
 			case 'mem_id':
 				$column          = 'mem_id';
@@ -666,11 +675,11 @@ class dataList {
 				break;
 			case 'name':
 				$column          = 'name';
-				$this->searchSql = $wpdb->prepare( '`' . $column . '` LIKE %s', "%" . $this->arr_search['word']['name'] . "%" );
+				$this->searchSql = $wpdb->prepare( '`' . $column . '` LIKE %s', '%' . $this->escape_like_wildcards( $this->arr_search['word']['name'] ) . '%' );
 				break;
 			case 'order_modified':
 				$column          = 'order_modified';
-				$this->searchSql = $wpdb->prepare( '`' . $column . '` LIKE %s', "%" . $this->arr_search['word']['order_modified'] . "%" );
+				$this->searchSql = $wpdb->prepare( '`' . $column . '` LIKE %s', '%' . $this->escape_like_wildcards( $this->arr_search['word']['order_modified'] ) . '%' );
 				break;
 			case 'pref':
 				$column          = 'pref';
@@ -696,11 +705,11 @@ class dataList {
 		switch ( $this->arr_search['sku'] ) {
 			case 'item_code':
 				$column             = 'item_code';
-				$this->searchSkuSql = $wpdb->prepare( '`' . $column . '` LIKE %s', "%" . $this->arr_search['skuword']['item_code'] . "%" );
+				$this->searchSkuSql = $wpdb->prepare( '`' . $column . '` LIKE %s', '%' . $this->escape_like_wildcards( $this->arr_search['skuword']['item_code'] ) . '%' );
 				break;
 			case 'item_name':
 				$column             = 'item_name';
-				$this->searchSkuSql = $wpdb->prepare( '`' . $column . '` LIKE %s', "%" . $this->arr_search['skuword']['item_name'] . "%" );
+				$this->searchSkuSql = $wpdb->prepare( '`' . $column . '` LIKE %s', '%' . $this->escape_like_wildcards( $this->arr_search['skuword']['item_name'] ) . '%' );
 				break;
 		}
 	}
@@ -872,5 +881,19 @@ class dataList {
 	 */
 	public function get_period_specified_index() {
 		return $this->period_specified_index;
+	}
+
+	/**
+	 * Escape the wildcard characters of LIKE in a search word.
+	 *
+	 * @param mixed $word Search word.
+	 * @return string
+	 */
+	public function escape_like_wildcards( $word ) {
+		if ( ! is_scalar( $word ) ) {
+			return '';
+		}
+		// The backslashes in the word are kept as they are.
+		return addcslashes( (string) $word, '%_' );
 	}
 }

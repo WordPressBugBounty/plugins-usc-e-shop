@@ -53,7 +53,7 @@ add_action( 'init', 'usces_create_product_type' );
 add_filter( 'auto_update_plugin', 'usces_auto_update_welcart', 10, 2 );
 
 add_action( 'save_post', 'item_save_metadata', 10, 2 );
-add_action( 'deleted_post', 'usces_delete_all_item_data' );
+add_action( 'deleted_post', 'usces_delete_all_item_data', 10, 2 );
 add_action( 'wp_ajax_order_item2cart_ajax', 'order_item2cart_ajax' );
 add_action( 'wp_ajax_order_item_ajax', 'order_item_ajax' );
 add_action( 'wp_ajax_payment_ajax', 'payment_ajax' );
@@ -145,6 +145,7 @@ add_filter( 'usces_filter_uscesL10n', 'usces_confirm_uscesL10n', 11, 2 );
 add_filter( 'usces_filter_states_form_js', 'usces_search_zipcode_check' );
 add_filter( 'usces_purchase_check', 'wc_purchase_nonce_check', 1 );
 add_filter( 'usces_purchase_check', 'wc_purchase_entry_recheck', 3 );
+add_filter( 'usces_purchase_check', 'usces_purchase_fingerprint_check', 5 );
 
 add_action( 'usces_action_cart_page_header', array( &$usces, 'action_cart_page_header' ) );
 add_action( 'usces_action_cart_page_footer', array( &$usces, 'action_cart_page_footer' ) );

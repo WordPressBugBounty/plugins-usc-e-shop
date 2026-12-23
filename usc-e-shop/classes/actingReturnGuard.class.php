@@ -892,4 +892,107 @@ class USCES_ACTING_RETURN_GUARD {
 		$channels = get_option( self::VERIFIED_CHANNEL_OPTION, array() );
 		return ( is_array( $channels ) && ! empty( $channels[ $channel ] ) );
 	}
+
+	/**
+	 * Fingerprint of the cart and the entry in the current session.
+	 *
+	 * @return string Fingerprint, or an empty string when the cart is empty.
+	 */
+	public static function get_session_fingerprint() {
+		$cart  = ( isset( $_SESSION['usces_cart'] ) && is_array( $_SESSION['usces_cart'] ) ) ? $_SESSION['usces_cart'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only hashed.
+		$entry = ( isset( $_SESSION['usces_entry'] ) && is_array( $_SESSION['usces_entry'] ) ) ? $_SESSION['usces_entry'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only hashed.
+		return self::make_fingerprint( $cart, $entry, 'session', null );
+	}
+
+	/**
+	 * Fingerprint of the cart and the entry in the order data saved under the transaction key.
+	 *
+	 * @param string $key Transaction key.
+	 * @return string|null Fingerprint, or null when the order data is not found.
+	 */
+	public static function get_acting_data_fingerprint( $key ) {
+		if ( ! is_scalar( $key ) || '' === (string) $key ) {
+			return null;
+		}
+		$acting_data = usces_get_acting_data( (string) $key );
+		if ( empty( $acting_data['datetime'] ) ) {
+			return null;
+		}
+		$cart  = ( isset( $acting_data['usces_cart'] ) && is_array( $acting_data['usces_cart'] ) ) ? $acting_data['usces_cart'] : array();
+		$entry = ( isset( $acting_data['usces_entry'] ) && is_array( $acting_data['usces_entry'] ) ) ? $acting_data['usces_entry'] : array();
+		return self::make_fingerprint( $cart, $entry, 'acting_data', $acting_data );
+	}
+
+	/**
+	 * Whether the cart and the entry in the current session are the same as the order data saved under the transaction key.
+	 *
+	 * @param string $key Transaction key.
+	 * @return bool|null True when they are the same, false when they differ, null when the order data is not found.
+	 */
+	public static function is_content_matched_acting_data( $key ) {
+		$saved = self::get_acting_data_fingerprint( $key );
+		if ( null === $saved ) {
+			return null;
+		}
+		$current = self::get_session_fingerprint();
+		if ( '' === $current || '' === $saved ) {
+			return false;
+		}
+		return hash_equals( $saved, $current );
+	}
+
+	/**
+	 * Put the order data saved under the transaction key back into the session when the session differs from it.
+	 * The payment was made for that order data, so the order registered after this is the one that was paid for.
+	 * Call this only after the key has been checked to be the one issued for the current shopper.
+	 *
+	 * @param string $key    Transaction key.
+	 * @param string $acting Acting name.
+	 * @return bool True when the order data was put back.
+	 */
+	public static function bind_session_to_acting_data( $key, $acting ) {
+		$matched = self::is_content_matched_acting_data( $key );
+		if ( null === $matched ) {
+			self::save_amount_log( $key, 'CONTENT NOT CHECKED (NO ORDER DATA)', $acting );
+			return false;
+		}
+		if ( true === $matched ) {
+			return false;
+		}
+		usces_restore_order_acting_data( (string) $key );
+		self::save_amount_log( $key, 'CART CHANGED AFTER PAYMENT: RESTORED', $acting );
+		return true;
+	}
+
+	/**
+	 * Make a fingerprint of a cart and an entry.
+	 *
+	 * @param array      $cart        Cart ( in the form of the session ).
+	 * @param array      $entry       Entry ( in the form of the session ).
+	 * @param string     $source      'session' or 'acting_data'.
+	 * @param array|null $acting_data Order data, when the fingerprint is made from it.
+	 * @return string Fingerprint, or an empty string when the cart is empty.
+	 */
+	private static function make_fingerprint( $cart, $entry, $source, $acting_data ) {
+		if ( empty( $cart ) ) {
+			return '';
+		}
+		// The order ID is written into the entry when the order is registered ( a purchase request sent again ).
+		if ( is_array( $entry ) && isset( $entry['order'] ) && is_array( $entry['order'] ) ) {
+			unset( $entry['order']['ID'] );
+		}
+		$data = array(
+			'cart'  => $cart,
+			'entry' => $entry,
+		);
+		/**
+		 * Data the fingerprint of the confirmation page is made from.
+		 *
+		 * @param array      $data        Cart and entry.
+		 * @param string     $source      'session' or 'acting_data'.
+		 * @param array|null $acting_data Order data, when the fingerprint is made from it.
+		 */
+		$data = apply_filters( 'usces_filter_confirm_fingerprint_data', $data, $source, $acting_data );
+		return wp_hash( serialize( $data ), 'nonce' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Only hashed. serialize() does not fail on broken characters.
+	}
 }

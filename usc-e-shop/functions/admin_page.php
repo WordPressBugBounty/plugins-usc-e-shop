@@ -579,6 +579,10 @@ function usces_all_delete_itemdata( &$obj ) {
 	}
 	$status = true;
 	foreach ( (array) $ids as $post_id ) {
+		if ( ! usces_is_item( $post_id ) || ! current_user_can( 'delete_post', $post_id ) ) {
+			$status = false;
+			continue;
+		}
 		if ( ! wp_delete_post( $post_id, true ) ) {
 			$status = false;
 		} else {

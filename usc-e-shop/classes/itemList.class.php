@@ -232,7 +232,7 @@ class dataList {
 				}
 			}
 
-			$this->currentPage        = ( isset( $this->data_cookie['currentPage'] ) ) ? $this->data_cookie['currentPage'] : $this->userHeaderNames;
+			$this->currentPage        = ( isset( $this->data_cookie['currentPage'] ) ) ? $this->data_cookie['currentPage'] : $this->currentPage;
 			$this->userHeaderNames    = ( isset( $this->data_cookie['userHeaderNames'] ) ) ? $this->data_cookie['userHeaderNames'] : $this->userHeaderNames;
 			$this->arr_search         = ( isset( $this->data_cookie['arr_search'] ) ) ? $this->data_cookie['arr_search'] : $this->arr_search;
 			$this->searchSwitchStatus = ( isset( $this->data_cookie['searchSwitchStatus'] ) ) ? $this->data_cookie['searchSwitchStatus'] : $this->searchSwitchStatus;
@@ -432,15 +432,15 @@ class dataList {
 				break;
 			case 'item_code':
 				$item_code       = isset( $this->arr_search['word']['item_code'] ) ? $this->arr_search['word']['item_code'] : '';
-				$this->searchSql = 'item.itemCode LIKE ' . "'%" . esc_sql( $item_code ) . "%'";
+				$this->searchSql = 'item.itemCode LIKE ' . "'%" . esc_sql( $this->escape_like_wildcards( $item_code ) ) . "%'";
 				break;
 			case 'item_name':
 				$item_name       = isset( $this->arr_search['word']['item_name'] ) ? $this->arr_search['word']['item_name'] : '';
-				$this->searchSql = 'item.itemName LIKE ' . "'%" . esc_sql( $item_name ) . "%'";
+				$this->searchSql = 'item.itemName LIKE ' . "'%" . esc_sql( $this->escape_like_wildcards( $item_name ) ) . "%'";
 				break;
 			case 'post_title':
 				$post_title      = isset( $this->arr_search['word']['post_title'] ) ? $this->arr_search['word']['post_title'] : '';
-				$this->searchSql = 'post.post_title LIKE ' . "'%" . esc_sql( $post_title ) . "%'";
+				$this->searchSql = 'post.post_title LIKE ' . "'%" . esc_sql( $this->escape_like_wildcards( $post_title ) ) . "%'";
 				break;
 			case 'zaiko_num':
 				$this->searchSql = "sku.stocknum = '0'";
@@ -546,6 +546,51 @@ class dataList {
 	 */
 	public function getCookie() {
 		$this->data_cookie = ( isset( $_COOKIE[ $this->table ] ) ) ? json_decode( str_replace( "\'", "'", str_replace( '\"', '"', $_COOKIE[ $this->table ] ) ), true ) : array();
+
+		// Discard cookie values whose type does not match.
+		if ( ! is_array( $this->data_cookie ) ) {
+			$this->data_cookie = array();
+		}
+		foreach ( array( 'currentPage', 'startRow', 'totalRow', 'selectedRow' ) as $key ) {
+			if ( isset( $this->data_cookie[ $key ] ) ) {
+				if ( is_numeric( $this->data_cookie[ $key ] ) ) {
+					$this->data_cookie[ $key ] = max( 'currentPage' === $key ? 1 : 0, (int) $this->data_cookie[ $key ] );
+				} else {
+					unset( $this->data_cookie[ $key ] );
+				}
+			}
+		}
+		foreach ( array( 'sortColumn', 'searchSwitchStatus' ) as $key ) {
+			if ( isset( $this->data_cookie[ $key ] ) && ! is_string( $this->data_cookie[ $key ] ) ) {
+				unset( $this->data_cookie[ $key ] );
+			}
+		}
+		if ( isset( $this->data_cookie['userHeaderNames'] ) && ! is_array( $this->data_cookie['userHeaderNames'] ) ) {
+			unset( $this->data_cookie['userHeaderNames'] );
+		}
+		if ( isset( $this->data_cookie['arr_search'] ) ) {
+			if ( is_array( $this->data_cookie['arr_search'] ) ) {
+				$arr_search           = $this->data_cookie['arr_search'];
+				$arr_search['period'] = isset( $arr_search['period'] ) ? (int) $arr_search['period'] : 3;
+				$arr_search['column'] = ( isset( $arr_search['column'] ) && is_string( $arr_search['column'] ) ) ? $arr_search['column'] : '';
+				$arr_search['word']   = ( isset( $arr_search['word'] ) && is_array( $arr_search['word'] ) ) ? array_filter( $arr_search['word'], 'is_scalar' ) : array();
+
+				$this->data_cookie['arr_search'] = $arr_search;
+			} else {
+				unset( $this->data_cookie['arr_search'] );
+			}
+		}
+		if ( isset( $this->data_cookie['sortSwitchs'] ) ) {
+			if ( is_array( $this->data_cookie['sortSwitchs'] ) ) {
+				foreach ( $this->data_cookie['sortSwitchs'] as $column => $switch ) {
+					$switch = is_string( $switch ) ? strtoupper( $switch ) : '';
+
+					$this->data_cookie['sortSwitchs'][ $column ] = in_array( $switch, array( 'ASC', 'DESC' ), true ) ? $switch : 'ASC';
+				}
+			} else {
+				unset( $this->data_cookie['sortSwitchs'] );
+			}
+		}
 	}
 
 	/**
@@ -553,12 +598,13 @@ class dataList {
 	 */
 	public function SetHeaders() {
 		foreach ( $this->columns as $key => $value ) {
+			$column_switch = $this->sortSwitchs[ $value ] ?? '';
 			if ( $value == $this->sortColumn ) {
 				if ( ( version_compare( USCES_MYSQL_VERSION, '5.0.0', '>=' ) && ( 'item_name' == $value || 'item_code' == $value ) ) || ( version_compare( USCES_MYSQL_VERSION, '5.0.0', '<' ) && 'post_title' == $value ) ) {
-					if ( 'ASC' == $this->sortSwitchs[ $value ] ) {
+					if ( 'ASC' == $column_switch ) {
 						$str    = __( '[ASC]', 'usces' );
 						$switch = 'DESC';
-					} elseif ( 'DESC' == $this->sortSwitchs[ $value ] ) {
+					} elseif ( 'DESC' == $column_switch ) {
 						$str    = __( '[DESC]', 'usces' );
 						$switch = 'default';
 					} else {
@@ -573,7 +619,7 @@ class dataList {
 				}
 			} else {
 				if ( ( version_compare( USCES_MYSQL_VERSION, '5.0.0', '>=' ) && ( 'item_name' == $value || 'item_code' == $value ) ) || ( version_compare( USCES_MYSQL_VERSION, '5.0.0', '<' ) && 'post_title' == $value ) ) {
-					$switch                  = $this->sortSwitchs[ $value ];
+					$switch                  = $column_switch;
 					$url                     = admin_url( 'admin.php?page=usces_itemedit&changeSort=' . $value . '&switch=' . $switch );
 					$nonce_url               = wp_nonce_url( $url, 'item_master_list', 'wc_nonce' );
 					$this->headers[ $value ] = '<a href="' . $nonce_url . '"><span>' . $key . '</span></a>';
@@ -647,5 +693,19 @@ class dataList {
 	 */
 	public function get_action_message() {
 		return $this->action_message;
+	}
+
+	/**
+	 * Escape the wildcard characters of LIKE in a search word.
+	 *
+	 * @param mixed $word Search word.
+	 * @return string
+	 */
+	public function escape_like_wildcards( $word ) {
+		if ( ! is_scalar( $word ) ) {
+			return '';
+		}
+		// The backslashes in the word are kept as they are.
+		return addcslashes( (string) $word, '%_' );
 	}
 }

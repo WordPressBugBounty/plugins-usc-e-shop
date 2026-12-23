@@ -34,11 +34,25 @@ class REMISE_SETTLEMENT {
 	const CARD_UPDATE_REQUEST_LIFETIME = 3600;
 
 	/**
+	 * Type of the rows that keep the automatic charge values of a form.
+	 *
+	 * @var string
+	 */
+	const AUTOCHARGE_REQUEST_TYPE = 'acting_remise_autocharge';
+
+	/**
 	 * Instance of this class.
 	 *
 	 * @var object
 	 */
 	protected static $instance = null;
+
+	/**
+	 * Error message.
+	 *
+	 * @var string
+	 */
+	protected $error_mes = '';
 
 	/**
 	 * 決済代行会社ID
@@ -413,6 +427,27 @@ class REMISE_SETTLEMENT {
 	}
 
 	/**
+	 * Check the connection URL.
+	 *
+	 * @param  string $url URL.
+	 * @return bool
+	 */
+	private function is_valid_send_url( $url ) {
+		if ( '' === $url ) {
+			return true;
+		}
+		if ( esc_url_raw( $url, array( 'https' ) ) !== $url ) {
+			return false;
+		}
+		$host = wp_parse_url( $url, PHP_URL_HOST );
+		if ( ! is_string( $host ) ) {
+			return false;
+		}
+		$host = strtolower( $host );
+		return ( 'remise.jp' === $host || '.remise.jp' === substr( $host, -10 ) );
+	}
+
+	/**
 	 * 決済オプション登録・更新
 	 * usces_action_admin_settlement_update
 	 */
@@ -426,47 +461,78 @@ class REMISE_SETTLEMENT {
 		$this->error_mes = '';
 		$options         = get_option( 'usces', array() );
 		$payment_method  = usces_get_system_option( 'usces_payment_method', 'settlement' );
-		$post_data       = wp_unslash( $_POST );
+		$post_data       = $_POST;
+		$str             = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice          = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
+		$number          = function ( $key, $fallback = '' ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			$value = is_string( $post_data[ $key ] ) ? trim( $post_data[ $key ] ) : '';
+			return ( '' !== $value && ctype_digit( $value ) ) ? $value : '';
+		};
+		$on_off          = array( 'on', 'off' );
+		$before          = ( isset( $options['acting_settings']['remise'] ) && is_array( $options['acting_settings']['remise'] ) ) ? $options['acting_settings']['remise'] : array();
 
 		unset( $options['acting_settings']['remise'] );
-		$options['acting_settings']['remise']['plan']             = ( isset( $post_data['plan'] ) ) ? $post_data['plan'] : '';
-		$options['acting_settings']['remise']['SHOPCO']           = ( isset( $post_data['SHOPCO'] ) ) ? $post_data['SHOPCO'] : '';
-		$options['acting_settings']['remise']['HOSTID']           = ( isset( $post_data['HOSTID'] ) ) ? $post_data['HOSTID'] : '';
-		$options['acting_settings']['remise']['card_activate']    = ( isset( $post_data['card_activate'] ) ) ? $post_data['card_activate'] : '';
-		$options['acting_settings']['remise']['card_jb']          = ( isset( $post_data['card_jb'] ) ) ? $post_data['card_jb'] : '';
-		$options['acting_settings']['remise']['card_pc_ope']      = ( isset( $post_data['card_pc_ope'] ) ) ? $post_data['card_pc_ope'] : '';
-		$options['acting_settings']['remise']['payquick']         = ( isset( $post_data['payquick'] ) ) ? $post_data['payquick'] : '';
-		$options['acting_settings']['remise']['howpay']           = ( isset( $post_data['howpay'] ) ) ? $post_data['howpay'] : '';
-		$options['acting_settings']['remise']['continuation']     = ( isset( $post_data['continuation'] ) ) ? $post_data['continuation'] : '';
-		$options['acting_settings']['remise']['conv_activate']    = ( isset( $post_data['conv_activate'] ) ) ? $post_data['conv_activate'] : '';
-		$options['acting_settings']['remise']['conv_pc_ope']      = ( isset( $post_data['conv_pc_ope'] ) ) ? $post_data['conv_pc_ope'] : '';
-		$options['acting_settings']['remise']['S_PAYDATE']        = ( isset( $post_data['S_PAYDATE'] ) ) ? $post_data['S_PAYDATE'] : '';
-		$options['acting_settings']['remise']['send_url_mbl']     = ( isset( $post_data['send_url_mbl'] ) ) ? $post_data['send_url_mbl'] : '';
-		$options['acting_settings']['remise']['send_url_pc']      = ( isset( $post_data['send_url_pc'] ) ) ? $post_data['send_url_pc'] : '';
-		$options['acting_settings']['remise']['send_url_cvs_mbl'] = ( isset( $post_data['send_url_cvs_mbl'] ) ) ? $post_data['send_url_cvs_mbl'] : '';
-		$options['acting_settings']['remise']['send_url_cvs_pc']  = ( isset( $post_data['send_url_cvs_pc'] ) ) ? $post_data['send_url_cvs_pc'] : '';
-		$options['acting_settings']['remise']['show_x_pay_csv']   = ( isset( $post_data['show_x_pay_csv'] ) ) ? $post_data['show_x_pay_csv'] : '';
+		$options['acting_settings']['remise']['plan']           = $choice( 'plan', array( '0', '1', '2' ), '' );
+		$options['acting_settings']['remise']['SHOPCO']         = $str( 'SHOPCO' );
+		$options['acting_settings']['remise']['HOSTID']         = $str( 'HOSTID' );
+		$options['acting_settings']['remise']['card_activate']  = $choice( 'card_activate', $on_off, '' );
+		$options['acting_settings']['remise']['card_jb']        = $choice( 'card_jb', array( 'AUTH', 'CAPTURE' ), '' );
+		$options['acting_settings']['remise']['card_pc_ope']    = $choice( 'card_pc_ope', array( 'test', 'public' ), '' );
+		$options['acting_settings']['remise']['payquick']       = $choice( 'payquick', $on_off, '' );
+		$options['acting_settings']['remise']['howpay']         = $choice( 'howpay', $on_off, '' );
+		$options['acting_settings']['remise']['continuation']   = $choice( 'continuation', $on_off, '' );
+		$options['acting_settings']['remise']['conv_activate']  = $choice( 'conv_activate', $on_off, '' );
+		$options['acting_settings']['remise']['conv_pc_ope']    = $choice( 'conv_pc_ope', array( 'test', 'public' ), '' );
+		$options['acting_settings']['remise']['S_PAYDATE']      = $number( 'S_PAYDATE' );
+		$options['acting_settings']['remise']['show_x_pay_csv'] = $choice( 'show_x_pay_csv', $on_off, '' );
+		$send_urls = array(
+			'send_url_pc'      => '※クレジットカード決済の本番URLが正しくありません<br />',
+			'send_url_mbl'     => '※クレジットカード決済の本番URL(携帯)が正しくありません<br />',
+			'send_url_cvs_pc'  => '※コンビニ・電子マネー決済の本番URLが正しくありません<br />',
+			'send_url_cvs_mbl' => '※コンビニ・電子マネー決済の本番URL(携帯)が正しくありません<br />',
+		);
+		foreach ( $send_urls as $key => $message ) {
+			$send_url = trim( $str( $key ) );
+			if ( isset( $before[ $key ] ) && $before[ $key ] === $send_url ) {
+				$options['acting_settings']['remise'][ $key ] = $send_url;
+			} elseif ( $this->is_valid_send_url( $send_url ) ) {
+				$options['acting_settings']['remise'][ $key ] = $send_url;
+			} else {
+				$options['acting_settings']['remise'][ $key ] = ( isset( $before[ $key ] ) ) ? $before[ $key ] : '';
+				$this->error_mes                             .= $message;
+			}
+		}
 
 		if ( 'on' === $options['acting_settings']['remise']['card_activate'] || 'on' === $options['acting_settings']['remise']['conv_activate'] ) {
 			// if ( isset( $post_data['plan_remise'] ) && WCUtils::is_zero( $post_data['plan_remise'] ) ) {
 			// $this->error_mes .= '※サービスプランを選択してください<br />';
 			// }
-			if ( WCUtils::is_blank( $post_data['SHOPCO'] ) ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['remise']['SHOPCO'] ) ) {
 				$this->error_mes .= '※加盟店コードを入力してください<br />';
 			}
-			if ( WCUtils::is_blank( $post_data['HOSTID'] ) ) {
+			if ( WCUtils::is_blank( $options['acting_settings']['remise']['HOSTID'] ) ) {
 				$this->error_mes .= '※ホスト番号を入力してください<br />';
 			}
 			if ( 'on' === $options['acting_settings']['remise']['card_activate'] ) {
-				if ( 'public' === $options['acting_settings']['remise']['card_pc_ope'] && WCUtils::is_blank( $post_data['send_url_pc'] ) ) {
+				if ( 'public' === $options['acting_settings']['remise']['card_pc_ope'] && WCUtils::is_blank( $options['acting_settings']['remise']['send_url_pc'] ) ) {
 					$this->error_mes .= '※クレジットカード決済の本番URLを入力してください<br />';
 				}
 			}
 			if ( 'on' === $options['acting_settings']['remise']['conv_activate'] ) {
-				if ( WCUtils::is_blank( $post_data['S_PAYDATE'] ) ) {
+				if ( WCUtils::is_blank( $options['acting_settings']['remise']['S_PAYDATE'] ) ) {
 					$this->error_mes .= '※支払期限を入力してください<br />';
 				}
-				if ( 'public' === $options['acting_settings']['remise']['conv_pc_ope'] && WCUtils::is_blank( $post_data['send_url_cvs_pc'] ) ) {
+				if ( 'public' === $options['acting_settings']['remise']['conv_pc_ope'] && WCUtils::is_blank( $options['acting_settings']['remise']['send_url_cvs_pc'] ) ) {
 					$this->error_mes .= '※コンビニ・電子マネー決済の本番URLを入力してください<br />';
 				}
 			}
@@ -827,7 +893,7 @@ class REMISE_SETTLEMENT {
 			$usces->set_order_meta_value( 'settlement_id', wp_unslash( $_REQUEST['X-S_TORIHIKI_NO'] ), $order_id );
 			$usces->set_order_meta_value( 'wc_trans_id', wp_unslash( $_REQUEST['X-S_TORIHIKI_NO'] ), $order_id );
 			if ( isset( $_REQUEST['X-AC_MEMBERID'] ) ) {
-				$usces->set_order_meta_value( wp_unslash( $_REQUEST['X-AC_MEMBERID'] ), 'continuation', $order_id );
+				$usces->set_order_meta_value( 'continuation', wp_unslash( $_REQUEST['X-AC_MEMBERID'] ), $order_id );
 				$usces->set_member_meta_value( 'continue_memberid_' . $order_id, wp_unslash( $_REQUEST['X-AC_MEMBERID'] ) );
 			}
 			if ( isset( $_REQUEST['X-PAY_CSV'] ) ) {
@@ -1434,6 +1500,199 @@ class REMISE_SETTLEMENT {
 			return false;
 		}
 		return ( (int) $saved['member_id'] === $member_id );
+	}
+
+	/**
+	 * Keep the automatic charge values of the form that carries the transaction number.
+	 * Nothing is kept when the form has no automatic charge.
+	 *
+	 * @param  string $torihiki_no S_TORIHIKI_NO of the form.
+	 * @param  string $html        HTML that contains the form.
+	 * @return bool True when the values are kept.
+	 */
+	public static function save_autocharge_request( $torihiki_no, $html ) {
+		global $wpdb;
+
+		if ( ! is_scalar( $torihiki_no ) || ! is_string( $html ) ) {
+			return false;
+		}
+		$torihiki_no = (string) $torihiki_no;
+		if ( '' === $torihiki_no || 50 < strlen( $torihiki_no ) ) {
+			return false;
+		}
+		$values = self::get_autocharge_form_values( $torihiki_no, $html );
+		if ( ! isset( $values['AUTOCHARGE'] ) || '1' !== $values['AUTOCHARGE'] ) {
+			return false;
+		}
+		$wpdb->query(
+			$wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_access WHERE `acc_type` = %s AND `acc_key` = %s", self::AUTOCHARGE_REQUEST_TYPE, $torihiki_no )
+		);
+		$res = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->prefix}usces_access ( `acc_key`, `acc_type`, `acc_value`, `acc_date` ) VALUES ( %s, %s, %s, %s )",
+				$torihiki_no,
+				self::AUTOCHARGE_REQUEST_TYPE,
+				usces_serialize( $values ),
+				current_time( 'Y-m-d' )
+			)
+		);
+		return (bool) $res;
+	}
+
+	/**
+	 * Read the automatic charge values kept for a transaction number. The record is not deleted.
+	 *
+	 * @param  string $torihiki_no S_TORIHIKI_NO.
+	 * @return array|null Values by field name, or null when nothing is kept.
+	 */
+	public static function get_autocharge_request( $torihiki_no ) {
+		global $wpdb;
+
+		if ( ! is_scalar( $torihiki_no ) || '' === (string) $torihiki_no ) {
+			return null;
+		}
+		$values = usces_unserialize(
+			$wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT `acc_value` FROM {$wpdb->prefix}usces_access WHERE `acc_type` = %s AND `acc_key` = %s ORDER BY `ID` DESC LIMIT 1",
+					self::AUTOCHARGE_REQUEST_TYPE,
+					(string) $torihiki_no
+				)
+			)
+		);
+		if ( ! is_array( $values ) || ! isset( $values['AUTOCHARGE'] ) ) {
+			return null;
+		}
+		$request = array();
+		foreach ( $values as $name => $value ) {
+			if ( is_scalar( $value ) ) {
+				$request[ $name ] = (string) $value;
+			}
+		}
+		return $request;
+	}
+
+	/**
+	 * Compare the automatic charge values in a result notice with the values kept for the form.
+	 *
+	 * @param  string $torihiki_no S_TORIHIKI_NO.
+	 * @param  array  $data        Notice data.
+	 * @return string Empty when they match or nothing is kept, otherwise the text for the error log.
+	 */
+	public static function check_autocharge_notice( $torihiki_no, $data ) {
+		$request = self::get_autocharge_request( $torihiki_no );
+		if ( null === $request ) {
+			return '';
+		}
+		if ( '' === self::get_autocharge_notice_value( $data, 'X-AC_MEMBERID' ) ) {
+			return 'AUTOCHARGE MISMATCH (not registered)';
+		}
+		foreach ( array( 'AC_S_KAIIN_NO', 'AC_MEMBERID', 'AC_AMOUNT', 'AC_TAX', 'AC_TOTAL', 'AC_NEXT_DATE', 'AC_INTERVAL' ) as $name ) {
+			if ( ! isset( $request[ $name ] ) ) {
+				continue;
+			}
+			$form   = $request[ $name ];
+			$notice = self::get_autocharge_notice_value( $data, 'X-' . $name );
+			if ( 'AC_S_KAIIN_NO' === $name || 'AC_MEMBERID' === $name ) {
+				$matched = ( $form === $notice );
+			} elseif ( 'AC_NEXT_DATE' === $name ) {
+				$matched = ( preg_replace( '/[^0-9]/', '', $form ) === preg_replace( '/[^0-9]/', '', $notice ) );
+			} elseif ( 'AC_INTERVAL' === $name ) {
+				$matched = ( ltrim( strtoupper( $form ), '0' ) === ltrim( strtoupper( $notice ), '0' ) );
+			} else {
+				$form_amount = str_replace( ',', '', $form );
+				if ( ! is_numeric( $form_amount ) ) {
+					continue;
+				}
+				$notice_amount = ( '' === $notice ) ? '0' : str_replace( ',', '', $notice );
+				$matched       = ( is_numeric( $notice_amount ) && (int) round( (float) $notice_amount ) === (int) round( (float) $form_amount ) );
+			}
+			if ( ! $matched ) {
+				return 'AUTOCHARGE MISMATCH (' . $name . ': notice ' . substr( sanitize_text_field( $notice ), 0, 20 ) . ', form ' . substr( sanitize_text_field( $form ), 0, 20 ) . ')';
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Value of a field in a result notice.
+	 *
+	 * @param  array  $data Notice data.
+	 * @param  string $key  Field name.
+	 * @return string Trimmed value, or empty when the notice does not have it.
+	 */
+	private static function get_autocharge_notice_value( $data, $key ) {
+		if ( ! is_array( $data ) || ! isset( $data[ $key ] ) || ! is_scalar( $data[ $key ] ) ) {
+			return '';
+		}
+		return trim( (string) $data[ $key ] );
+	}
+
+	/**
+	 * Values of the automatic charge fields in the form that carries the transaction number.
+	 * Empty values, and fields given more than once with different values, are left out.
+	 *
+	 * @param  string $torihiki_no S_TORIHIKI_NO of the form.
+	 * @param  string $html        HTML that contains the form.
+	 * @return array Values by field name.
+	 */
+	private static function get_autocharge_form_values( $torihiki_no, $html ) {
+		$names = array( 'AUTOCHARGE', 'AC_S_KAIIN_NO', 'AC_MEMBERID', 'AC_AMOUNT', 'AC_TAX', 'AC_TOTAL', 'AC_NEXT_DATE', 'AC_INTERVAL' );
+		if ( ! preg_match_all( '/<input\b[^>]*>/i', $html, $tags, PREG_OFFSET_CAPTURE ) ) {
+			return array();
+		}
+		$position = null;
+		foreach ( $tags[0] as $tag ) {
+			$field = self::get_input_field( $tag[0] );
+			if ( null !== $field && 'S_TORIHIKI_NO' === $field['name'] && $torihiki_no === $field['value'] ) {
+				$position = $tag[1];
+				break;
+			}
+		}
+		if ( null === $position ) {
+			return array();
+		}
+		$start = strripos( substr( $html, 0, $position ), '<form' );
+		if ( false === $start ) {
+			return array();
+		}
+		$end  = stripos( $html, '</form', $position );
+		$form = ( false === $end ) ? substr( $html, $start ) : substr( $html, $start, $end - $start );
+		if ( ! preg_match_all( '/<input\b[^>]*>/i', $form, $inputs ) ) {
+			return array();
+		}
+		$found = array();
+		foreach ( $inputs[0] as $input ) {
+			$field = self::get_input_field( $input );
+			if ( null !== $field && in_array( $field['name'], $names, true ) ) {
+				$found[ $field['name'] ][] = $field['value'];
+			}
+		}
+		$values = array();
+		foreach ( $found as $name => $candidates ) {
+			$candidates = array_values( array_unique( $candidates ) );
+			if ( 1 === count( $candidates ) && '' !== $candidates[0] ) {
+				$values[ $name ] = $candidates[0];
+			}
+		}
+		return $values;
+	}
+
+	/**
+	 * Name and value of an input tag.
+	 *
+	 * @param  string $tag Input tag.
+	 * @return array|null Array of name and value, or null when the tag has no name.
+	 */
+	private static function get_input_field( $tag ) {
+		if ( ! preg_match( '/\sname\s*=\s*(["\'])(.*?)\1/is', $tag, $name ) ) {
+			return null;
+		}
+		$value = ( preg_match( '/\svalue\s*=\s*(["\'])(.*?)\1/is', $tag, $match ) ) ? $match[2] : '';
+		return array(
+			'name'  => trim( html_entity_decode( $name[2], ENT_QUOTES, 'UTF-8' ) ),
+			'value' => trim( html_entity_decode( $value, ENT_QUOTES, 'UTF-8' ) ),
+		);
 	}
 
 	/**

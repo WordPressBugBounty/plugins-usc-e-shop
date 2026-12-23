@@ -15,20 +15,20 @@ if ( ! empty( $this->options['member_page_data'] ) ) {
 } else {
 	$member_page_datas = array();
 }
-$agree_member_exp  = ( isset( $member_page_datas['agree_member_exp'] ) ) ? $member_page_datas['agree_member_exp'] : '';
-$agree_member_cont = ( isset( $member_page_datas['agree_member_cont'] ) ) ? $member_page_datas['agree_member_cont'] : '';
-$login_header      = ( isset( $member_page_datas['header']['login'] ) ) ? $member_page_datas['header']['login'] : '';
-$login_footer      = ( isset( $member_page_datas['footer']['login'] ) ) ? $member_page_datas['footer']['login'] : '';
-$newmember_header  = ( isset( $member_page_datas['header']['newmember'] ) ) ? $member_page_datas['header']['newmember'] : '';
-$newmember_footer  = ( isset( $member_page_datas['footer']['newmember'] ) ) ? $member_page_datas['footer']['newmember'] : '';
-$newpass_header    = ( isset( $member_page_datas['header']['newpass'] ) ) ? $member_page_datas['header']['newpass'] : '';
-$newpass_footer    = ( isset( $member_page_datas['footer']['newpass'] ) ) ? $member_page_datas['footer']['newpass'] : '';
-$changepass_header = ( isset( $member_page_datas['header']['changepass'] ) ) ? $member_page_datas['header']['changepass'] : '';
-$changepass_footer = ( isset( $member_page_datas['footer']['changepass'] ) ) ? $member_page_datas['footer']['changepass'] : '';
-$memberinfo_header = ( isset( $member_page_datas['header']['memberinfo'] ) ) ? $member_page_datas['header']['memberinfo'] : '';
-$memberinfo_footer = ( isset( $member_page_datas['footer']['memberinfo'] ) ) ? $member_page_datas['footer']['memberinfo'] : '';
-$completion_header = ( isset( $member_page_datas['header']['completion'] ) ) ? $member_page_datas['header']['completion'] : '';
-$completion_footer = ( isset( $member_page_datas['footer']['completion'] ) ) ? $member_page_datas['footer']['completion'] : '';
+$agree_member_exp  = ( isset( $member_page_datas['agree_member_exp'] ) && is_string( $member_page_datas['agree_member_exp'] ) ) ? esc_textarea( $member_page_datas['agree_member_exp'] ) : '';
+$agree_member_cont = ( isset( $member_page_datas['agree_member_cont'] ) && is_string( $member_page_datas['agree_member_cont'] ) ) ? esc_textarea( $member_page_datas['agree_member_cont'] ) : '';
+$login_header      = ( isset( $member_page_datas['header']['login'] ) && is_string( $member_page_datas['header']['login'] ) ) ? esc_textarea( $member_page_datas['header']['login'] ) : '';
+$login_footer      = ( isset( $member_page_datas['footer']['login'] ) && is_string( $member_page_datas['footer']['login'] ) ) ? esc_textarea( $member_page_datas['footer']['login'] ) : '';
+$newmember_header  = ( isset( $member_page_datas['header']['newmember'] ) && is_string( $member_page_datas['header']['newmember'] ) ) ? esc_textarea( $member_page_datas['header']['newmember'] ) : '';
+$newmember_footer  = ( isset( $member_page_datas['footer']['newmember'] ) && is_string( $member_page_datas['footer']['newmember'] ) ) ? esc_textarea( $member_page_datas['footer']['newmember'] ) : '';
+$newpass_header    = ( isset( $member_page_datas['header']['newpass'] ) && is_string( $member_page_datas['header']['newpass'] ) ) ? esc_textarea( $member_page_datas['header']['newpass'] ) : '';
+$newpass_footer    = ( isset( $member_page_datas['footer']['newpass'] ) && is_string( $member_page_datas['footer']['newpass'] ) ) ? esc_textarea( $member_page_datas['footer']['newpass'] ) : '';
+$changepass_header = ( isset( $member_page_datas['header']['changepass'] ) && is_string( $member_page_datas['header']['changepass'] ) ) ? esc_textarea( $member_page_datas['header']['changepass'] ) : '';
+$changepass_footer = ( isset( $member_page_datas['footer']['changepass'] ) && is_string( $member_page_datas['footer']['changepass'] ) ) ? esc_textarea( $member_page_datas['footer']['changepass'] ) : '';
+$memberinfo_header = ( isset( $member_page_datas['header']['memberinfo'] ) && is_string( $member_page_datas['header']['memberinfo'] ) ) ? esc_textarea( $member_page_datas['header']['memberinfo'] ) : '';
+$memberinfo_footer = ( isset( $member_page_datas['footer']['memberinfo'] ) && is_string( $member_page_datas['footer']['memberinfo'] ) ) ? esc_textarea( $member_page_datas['footer']['memberinfo'] ) : '';
+$completion_header = ( isset( $member_page_datas['header']['completion'] ) && is_string( $member_page_datas['header']['completion'] ) ) ? esc_textarea( $member_page_datas['header']['completion'] ) : '';
+$completion_footer = ( isset( $member_page_datas['footer']['completion'] ) && is_string( $member_page_datas['footer']['completion'] ) ) ? esc_textarea( $member_page_datas['footer']['completion'] ) : '';
 ?>
 <script type="text/javascript">
 jQuery(function($) {
@@ -521,7 +521,7 @@ jQuery(function($) {
 </div><!--member_page_setting_1-->
 <?php
 $csmb_meta        = usces_has_custom_field_meta( 'member' );
-$csmb_display     = ( empty( $csmb_meta ) ) ? ' style="display: none;"' : '';
+$csmb_display     = ( empty( $csmb_meta ) ) ? 'display: none;' : '';
 $csmb_means       = get_option( 'usces_custom_member_select' );
 $csmb_meansoption = '';
 foreach ( $csmb_means as $meankey => $meanvalue ) {
@@ -538,7 +538,7 @@ foreach ( $positions as $poskey => $posvalue ) {
 	<h3><span><?php esc_html_e( 'Custom member field', 'usces' ); ?><a style="cursor:pointer;" onclick="toggleVisibility('ex_custom_member');"><?php esc_html_e( '(Explain)', 'usces' ); ?></a></span></h3>
 	<div class="inside">
 	<div id="postoptcustomstuff">
-	<table id="csmb-list-table" class="list"<?php echo esc_attr( $csmb_display ); ?>>
+	<table id="csmb-list-table" class="list" style="<?php echo esc_attr( $csmb_display ); ?>">
 		<thead>
 		<tr>
 		<th class="left"><?php esc_html_e( 'key name', 'usces' ); ?></th>
@@ -598,7 +598,7 @@ if ( is_array( $csmb_meta ) ) {
 </div><!--member_page_setting_2-->
 <?php
 $admb_meta        = usces_has_custom_field_meta( 'admin_member' );
-$admb_display     = ( empty( $admb_meta ) ) ? ' style="display: none;"' : '';
+$admb_display     = ( empty( $admb_meta ) ) ? 'display: none;' : '';
 $admb_means       = get_option( 'usces_custom_member_select' );
 $admb_meansoption = '';
 foreach ( $admb_means as $meankey => $meanvalue ) {
@@ -610,7 +610,7 @@ foreach ( $admb_means as $meankey => $meanvalue ) {
 	<h3><span><?php esc_html_e( 'Admin custom field', 'usces' ); ?><a style="cursor:pointer;" onclick="toggleVisibility('ex_admin_custom_member');"><?php esc_html_e( '(Explain)', 'usces' ); ?></a></span></h3>
 	<div class="inside">
 	<div id="postoptcustomstuff">
-	<table id="admb-list-table" class="list"<?php echo esc_attr( $admb_display ); ?>>
+	<table id="admb-list-table" class="list" style="<?php echo esc_attr( $admb_display ); ?>">
 		<thead>
 		<tr>
 		<th class="left"><?php esc_html_e( 'key name', 'usces' ); ?></th>

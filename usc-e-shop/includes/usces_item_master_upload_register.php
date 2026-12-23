@@ -114,7 +114,6 @@ check_admin_referer( 'wel_item' );
 $progress_ajax_nonce = wp_create_nonce( 'wel_progress_check_ajax' );
 $progressfile        = 'progress.txt';
 $logfile_txt         = 'log.txt';
-$logfile             = WP_CONTENT_URL . USCES_UPLOAD_TEMP . '/log.txt';
 $_REQUEST['action']  = 'itemcsv';
 
 $tempfilename = usces_item_uploadcsv();
@@ -126,7 +125,6 @@ $check_mode   = isset( $_REQUEST['checkcsv'] ) ? 1 : 0;
 	var progressfile = '<?php echo esc_js( $progressfile ); ?>';
 	var progress_ajax_nonce = '<?php echo esc_js( $progress_ajax_nonce ); ?>';
 	var tempfilename = '<?php echo esc_js( $tempfilename ); ?>';
-	var logfile = '<?php echo esc_js( $logfile ); ?>';
 	var check_mode = '<?php echo esc_js( $check_mode ); ?>';
 	var upload_mode = '<?php echo esc_js( $upload_mode ); ?>';
 
@@ -152,16 +150,16 @@ $check_mode   = isset( $_REQUEST['checkcsv'] ) ? 1 : 0;
 			$.ajax( s ).done(function( data ){
 
 				if ( data.status ) {
-					$("#status").html(data.status);
+					$("#status").text(data.status);
 				}
 				if ( data.progress ) {
-					$("#msg").html(data.progress);
+					$("#msg").text(data.progress);
 				}
 				if ( typeof( data.info ) != 'undefined' ) {
-					$("#filename").html(data.info.filename);
-					$("#mode").html(data.info.mode);
-					$("#rowcount").html(data.info.rowcount);
-					$("#header").html(data.info.header);
+					$("#filename").text(data.info.filename);
+					$("#mode").text(data.info.mode);
+					$("#rowcount").text(data.info.rowcount);
+					$("#header").text(data.info.header);
 				}
 
 				if ( typeof( data.all ) != 'undefined' && typeof( data.i ) != 'undefined' ) {
@@ -172,7 +170,7 @@ $check_mode   = isset( $_REQUEST['checkcsv'] ) ? 1 : 0;
 				if ( typeof( data.flag ) != 'undefined' && 'complete' == data.flag ) {
 					checkPRG.completed();
 				} else {
-					setTimeout( checkPRG.refreshProgress(), 1000 );
+					setTimeout( checkPRG.refreshProgress, 1000 );
 				}
 
 				//console.log(data);
@@ -198,7 +196,14 @@ $check_mode   = isset( $_REQUEST['checkcsv'] ) ? 1 : 0;
 					'noheader': 'true'
 				}
 			}).done(function( logdata ) {
-				$("#reg_work").html( '<div>' + logdata.replace(/\n/g, '<br>') + '</div>' );
+				var $logbox = $('<div>');
+				$.each( String( logdata ).split( '\n' ), function( i, line ) {
+					if ( 0 < i ) {
+						$logbox.append( $('<br>') );
+					}
+					$logbox.append( document.createTextNode( line ) );
+				});
+				$("#reg_work").empty().append( $logbox );
 			});
 			$('#download_file').html('<?php esc_html_e( '( Download )', 'usces' ); ?>');
 		},
@@ -226,7 +231,7 @@ $check_mode   = isset( $_REQUEST['checkcsv'] ) ? 1 : 0;
 					'err_num'     : err_num,
 					'checkcsv'    : 1,
 					'noheader'    : 'true',
-					'_wpnonce'    : '<?php echo esc_js( wp_create_nonce() ); ?>'
+					'_wpnonce'    : '<?php echo esc_js( wp_create_nonce( 'wel_item_upload_ajax' ) ); ?>'
 				};
 			} else {
 				s.data = {
@@ -237,7 +242,7 @@ $check_mode   = isset( $_REQUEST['checkcsv'] ) ? 1 : 0;
 					'comp_num'    : comp_num,
 					'err_num'     : err_num,
 					'noheader'    : 'true',
-					'_wpnonce'    : '<?php echo esc_js( wp_create_nonce() ); ?>'
+					'_wpnonce'    : '<?php echo esc_js( wp_create_nonce( 'wel_item_upload_ajax' ) ); ?>'
 				};
 			}
 
@@ -259,14 +264,19 @@ $check_mode   = isset( $_REQUEST['checkcsv'] ) ? 1 : 0;
 			return;
 		},
 	};
-	setTimeout( checkPRG.refreshProgress(), 1000 );
+	setTimeout( checkPRG.refreshProgress, 1000 );
 
 	if ( tempfilename ) {
 		itemCSV.registration( 0, 0, 0 );
 	}
 
 	$("#download_file").on('click', function () {
-		$.get( logfile ).done(function (data) {
+		$.post( uscesL10n.requestFile, {
+			'action': 'wel_item_progress_completed_ajax',
+			'logfile': '<?php echo esc_js( $logfile_txt ); ?>',
+			'nonce': progress_ajax_nonce,
+			'noheader': 'true'
+		} ).done(function (data) {
 			var blob= new Blob([data]);
 			var link= document.createElement('a');
 			link.href= window.URL.createObjectURL(blob);

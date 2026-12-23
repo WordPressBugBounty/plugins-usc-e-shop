@@ -381,6 +381,12 @@ class Logger {
 		global $usces;
 		$member_id   = $this->entity_id;
 		$member_data = $usces->get_member_info( $member_id );
+		// Leave out the password values of the member.
+		foreach ( array_keys( (array) $member_data ) as $data_key ) {
+			if ( in_array( $data_key, array( 'mem_pass', 'mem_salt' ), true ) || false !== stripos( (string) $data_key, 'passwd' ) || false !== stripos( (string) $data_key, 'password' ) ) {
+				unset( $member_data[ $data_key ] );
+			}
+		}
 
 		$member_data['custom_member']       = $this->get_custom_member_data( 'member', $member_id );
 		$member_data['custom_admin_member'] = $this->get_custom_member_data( 'admin_member', $member_id );
@@ -544,6 +550,13 @@ class Logger {
 	private static function get_instance( $entity_id, $screen, $action ) {
 		$logger = new self( $entity_id, $screen, $action );
 		$logger->set_entity_type();
+		// Order and member logs use the numeric ID.
+		if ( '' !== $logger->entity_type ) {
+			if ( is_array( $entity_id ) ) {
+				$entity_id = reset( $entity_id );
+			}
+			$logger->entity_id = is_scalar( $entity_id ) ? (int) $entity_id : 0;
+		}
 		return $logger;
 	}
 
@@ -798,15 +811,15 @@ class Logger {
 		if ( ! empty( $before_value ) || ! empty( $after_value ) ) {
 			$welcartpay   = WELCARTPAY_SETTLEMENT::get_instance();
 			$after_data   = array();
-			$log          = usces_unserialize( $after_value['log'] );
+			$log          = usces_unserialize( isset( $after_value['log'] ) ? $after_value['log'] : array() );
 			$operate_name = ( isset( $log['OperateId'] ) ) ? $welcartpay->get_operate_name( $log['OperateId'] ) : '';
 			$amount       = ( isset( $log['Amount'] ) ) ? usces_crform( $log['Amount'], false, true, 'return', true ) : '';
 
-			$after_data['TransactionDate'] = $after_value['datetime'];
-			$after_data['TransactionId']   = $log['TransactionId'];
+			$after_data['TransactionDate'] = isset( $after_value['datetime'] ) ? $after_value['datetime'] : '';
+			$after_data['TransactionId']   = isset( $log['TransactionId'] ) ? $log['TransactionId'] : '';
 			$after_data['OperateId']       = $operate_name;
 			$after_data['Amount']          = $amount;
-			$after_data['ResponseCd']      = $log['ResponseCd'];
+			$after_data['ResponseCd']      = isset( $log['ResponseCd'] ) ? $log['ResponseCd'] : '';
 
 			$field_data = $this->prepare_group_data( $display_field, $before_value, $after_data );
 		}

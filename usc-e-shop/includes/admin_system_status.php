@@ -18,10 +18,9 @@ $welcart_information = get_welcart_system_information();
 $loaded_extensions   = get_loaded_extensions();
 $ini_confs           = ini_get_all();
 
-$version_check = wp_remote_get( 'https://api.wordpress.org/core/version-check/1.7/' );
-$api_response  = json_decode( wp_remote_retrieve_body( $version_check ), true );
-if ( $api_response && isset( $api_response['offers'], $api_response['offers'][0], $api_response['offers'][0]['version'] ) ) {
-	$latest_version = $api_response['offers'][0]['version'];
+$update_core = get_site_transient( 'update_core' );
+if ( isset( $update_core->updates[0]->current ) ) {
+	$latest_version = $update_core->updates[0]->current;
 } else {
 	$latest_version = $environment['wp_version'];
 }
@@ -603,7 +602,7 @@ endforeach;
 		<td data-export-label="Target Market"><?php esc_html_e( 'Target Market', 'usces' ); ?> :</td>
 <?php
 $target_market_country = array();
-foreach ( $welcart_information['target_market'] as $key => $value ) {
+foreach ( (array) $welcart_information['target_market'] as $key => $value ) {
 	if ( isset( $welcart_information['country'][ $value ] ) ) {
 		$target_market_country[] = $welcart_information['country'][ $value ];
 	}

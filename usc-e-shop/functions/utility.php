@@ -646,9 +646,9 @@ function usces_upgrade_11() {
  * Output log data.
  *
  * @param mixed  $log Log.
- * @param string $file Output.
- * @param string $type Type.
- * @param string $key Key.
+ * @param string $file Output. 'db' or a log name such as 'acting_transaction.log'.
+ * @param string $type Type. Used when $file is 'db'.
+ * @param string $key Key. Used when $file is 'db'.
  */
 function usces_log( $log, $file, $type = '', $key = '' ) {
 	global $wpdb;
@@ -661,38 +661,16 @@ function usces_log( $log, $file, $type = '', $key = '' ) {
 
 	} else {
 
-		$logdir    = USCES_PLUGIN_DIR . '/logs';
-		$file_path = $logdir . '/' . $file;
-		if ( is_dir( $file_path ) ) {
-			return;
-		}
-
-		// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Writes the .htaccess that blocks web access to the log directory and appends to the log file.
-		$htaccess_path = $logdir . '/.htaccess';
-		if ( ! file_exists( $htaccess_path ) ) {
-			if ( $ht = @fopen( $htaccess_path, 'w' ) ) {
-				fwrite( $ht, 'Order deny,allow' . "\n" );
-				fwrite( $ht, 'Deny from all' . "\n" );
-				fclose( $ht );
-			}
-		}
-
-		if ( is_writable( $file_path ) || ( 'db' != $file && 'test' == $type ) ) {
-			$log = date( '[Y-m-d H:i:s]', current_time( 'timestamp' ) ) . "\t" . $log . "\n";
-			if ( $fp = @fopen( $file_path, 'a' ) ) {
-				fwrite( $fp, $log );
-				fclose( $fp );
-			}
-			// phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.WP.AlternativeFunctions.file_system_operations_fclose, WordPress.WP.AlternativeFunctions.file_system_operations_is_writable
-		} else {
-
-			$type       = 'unwritable';
-			$key        = $file;
-			$table_name = $wpdb->prefix . 'usces_log';
-			$query      = $wpdb->prepare( "INSERT INTO $table_name ( datetime, log, log_type, log_key ) VALUES( %s, %s, %s, %s )", current_time( 'mysql' ), $log, $type, $key );
-			$wpdb->query( $query );
-
-		}
+		// Logs named by a file are kept in the table, not in a file under the plugin directory.
+		$wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$wpdb->prefix}usces_log ( `datetime`, `log`, `log_type`, `log_key` ) VALUES ( %s, %s, %s, %s )",
+				current_time( 'mysql' ),
+				$log,
+				'file_log',
+				$file
+			)
+		);
 	}
 }
 
@@ -949,7 +927,7 @@ function usces_filter_delivery_check_custom_order( $mes ) {
 	foreach ( $meta as $key => $entry ) {
 		$essential = $entry['essential'];
 		if ( 1 === (int) $essential ) {
-			$name  = $entry['name'];
+			$name  = esc_html( $entry['name'] );
 			$means = $entry['means'];
 			if ( 2 === (int) $means ) { /* Text */
 				if ( isset( $_POST['custom_order'][ $key ] ) && WCUtils::is_blank( $_POST['custom_order'][ $key ] ) ) {
@@ -978,7 +956,7 @@ function usces_filter_customer_check_custom_customer( $mes ) {
 	foreach ( $meta as $key => $entry ) {
 		$essential = $entry['essential'];
 		if ( 1 === (int) $essential ) {
-			$name  = $entry['name'];
+			$name  = esc_html( $entry['name'] );
 			$means = $entry['means'];
 			if ( 2 === (int) $means ) { /* Text */
 				if ( WCUtils::is_blank( $_POST['custom_customer'][ $key ] ) ) {
@@ -1008,7 +986,7 @@ function usces_filter_delivery_check_custom_delivery( $mes ) {
 		foreach ( $meta as $key => $entry ) {
 			$essential = $entry['essential'];
 			if ( 1 === (int) $essential ) {
-				$name  = $entry['name'];
+				$name  = esc_html( $entry['name'] );
 				$means = $entry['means'];
 				if ( 2 === (int) $means ) { /* Text */
 					if ( WCUtils::is_blank( $_POST['custom_delivery'][ $key ] ) ) {
@@ -1051,7 +1029,7 @@ function usces_filter_member_check_custom_member( $mes ) {
 	foreach ( $meta as $key => $entry ) {
 		$essential = $entry['essential'];
 		if ( 1 === (int) $essential ) {
-			$name  = $entry['name'];
+			$name  = esc_html( $entry['name'] );
 			$means = $entry['means'];
 			if ( 2 === (int) $means ) { /* Text */
 				if ( WCUtils::is_blank( $_POST['custom_member'][ $key ] ) ) {
@@ -1571,6 +1549,26 @@ function usces_is_reserved_file( $file_path, $dir = 0 ) {
 }
 
 /**
+ * Place files that deny direct access in the upload work directory.
+ *
+ * @param string $dir Directory path.
+ */
+function wel_protect_upload_temp_dir( $dir ) {
+	if ( ! is_dir( $dir ) || ! wp_is_writable( $dir ) ) {
+		return;
+	}
+	$dir = trailingslashit( $dir );
+	if ( ! file_exists( $dir . '.htaccess' ) ) {
+		$content  = "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n";
+		$content .= "<IfModule !mod_authz_core.c>\n\tOrder deny,allow\n\tDeny from all\n</IfModule>\n";
+		file_put_contents( $dir . '.htaccess', $content );
+	}
+	if ( ! file_exists( $dir . 'index.php' ) ) {
+		file_put_contents( $dir . 'index.php', "<?php\n// Silence is golden.\n" );
+	}
+}
+
+/**
  * Whether the current page is a cart page.
  *
  * @return boolean True if cart page, false other page.
@@ -1901,4 +1899,24 @@ function wel_strip_unserialized_objects( $value ) {
  */
 function usces_mail_text_value( $value ) {
 	return str_replace( array( '[', ']' ), array( '［', '］' ), (string) $value );
+}
+
+/**
+ * Get a delivery method name for display.
+ *
+ * @param string $name Stored delivery method name.
+ * @return string
+ */
+function wel_get_delivery_method_name( $name ) {
+	return stripslashes( (string) $name );
+}
+
+/**
+ * Get a plain text value for text mails.
+ *
+ * @param string $value Value.
+ * @return string
+ */
+function wel_mail_plain_text( $value ) {
+	return wp_specialchars_decode( (string) $value, ENT_QUOTES );
 }

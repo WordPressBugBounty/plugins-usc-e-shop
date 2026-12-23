@@ -54,6 +54,7 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 		<input name="backDelivery" type="submit" id="back_button" class="back_to_delivery_button" value="' . apply_filters( 'usces_filter_confirm_prebutton_value', __( 'Back', 'usces' ) ) . '"' . apply_filters( 'usces_filter_confirm_prebutton', null ) . ' />
 		<input name="purchase" type="submit" id="purchase_button" class="checkout_button" value="' . $checkout_button_value . '"' . apply_filters( 'usces_filter_confirm_nextbutton', null ) . $purchase_disabled . ' /></div>';
 	$html         .= apply_filters( 'usces_filter_confirm_inform', $purchase_html, $payments, $acting_flag, $rand, $purchase_disabled );
+	$html         .= usces_confirm_fingerprint_field();
 	$html         .= '</form>';
 } else {
 	$send_item_code = apply_filters( 'usces_filter_settlement_item_code', $usces->getItemCode( $cart[0]['post_id'] ) );
@@ -76,12 +77,12 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			USCES_ACTING_RETURN_GUARD::issue_key( 'remise_card', $rand );
 			$member   = $usces->get_member();
 			$send_url = ( 'public' == $acting_opts['card_pc_ope'] ) ? $acting_opts['send_url_pc'] : $acting_opts['send_url_pc_test'];
-			$html    .= '<form id="purchase_form" name="purchase_form" action="' . $send_url . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}" accept-charset="Shift_JIS">
+			$html    .= '<form id="purchase_form" name="purchase_form" action="' . esc_url( $send_url ) . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}" accept-charset="Shift_JIS">
 				<input type="hidden" name="SHOPCO" value="' . esc_attr( $acting_opts['SHOPCO'] ) . '" />
 				<input type="hidden" name="HOSTID" value="' . esc_attr( $acting_opts['HOSTID'] ) . '" />
-				<input type="hidden" name="REMARKS3" value="' . $acting_opts['REMARKS3'] . '" />
+				<input type="hidden" name="REMARKS3" value="' . esc_attr( $acting_opts['REMARKS3'] ) . '" />
 				<input type="hidden" name="S_TORIHIKI_NO" value="' . $rand . '" />
-				<input type="hidden" name="JOB" value="' . apply_filters( 'usces_filter_remise_card_job', $acting_opts['card_jb'] ) . '" />
+				<input type="hidden" name="JOB" value="' . esc_attr( apply_filters( 'usces_filter_remise_card_job', $acting_opts['card_jb'] ) ) . '" />
 				<input type="hidden" name="MAIL" value="' . esc_attr( $usces_entries['customer']['mailaddress1'] ) . '" />
 				<input type="hidden" name="ITEM" value="' . apply_filters( 'usces_filter_remise_card_item', '0000120' ) . '" />
 				<input type="hidden" name="TOTAL" value="' . usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false ) . '" />
@@ -140,6 +141,8 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$html .= '<input type="hidden" name="dummy" value="&#65533;" />';
 			$html .= '<div class="send"><input name="purchase" type="submit" id="purchase_button" class="checkout_button" value="' . $checkout_button_value . '"' . apply_filters( 'usces_filter_confirm_nextbutton', ' onClick="document.charset=\'Shift_JIS\';"' ) . $purchase_disabled . ' /></div>';
 			$html  = apply_filters( 'usces_filter_confirm_inform', $html, $payments, $acting_flag, $rand, $purchase_disabled );
+			// Keep the automatic charge values of this form under the transaction number.
+			REMISE_SETTLEMENT::save_autocharge_request( $rand, $html );
 			$html .= '</form>';
 			$html .= '<form action="' . USCES_CART_URL . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}">
 				<div class="send"><input name="backDelivery" type="submit" id="back_button" class="back_to_delivery_button" value="' . __( 'Back', 'usces' ) . '"' . apply_filters( 'usces_filter_confirm_prebutton', null ) . ' /></div>';
@@ -177,10 +180,10 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 					$kana2 = '';
 				}
 			}
-			$html .= '<form id="purchase_form" name="purchase_form" action="' . $send_url . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}" accept-charset="Shift_JIS">
+			$html .= '<form id="purchase_form" name="purchase_form" action="' . esc_url( $send_url ) . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}" accept-charset="Shift_JIS">
 				<input type="hidden" name="SHOPCO" value="' . esc_attr( $acting_opts['SHOPCO'] ) . '" />
 				<input type="hidden" name="HOSTID" value="' . esc_attr( $acting_opts['HOSTID'] ) . '" />
-				<input type="hidden" name="REMARKS3" value="' . $acting_opts['REMARKS3'] . '" />
+				<input type="hidden" name="REMARKS3" value="' . esc_attr( $acting_opts['REMARKS3'] ) . '" />
 				<input type="hidden" name="S_TORIHIKI_NO" value="' . $rand . '" />
 				<input type="hidden" name="NAME1" value="' . esc_attr( mb_substr( $usces_entries['customer']['name1'], 0, 20, 'UTF-8' ) ) . '" />
 				<input type="hidden" name="NAME2" value="' . esc_attr( mb_substr( $usces_entries['customer']['name2'], 0, 20, 'UTF-8' ) ) . '" />
@@ -258,10 +261,10 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 				$am = $usces_entries['order']['total_full_price'];
 			}
 
-			$purchase_html  = '<form id="purchase_form" name="purchase_form" action="' . $acting_opts['send_url'] . '" method="post" onKeyDown="if(event.keyCode == 13) {return false;}" >
-				<input type="hidden" name="aid" value="' . $acting_opts['aid'] . '" />
+			$purchase_html  = '<form id="purchase_form" name="purchase_form" action="' . esc_url( $acting_opts['send_url'] ) . '" method="post" onKeyDown="if(event.keyCode == 13) {return false;}" >
+				<input type="hidden" name="aid" value="' . esc_attr( $acting_opts['aid'] ) . '" />
 				<input type="hidden" name="cod" value="' . $rand . '" />
-				<input type="hidden" name="jb" value="' . $acting_opts['card_jb'] . '" />
+				<input type="hidden" name="jb" value="' . esc_attr( $acting_opts['card_jb'] ) . '" />
 				<input type="hidden" name="am" value="' . $am . '" />
 				<input type="hidden" name="tx" value="' . $tx . '" />
 				<input type="hidden" name="sf" value="' . $sf . '" />
@@ -309,8 +312,8 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 				$am = $usces_entries['order']['total_full_price'];
 			}
 
-			$html .= '<form id="purchase_form" name="purchase_form" action="' . $acting_opts['send_url'] . '" method="post" onKeyDown="if(event.keyCode == 13) {return false;}" >
-				<input type="hidden" name="aid" value="' . $acting_opts['aid'] . '" />
+			$html .= '<form id="purchase_form" name="purchase_form" action="' . esc_url( $acting_opts['send_url'] ) . '" method="post" onKeyDown="if(event.keyCode == 13) {return false;}" >
+				<input type="hidden" name="aid" value="' . esc_attr( $acting_opts['aid'] ) . '" />
 				<input type="hidden" name="cod" value="' . $rand . '" />
 				<input type="hidden" name="jb" value="CAPTURE" />
 				<input type="hidden" name="am" value="' . $am . '" />
@@ -360,8 +363,8 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 				$am = $usces_entries['order']['total_full_price'];
 			}
 
-			$html .= '<form id="purchase_form" name="purchase_form" action="' . $acting_opts['send_url'] . '" method="post" onKeyDown="if(event.keyCode == 13) {return false;}" >
-				<input type="hidden" name="aid" value="' . $acting_opts['aid'] . '" />
+			$html .= '<form id="purchase_form" name="purchase_form" action="' . esc_url( $acting_opts['send_url'] ) . '" method="post" onKeyDown="if(event.keyCode == 13) {return false;}" >
+				<input type="hidden" name="aid" value="' . esc_attr( $acting_opts['aid'] ) . '" />
 				<input type="hidden" name="cod" value="' . $rand . '" />
 				<input type="hidden" name="jb" value="CAPTURE" />
 				<input type="hidden" name="am" value="' . $am . '" />
@@ -407,8 +410,8 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$tel               = str_replace( '-', '', $usces_entries['customer']['tel'] );
 			$redirect_url      = USCES_ACTING_RETURN_GUARD::add_restore_token( USCES_CART_URL . $usces->delim . 'acting=telecom_card&acting_return=1&result=1&option=' . $rand, $rand, 'telecom_card' );
 			$redirect_back_url = USCES_CART_URL . $usces->delim . 'confirm=1';
-			$html             .= '<form id="purchase_form" action="' . $send_url . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}">
-				<input type="hidden" name="clientip" value="' . $acting_opts['clientip'] . '">
+			$html             .= '<form id="purchase_form" action="' . esc_url( $send_url ) . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}">
+				<input type="hidden" name="clientip" value="' . esc_attr( $acting_opts['clientip'] ) . '">
 				<input type="hidden" name="money" value="' . apply_filters( 'usces_filter_acting_amount', $money, $acting_flag ) . '">
 				<input type="hidden" name="sendid" value="' . $memid . '">
 				<input type="hidden" name="usrtel" value="' . esc_attr( $tel ) . '">
@@ -435,7 +438,7 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$money            .= usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false );
 			$redirect_back_url = USCES_CART_URL . $usces->delim . 'acting=telecom_edy&acting_return=1&reg_order=1';
 			$html             .= '<form id="purchase_form" action="' . USCES_CART_URL . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}">
-				<input type="hidden" name="clientip" value="' . $acting_opts['clientip'] . '">
+				<input type="hidden" name="clientip" value="' . esc_attr( $acting_opts['clientip'] ) . '">
 				<input type="hidden" name="sendid" value="' . $memid . '">
 				<input type="hidden" name="money" value="' . apply_filters( 'usces_filter_acting_amount', $money, $acting_flag ) . '">
 				<input type="hidden" name="redirect_back_url" value="' . $redirect_back_url . '">
@@ -478,15 +481,15 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$server_send = ( USCES_CART_URL === $send_url );
 
 			$kakutei = ( empty( $acting_opts['card_kakutei'] ) ) ? '0' : $acting_opts['card_kakutei'];
-			$html   .= '<form id="purchase_form" name="purchase_form" action="' . $send_url . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}" accept-charset="Shift_JIS">
-				<input type="hidden" name="IP" value="' . $acting_opts['card_ip'] . '" />
+			$html   .= '<form id="purchase_form" name="purchase_form" action="' . esc_url( $send_url ) . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}" accept-charset="Shift_JIS">
+				<input type="hidden" name="IP" value="' . esc_attr( $acting_opts['card_ip'] ) . '" />
 				<input type="hidden" name="SID" value="' . $sid . '" />';
 			if ( ! $server_send ) {
 				$html .= '<input type="hidden" name="N1" value="' . esc_attr( $item_name ) . '">
 				<input type="hidden" name="K1" value="' . usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false ) . '">';
 			}
 			$html .= '<input type="hidden" name="FUKA" value="' . $fuka . '" />
-				<input type="hidden" name="KAKUTEI" value="' . $kakutei . '" />
+				<input type="hidden" name="KAKUTEI" value="' . esc_attr( $kakutei ) . '" />
 				<input type="hidden" name="STORE" value="51" />
 				<input type="hidden" name="NAME1" value="' . esc_attr( mb_strimwidth( $usces_entries['customer']['name1'], 0, 20, '', 'UTF-8' ) ) . '" />
 				<input type="hidden" name="NAME2" value="' . esc_attr( mb_strimwidth( $usces_entries['customer']['name2'], 0, 20, '', 'UTF-8' ) ) . '" />
@@ -502,7 +505,7 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 				// The link type request does not need the merchant password ( PASS ).
 				// Return true with the filter to send it as before.
 				if ( apply_filters( 'usces_filter_digitalcheck_card_send_pass', false, $ip_user_id ) ) {
-					$html .= '<input type="hidden" name="PASS" value="' . $acting_opts['card_pass'] . '">';
+					$html .= '<input type="hidden" name="PASS" value="' . esc_attr( $acting_opts['card_pass'] ) . '">';
 				}
 				$html .= '<input type="hidden" name="IP_USER_ID" value="' . $ip_user_id . '">';
 			}
@@ -542,11 +545,11 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$conv_store = ( isset( $acting_opts['conv_store'] ) && is_array( $acting_opts['conv_store'] ) ) ? $acting_opts['conv_store'] : array();
 			$store      = ( 1 === count( $conv_store ) ) ? $conv_store[0] : '99';
 			$html                      .= '<form id="purchase_form" name="purchase_form" action="' . USCES_CART_URL . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}" accept-charset="Shift_JIS">
-				<input type="hidden" name="IP" value="' . $acting_opts['conv_ip'] . '" />
+				<input type="hidden" name="IP" value="' . esc_attr( $acting_opts['conv_ip'] ) . '" />
 				<input type="hidden" name="SID" value="' . $sid . '" />
 				<input type="hidden" name="N1" value="' . esc_attr( $item_name ) . '">
 				<input type="hidden" name="K1" value="' . usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false ) . '">
-				<input type="hidden" name="STORE" value="' . $store . '" />
+				<input type="hidden" name="STORE" value="' . esc_attr( $store ) . '" />
 				<input type="hidden" name="FUKA" value="' . $acting_flag . '" />
 				<input type="hidden" name="KIGEN" value="' . $kigen . '" />
 				<input type="hidden" name="NAME1" value="' . esc_attr( mb_strimwidth( $usces_entries['customer']['name1'], 0, 20, '', 'UTF-8' ) ) . '" />
@@ -589,13 +592,13 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$amount  = apply_filters( 'usces_filter_acting_amount', usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false ), $acting_flag );
 			$schksum = $p_ver . $stdate . $stran . $bkcode . $acting_opts['shopid'] . $acting_opts['cshopid'] . $amount . $acting_opts['hash_pass'];
 			$schksum = htmlspecialchars( md5( $schksum ), ENT_COMPAT );
-			$html   .= '<form id="purchase_form" action="' . $send_url . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}" accept-charset="Shift_JIS">
+			$html   .= '<form id="purchase_form" action="' . esc_url( $send_url ) . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}" accept-charset="Shift_JIS">
 				<input type="hidden" name="p_ver" value="' . $p_ver . '">
 				<input type="hidden" name="stdate" value="' . $stdate . '">
 				<input type="hidden" name="stran" value="' . $stran . '">
 				<input type="hidden" name="bkcode" value="' . $bkcode . '">
-				<input type="hidden" name="shopid" value="' . $acting_opts['shopid'] . '">
-				<input type="hidden" name="cshopid" value="' . $acting_opts['cshopid'] . '">
+				<input type="hidden" name="shopid" value="' . esc_attr( $acting_opts['shopid'] ) . '">
+				<input type="hidden" name="cshopid" value="' . esc_attr( $acting_opts['cshopid'] ) . '">
 				<input type="hidden" name="amount" value="' . $amount . '">
 				<input type="hidden" name="schksum" value="' . $schksum . '">';
 			$html   .= '<input type="hidden" name="dummy" value="&#65533;" />';
@@ -625,13 +628,13 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			$tel        = str_replace( '-', '', $usces_entries['customer']['tel'] );
 			$schksum    = $p_ver . $stdate . $stran . $bkcode . $acting_opts['shopid'] . $acting_opts['cshopid'] . $amount . mb_convert_encoding( $custmkanji, 'SJIS', 'UTF-8' ) . $mailaddr . $tel . $acting_opts['hash_pass'];
 			$schksum    = htmlspecialchars( md5( $schksum ), ENT_COMPAT );
-			$html      .= '<form id="purchase_form" action="' . $send_url . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}">
+			$html      .= '<form id="purchase_form" action="' . esc_url( $send_url ) . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}">
 				<input type="hidden" name="p_ver" value="' . $p_ver . '">
 				<input type="hidden" name="stdate" value="' . $stdate . '">
 				<input type="hidden" name="stran" value="' . $stran . '">
 				<input type="hidden" name="bkcode" value="' . $bkcode . '">
-				<input type="hidden" name="shopid" value="' . $acting_opts['shopid'] . '">
-				<input type="hidden" name="cshopid" value="' . $acting_opts['cshopid'] . '">
+				<input type="hidden" name="shopid" value="' . esc_attr( $acting_opts['shopid'] ) . '">
+				<input type="hidden" name="cshopid" value="' . esc_attr( $acting_opts['cshopid'] ) . '">
 				<input type="hidden" name="amount" value="' . $amount . '">
 				<input type="hidden" name="custmKanji" value="' . esc_attr( $custmkanji ) . '">
 				<input type="hidden" name="mailaddr" value="' . $mailaddr . '">
@@ -652,9 +655,9 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 			usces_save_order_acting_data( $rand );
 			$acting_opts = $usces->options['acting_settings']['anotherlane'];
 			$amount      = apply_filters( 'usces_filter_acting_amount', usces_crform( $usces_entries['order']['total_full_price'], false, false, 'return', false ), $acting_flag );
-			$html       .= '<form id="purchase_form" name="purchase_form" action="' . $acting_opts['send_url'] . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}" accept-charset="UTF-8">
-				<input type="hidden" name="SiteId" value="' . $acting_opts['siteid'] . '">
-				<input type="hidden" name="SitePass" value="' . $acting_opts['sitepass'] . '">
+			$html       .= '<form id="purchase_form" name="purchase_form" action="' . esc_url( $acting_opts['send_url'] ) . '" method="post" onKeyDown="if (event.keyCode == 13) {return false;}" accept-charset="UTF-8">
+				<input type="hidden" name="SiteId" value="' . esc_attr( $acting_opts['siteid'] ) . '">
+				<input type="hidden" name="SitePass" value="' . esc_attr( $acting_opts['sitepass'] ) . '">
 				<input type="hidden" name="Amount" value="' . $amount . '">
 				<input type="hidden" name="TransactionId" value="">
 				<input type="hidden" name="zip" value="' . esc_attr( str_replace( '-', '', $usces_entries['customer']['zipcode'] ) ) . '">
@@ -714,6 +717,7 @@ if ( 'acting' != substr( $payment_settlement, 0, 6 ) || 0 === (int) $usces_entri
 				<input name="backDelivery" type="submit" id="back_button" class="back_to_delivery_button" value="' . __( 'Back', 'usces' ) . '"' . apply_filters( 'usces_filter_confirm_prebutton', null ) . ' />
 				<input name="purchase" type="submit" id="purchase_button" class="checkout_button" value="' . $checkout_button_value . '"' . $purchase_disabled . ' /></div>';
 			$html          .= apply_filters( 'usces_filter_confirm_inform', $purchase_html, $payments, $acting_flag, $rand, $purchase_disabled );
+			$html          .= usces_confirm_fingerprint_field();
 			$html          .= '</form>';
 	}
 }

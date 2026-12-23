@@ -27,7 +27,7 @@ $front_language             = apply_filters( 'usces_filter_front_language', $usc
 $system_front_lang          = ( isset( $this->options['system']['front_lang'] ) && ! empty( $this->options['system']['front_lang'] ) ) ? $this->options['system']['front_lang'] : usces_get_local_language();
 $system_currency            = ( isset( $this->options['system']['currency'] ) && ! empty( $this->options['system']['currency'] ) ) ? $this->options['system']['currency'] : usces_get_base_country();
 $system_addressform         = ( isset( $this->options['system']['addressform'] ) && ! empty( $this->options['system']['addressform'] ) ) ? $this->options['system']['addressform'] : usces_get_local_addressform();
-$system_target_markets      = ( isset( $this->options['system']['target_market'] ) && ! empty( $this->options['system']['target_market'] ) ) ? $this->options['system']['target_market'] : usces_get_local_target_market();
+$system_target_markets      = ( isset( $this->options['system']['target_market'] ) && ! empty( $this->options['system']['target_market'] ) ) ? (array) $this->options['system']['target_market'] : usces_get_local_target_market();
 $no_cart_css                = ( isset( $this->options['system']['no_cart_css'] ) ) ? $this->options['system']['no_cart_css'] : 0;
 $dec_orderid_flag           = ( isset( $this->options['system']['dec_orderID_flag'] ) ) ? $this->options['system']['dec_orderID_flag'] : 0;
 $dec_orderid_prefix         = ( isset( $this->options['system']['dec_orderID_prefix'] ) ) ? $this->options['system']['dec_orderID_prefix'] : '';
@@ -91,7 +91,8 @@ jQuery(function($){
 				$('#province_ajax').empty();
 				for(var i=0; i < data.length; i++) {
 					if(data[i].length > 0) {
-						var state = data[i].split(',');
+						var pos = data[i].indexOf(',');
+						var state = ( -1 === pos ) ? [ data[i] ] : [ data[i].substring(0, pos), data[i].substring(pos + 1) ];
 						var value = (state[1] === undefined || state[1] === 'undefined') ? '' : state[1];
 						$('#province_ajax').append('<input type="hidden" name="province_'+state[0]+'" id="province_'+state[0]+'" value="'+ value +'">');
 					}
@@ -163,7 +164,7 @@ jQuery(function($){
 				$(this).css({'background-color': '#FFF'});
 			});
 		}
-		if( !checkNum( $("#dec_orderID_digit").val() ) ) {
+		if( !checkNum( $("#dec_orderID_digit").val() ) || parseInt($("#dec_orderID_digit").val()) > 40 ) {
 			error++;
 			$("#dec_orderID_digit").css({'background-color': '#FFA'}).click(function() {
 				$(this).css({'background-color': '#FFF'});

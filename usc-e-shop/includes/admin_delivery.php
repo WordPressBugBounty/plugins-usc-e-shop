@@ -354,7 +354,7 @@ $cool_categories = array(
 				delivery_method[index]['days'] = data.days - 0;
 				delivery_method[index]['nocod'] = data.nocod;
 				delivery_method[index]['intl'] = data.intl;
-				delivery_method[index]['cool_category'] = data.cool_cat - 0;
+				delivery_method[index]['cool_category'] = data.cool_category - 0;
 				operation.disp_delivery_method(data.id);
 				$("#delivery_method_loading").html('');
 			}).fail(function( msg ){
@@ -581,6 +581,8 @@ $cool_categories = array(
 				operation.disp_delivery_method(selected);
 				$("#delivery_method_loading").html('');
 				$("#delivery_method_loading").html('');
+			}).fail(function( msg ){
+				$("#delivery_method_loading").html('');
 			});
 			return false;
 		},
@@ -699,7 +701,7 @@ $cool_categories = array(
 				$("#shipping_charge_loading").html('');
 
 			}).fail(function( msg ){
-				$("#delivery_method_loading").html('');
+				$("#shipping_charge_loading").html('');
 			});
 			return false;
 		},
@@ -766,7 +768,7 @@ $cool_categories = array(
 				operation.make_delivery_method_charge(get_delivery_method_charge(selected_method));
 				$("#shipping_charge_loading").html('');
 			}).fail(function( msg ){
-				$("#delivery_method_loading").html('');
+				$("#shipping_charge_loading").html('');
 			});
 			return false;
 		},
@@ -791,7 +793,7 @@ $cool_categories = array(
 				operation.make_delivery_method_charge(get_delivery_method_charge(selected_method));
 				$("#shipping_charge_loading").html('');
 			}).fail(function( msg ){
-				$("#delivery_method_loading").html('');
+				$("#shipping_charge_loading").html('');
 			});
 			return false;
 		},
@@ -927,7 +929,7 @@ $cool_categories = array(
 				operation.make_delivery_method_days(get_delivery_method_days(selected_method));
 				$("#delivery_days_loading").html('');
 			}).fail(function( msg ){
-				$("#delivery_method_loading").html('');
+				$("#delivery_days_loading").html('');
 			});
 			return false;
 		},
@@ -992,7 +994,7 @@ $cool_categories = array(
 				operation.make_delivery_method_days(get_delivery_method_days(selected_method));
 				$("#delivery_days_loading").html('');
 			}).fail(function( msg ){
-				$("#delivery_method_loading").html('');
+				$("#delivery_days_loading").html('');
 			});
 			return false;
 		},
@@ -1017,7 +1019,7 @@ $cool_categories = array(
 				operation.make_delivery_method_days(get_delivery_method_days(selected_method));
 				$("#delivery_days_loading").html('');
 			}).fail(function( msg ){
-				$("#delivery_method_loading").html('');
+				$("#delivery_days_loading").html('');
 			});
 			return false;
 		},

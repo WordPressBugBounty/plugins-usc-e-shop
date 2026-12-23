@@ -223,44 +223,89 @@ class MIZUHO_SETTLEMENT {
 	}
 
 	/**
+	 * Check the connection URL.
+	 *
+	 * @param  string $url URL.
+	 * @return bool
+	 */
+	private function is_valid_send_url( $url ) {
+		if ( '' === $url ) {
+			return true;
+		}
+		if ( esc_url_raw( $url, array( 'https' ) ) !== $url ) {
+			return false;
+		}
+		$host = wp_parse_url( $url, PHP_URL_HOST );
+		if ( ! is_string( $host ) ) {
+			return false;
+		}
+		$host = strtolower( $host );
+		return ( 'kessai-navi.jp' === $host || '.kessai-navi.jp' === substr( $host, -15 ) );
+	}
+
+	/**
 	 * 決済オプション登録・更新
 	 * usces_action_admin_settlement_update
 	 */
 	public function settlement_update() {
 		global $usces;
 
-		if ( $this->paymod_id != $_POST['acting'] ) {
+		if ( $this->paymod_id !== $_POST['acting'] ) {
 			return;
 		}
 
 		$this->error_mes = '';
 		$options         = get_option( 'usces', array() );
 		$payment_method  = usces_get_system_option( 'usces_payment_method', 'settlement' );
+		$post_data       = $_POST;
+		$str             = function ( $key, $fallback = '' ) use ( $post_data ) {
+			return ( isset( $post_data[ $key ] ) && is_string( $post_data[ $key ] ) ) ? $post_data[ $key ] : $fallback;
+		};
+		$choice          = function ( $key, $allowed, $fallback ) use ( $post_data ) {
+			if ( ! isset( $post_data[ $key ] ) ) {
+				return $fallback;
+			}
+			return in_array( $post_data[ $key ], $allowed, true ) ? $post_data[ $key ] : $fallback;
+		};
+		$before          = ( isset( $options['acting_settings']['mizuho'] ) && is_array( $options['acting_settings']['mizuho'] ) ) ? $options['acting_settings']['mizuho'] : array();
 
 		unset( $options['acting_settings']['mizuho'] );
-		$options['acting_settings']['mizuho']['shopid']         = ( isset( $_POST['shopid'] ) ) ? trim( $_POST['shopid'] ) : '';
-		$options['acting_settings']['mizuho']['cshopid']        = ( isset( $_POST['cshopid'] ) ) ? trim( $_POST['cshopid'] ) : '';
-		$options['acting_settings']['mizuho']['hash_pass']      = ( isset( $_POST['hash_pass'] ) ) ? trim( $_POST['hash_pass'] ) : '';
-		$options['acting_settings']['mizuho']['ope']            = ( isset( $_POST['ope'] ) ) ? $_POST['ope'] : '';
-		$options['acting_settings']['mizuho']['send_url']       = ( isset( $_POST['send_url'] ) ) ? trim( $_POST['send_url'] ) : '';
-		$options['acting_settings']['mizuho']['send_url_mbl']   = ( isset( $_POST['send_url_mbl'] ) ) ? trim( $_POST['send_url_mbl'] ) : '';
-		$options['acting_settings']['mizuho']['card_activate']  = ( isset( $_POST['card_activate'] ) ) ? $_POST['card_activate'] : 'off';
-		$options['acting_settings']['mizuho']['conv1_activate'] = ( isset( $_POST['conv1_activate'] ) ) ? $_POST['conv1_activate'] : 'off';
-		$options['acting_settings']['mizuho']['conv2_activate'] = ( isset( $_POST['conv2_activate'] ) ) ? $_POST['conv2_activate'] : 'off';
+		$options['acting_settings']['mizuho']['shopid']         = trim( $str( 'shopid' ) );
+		$options['acting_settings']['mizuho']['cshopid']        = trim( $str( 'cshopid' ) );
+		$options['acting_settings']['mizuho']['hash_pass']      = trim( $str( 'hash_pass' ) );
+		$options['acting_settings']['mizuho']['ope']            = $choice( 'ope', array( 'test', 'public' ), '' );
+		$options['acting_settings']['mizuho']['card_activate']  = $choice( 'card_activate', array( 'on', 'off' ), 'off' );
+		$options['acting_settings']['mizuho']['conv1_activate'] = 'off';
+		$options['acting_settings']['mizuho']['conv2_activate'] = 'off';
+		$send_urls = array(
+			'send_url'     => '※本番URLが正しくありません<br />',
+			'send_url_mbl' => '※本番URL(携帯)が正しくありません<br />',
+		);
+		foreach ( $send_urls as $key => $message ) {
+			$send_url = trim( $str( $key ) );
+			if ( isset( $before[ $key ] ) && $before[ $key ] === $send_url ) {
+				$options['acting_settings']['mizuho'][ $key ] = $send_url;
+			} elseif ( $this->is_valid_send_url( $send_url ) ) {
+				$options['acting_settings']['mizuho'][ $key ] = $send_url;
+			} else {
+				$options['acting_settings']['mizuho'][ $key ] = ( isset( $before[ $key ] ) ) ? $before[ $key ] : '';
+				$this->error_mes                             .= $message;
+			}
+		}
 
-		if ( WCUtils::is_blank( $_POST['shopid'] ) ) {
+		if ( WCUtils::is_blank( $options['acting_settings']['mizuho']['shopid'] ) ) {
 			$this->error_mes .= '※加盟店コードを入力してください<br />';
 		}
-		if ( WCUtils::is_blank( $_POST['cshopid'] ) ) {
+		if ( WCUtils::is_blank( $options['acting_settings']['mizuho']['cshopid'] ) ) {
 			$this->error_mes .= '※加盟店サブコードを入力してください<br />';
 		}
-		if ( WCUtils::is_blank( $_POST['hash_pass'] ) ) {
+		if ( WCUtils::is_blank( $options['acting_settings']['mizuho']['hash_pass'] ) ) {
 			$this->error_mes .= '※ハッシュ用パスワードを入力してください<br />';
 		}
-		if ( isset( $_POST['ope'] ) && 'public' == $_POST['ope'] && WCUtils::is_blank( $_POST['send_url'] ) ) {
+		if ( 'public' === $options['acting_settings']['mizuho']['ope'] && WCUtils::is_blank( $options['acting_settings']['mizuho']['send_url'] ) ) {
 			$this->error_mes .= '※本番URLを入力してください<br />';
 		}
-		if ( defined( 'WCEX_MOBILE' ) && isset( $_POST['ope'] ) && 'public' == $_POST['ope'] && WCUtils::is_blank( $_POST['send_url_mbl'] ) ) {
+		if ( defined( 'WCEX_MOBILE' ) && 'public' === $options['acting_settings']['mizuho']['ope'] && WCUtils::is_blank( $options['acting_settings']['mizuho']['send_url_mbl'] ) ) {
 			$this->error_mes .= '※本番URL(携帯)を入力してください<br />';
 		}
 
@@ -401,7 +446,7 @@ class MIZUHO_SETTLEMENT {
 			<tr id="ex_cshopid_mizuho" class="explanation"><td colspan="2">契約時に<?php echo esc_html( $this->acting_name ); ?>から発行される加盟店サブコード（半角数字5桁）</td></tr>
 			<tr>
 				<th><a class="explanation-label" id="label_ex_hash_pass_mizuho">ハッシュ用パスワード</a></th>
-				<td><input name="hash_pass" type="text" id="hash_pass" value="<?php echo esc_html( isset( $acting_opts['hash_pass'] ) ? $acting_opts['hash_pass'] : '' ); ?>" class="regular-text" maxlength="20" /></td>
+				<td><input name="hash_pass" type="password" autocomplete="new-password" id="hash_pass" value="<?php echo esc_html( isset( $acting_opts['hash_pass'] ) ? $acting_opts['hash_pass'] : '' ); ?>" class="regular-text" maxlength="20" /></td>
 			</tr>
 			<tr id="ex_hash_pass_mizuho" class="explanation"><td colspan="2">契約時に<?php echo esc_html( $this->acting_name ); ?>から発行されるハッシュ用パスワード（半角英数字）</td></tr>
 			<tr>

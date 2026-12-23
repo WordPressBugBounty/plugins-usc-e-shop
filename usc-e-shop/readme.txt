@@ -4,7 +4,7 @@ Tags: Welcart, e-Commerce, shopping, cart, store
 Requires at least: 5.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.12.11
+Stable tag: 2.12.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -72,19 +72,13 @@ Please see [Welcart Forum (Japanese)](https://www.welcart.com/community/forums).
 
 == Changelog ==
 
-17 Dec 2026
-= V2.12.11 =
+23 Dec 2026
+= V2.12.12 =
 -----------
-* Security - Fixed a vulnerability in member emails. Thanks to Khaled Abdelli (Patchstack) for the report.
-* Security - Fixed vulnerabilities in member pages, admin list screens and payment processing.
-* Update - Added a filter hook to change the client IP address used for the login attempt limit, the inquiry limit and email logs.
-* Update - Added a filter hook to change the total amount on the receipt PDF of order_print_ex.php.
-* Update - Improved protection of member login and password reset.
-* Update - Code improvements for WordPress Plugin Check (output escaping, translations, direct file access, loading of admin CSS and JavaScript).
-* Fixed - Fixed an issue where order data was not created after payment when "Switching SSL" was enabled.
-* Fixed - Fixed an issue where payment modules added by extensions disappeared from "Available settlement modules".
-* Fixed - Fixed an issue where the 3-D Secure authentication screen of ZEUS was cut off on smartphones and the code could not be entered.
-* Fixed - Fixed an issue where the Paidy payment screen did not open for guest purchases.
-* Fixed - Fixed an issue where the numeric check alert in the shipping settings appeared repeatedly, and non-numeric values could be entered with the bulk settings.
+* Security - Enhanced the security of admin screens and payment processing.
+* Update - Improved protection of logout and cart operations.
+* Update - Improved input checks in the settings, item, order, member and operation log screens.
+* Update - Payment logs are now saved in the database instead of files in the plugin's "logs" folder. Logs older than 30 days are deleted automatically.
+* Fixed - Fixed an issue in 2.12.11 where orders could not be placed when no payment method was required (0 yen orders with WCEX DLSeller), or when the theme did not have fields to select the delivery address or delivery method.
 
 For older versions, please see the [Changelog Archive (Japanese)](https://www.welcart.com/about/changelog/).

@@ -680,7 +680,7 @@ foreach ( (array) $rows as $data ) :
 		} elseif ( 'delivery_method' === $key ) {
 			if ( -1 != $value ) {
 				$delivery_method_index = $this->get_delivery_method_index( $value );
-				$value                 = ( isset( $this->options['delivery_method'][ $delivery_method_index ]['name'] ) ) ? $this->options['delivery_method'][ $delivery_method_index ]['name'] : '&nbsp;';
+				$value                 = ( isset( $this->options['delivery_method'][ $delivery_method_index ]['name'] ) ) ? wel_get_delivery_method_name( $this->options['delivery_method'][ $delivery_method_index ]['name'] ) : '&nbsp;';
 			} else {
 				$value = '&nbsp;';
 			}

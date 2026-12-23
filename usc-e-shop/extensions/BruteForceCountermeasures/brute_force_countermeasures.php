@@ -72,20 +72,32 @@ class USCES_BRUTE_FORCE_COUNTER_MEASURES {
 				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
-			self::$opts['status'] = ( isset( $_POST['brute_force_status'] ) ) ? (int) $_POST['brute_force_status'] : 0;
-			if ( 0 === self::$opts['status'] ) {
+			$choice_value = function ( $key, $post_key, $fallback ) {
+				$value = isset( $_POST[ $post_key ] ) ? $_POST[ $post_key ] : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Only compared with the defined values.
+				if ( null === $value ) {
+					return $fallback;
+				}
+				if ( in_array( $value, array_map( 'strval', self::$default_option[ $key ] ), true ) ) {
+					return (int) $value;
+				}
+				return self::$opts[ $key ];
+			};
+
+			$prev_status          = (int) self::$opts['status'];
+			self::$opts['status'] = $choice_value( 'status', 'brute_force_status', 0 );
+			if ( 0 === self::$opts['status'] && 0 !== $prev_status ) {
 				if ( ! class_exists( 'RateLimiter' ) ) {
 					require USCES_PLUGIN_DIR . '/classes/rateLimiter.class.php';
 				}
 				RateLimiter::clear_all();
 			}
 
-			self::$opts['monitoring_span'] = ( isset( $_POST['monitoring_span'] ) ) ? (int) $_POST['monitoring_span'] : 5;
-			self::$opts['num_of_errors']   = ( isset( $_POST['num_of_errors'] ) ) ? (int) $_POST['num_of_errors'] : 3;
-			self::$opts['rejection_time']  = ( isset( $_POST['rejection_time'] ) ) ? (int) $_POST['rejection_time'] : 10;
+			self::$opts['monitoring_span'] = $choice_value( 'monitoring_span', 'monitoring_span', 5 );
+			self::$opts['num_of_errors']   = $choice_value( 'num_of_errors', 'num_of_errors', 3 );
+			self::$opts['rejection_time']  = $choice_value( 'rejection_time', 'rejection_time', 10 );
 			if ( isset( $_POST['excluded_ip'] ) ) {
 				$ips         = array();
-				$excluded_ip = explode( "\n", usces_change_line_break( $_POST['excluded_ip'] ) );
+				$excluded_ip = is_string( $_POST['excluded_ip'] ) ? explode( "\n", usces_change_line_break( $_POST['excluded_ip'] ) ) : array();
 				foreach ( (array) $excluded_ip as $ip ) {
 					if ( filter_var( $ip, FILTER_VALIDATE_IP ) ) {
 						$ips[] = $ip;

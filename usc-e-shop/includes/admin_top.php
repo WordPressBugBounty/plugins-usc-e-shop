@@ -16,7 +16,9 @@ $stocs              = usces_get_stocs();
 $items_num          = $this->get_items_num();
 $zaiko_status_cols  = count( $this->zaiko_status );
 ?>
+<?php if ( ! ( defined( 'USCES_ADMIN_INFO' ) && ! USCES_ADMIN_INFO ) && current_user_can( 'manage_options' ) ) : ?>
 <script type="text/javascript">jQuery(function($){uscesInformation.getinfo2();});</script>
+<?php endif; ?>
 <div class="wrap">
 <div class="usces_admin">
 
@@ -45,7 +47,7 @@ if ( 'Promotionsale' == $display_mode ) :
 <?php endif; ?>
 </div>
 
-<?php if ( ! ( defined( 'USCES_ADMIN_INFO' ) && ! USCES_ADMIN_INFO ) && 7 < $this->user_level ) : ?>
+<?php if ( ! ( defined( 'USCES_ADMIN_INFO' ) && ! USCES_ADMIN_INFO ) && current_user_can( 'manage_options' ) ) : ?>
 <div id= "wc_information" class="chui"></div>
 <?php endif; ?>
 <?php
@@ -77,7 +79,7 @@ endif;
 
 <div class="usces_admin_left">
 
-<?php if ( 4 < $this->user_level ) : ?>
+<?php if ( current_user_can( 'wel_manage_order' ) ) : ?>
 <h4><?php esc_html_e( 'number & amount of order', 'usces' ); ?></h4>
 <div class="usces_box">
 <table class="dashboard">
@@ -153,7 +155,7 @@ endif;
 </div><!--usces_box-->
 <?php do_action( 'usces_action_admintop_box2' ); ?>
 
-<?php if ( 2 < $this->user_level ) : ?>
+<?php if ( current_user_can( 'wel_manage_setting' ) ) : ?>
 <h4><?php esc_html_e( 'Your environment', 'usces' ); ?></h4>
 <div class="usces_box">
 <table class="dashboard">

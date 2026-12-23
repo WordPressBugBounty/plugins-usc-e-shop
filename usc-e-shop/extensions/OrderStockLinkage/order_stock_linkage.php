@@ -67,8 +67,16 @@ class USCES_STOCK_LINKAGE {
 				wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 			}
 
-			self::$opts['orderedit_flag']  = isset( $_POST['stocklink_orderedit_flag'] ) ? (int) $_POST['stocklink_orderedit_flag'] : 1;
-			self::$opts['collective_flag'] = isset( $_POST['stocklink_collective_flag'] ) ? (int) $_POST['stocklink_collective_flag'] : 1;
+			if ( ! isset( $_POST['stocklink_orderedit_flag'] ) ) {
+				self::$opts['orderedit_flag'] = 1;
+			} elseif ( in_array( $_POST['stocklink_orderedit_flag'], array( '0', '1' ), true ) ) {
+				self::$opts['orderedit_flag'] = (int) $_POST['stocklink_orderedit_flag'];
+			}
+			if ( ! isset( $_POST['stocklink_collective_flag'] ) ) {
+				self::$opts['collective_flag'] = 1;
+			} elseif ( in_array( $_POST['stocklink_collective_flag'], array( '0', '1' ), true ) ) {
+				self::$opts['collective_flag'] = (int) $_POST['stocklink_collective_flag'];
+			}
 
 			$options                        = get_option( 'usces_ex', array() );
 			$options['system']['stocklink'] = self::$opts;
@@ -138,7 +146,13 @@ class USCES_STOCK_LINKAGE {
 			&& $usces->is_status( 'adminorder', $new_order->order_status )
 			&& ! $usces->is_status( 'cancel', $new_order->order_status ) )
 		) {
-			foreach ( $old_carts as $ocart ) {
+			$old_sums = self::sum_cart_quantity( $old_carts );
+			$new_sums = self::sum_cart_quantity( $new_carts );
+			foreach ( $old_sums as $cart_key => $ocart ) {
+				if ( ! isset( $new_sums[ $cart_key ] ) ) {
+					continue;
+				}
+				$ncart    = $new_sums[ $cart_key ];
 				$zaikonum = $usces->getItemZaikoNum( $ocart['post_id'], $ocart['sku_code'] );
 				if ( WCUtils::is_blank( $zaikonum ) ) {
 					continue;
@@ -146,25 +160,21 @@ class USCES_STOCK_LINKAGE {
 				$zaikonum              = (int) $zaikonum;
 				$stock_id              = $usces->getItemZaikoStatusId( $ocart['post_id'], $ocart['sku_code'] );
 				$item_order_acceptable = $usces->getItemOrderAcceptable( $ocart['post_id'] );
-				foreach ( $new_carts as $ncart ) {
-					if ( ( $ocart['post_id'] == $ncart['post_id'] ) && ( $ocart['sku_code'] == $ncart['sku_code'] ) ) {
-						$fluctuation = (int) $ncart['quantity'] - (int) $ocart['quantity'];
-						$value       = $zaikonum - $fluctuation;
-						if ( 1 !== (int) $item_order_acceptable ) {
-							if ( 0 >= $value ) {
-								$value = 0;
-								if ( 1 >= $stock_id ) {
-									usces_update_sku( $ocart['post_id'], $ocart['sku_code'], 'stock', 2 );
-								}
-							} else {
-								if ( 0 === $zaikonum && 2 <= $stock_id ) {
-									usces_update_sku( $ocart['post_id'], $ocart['sku_code'], 'stock', 0 );
-								}
-							}
+				$fluctuation           = (int) $ncart['quantity'] - (int) $ocart['quantity'];
+				$value                 = $zaikonum - $fluctuation;
+				if ( 1 !== (int) $item_order_acceptable ) {
+					if ( 0 >= $value ) {
+						$value = 0;
+						if ( 1 >= $stock_id ) {
+							usces_update_sku( $ocart['post_id'], $ocart['sku_code'], 'stock', 2 );
 						}
-						usces_update_sku( $ocart['post_id'], $ocart['sku_code'], 'stocknum', $value );
+					} else {
+						if ( 0 === $zaikonum && 2 <= $stock_id ) {
+							usces_update_sku( $ocart['post_id'], $ocart['sku_code'], 'stock', 0 );
+						}
 					}
 				}
+				usces_update_sku( $ocart['post_id'], $ocart['sku_code'], 'stocknum', $value );
 			}
 
 		} elseif ( // It has been canceled.
@@ -269,12 +279,34 @@ class USCES_STOCK_LINKAGE {
 				$value                 = $zaikonum + (int) $ncart['quantity'];
 				if ( 1 !== (int) $item_order_acceptable ) {
 					if ( WCUtils::is_zero( $zaikonum ) && 2 <= $stock_id ) {
-						usces_update_sku( $ocart['post_id'], $ocart['sku_code'], 'stock', 0 );
+						usces_update_sku( $ncart['post_id'], $ncart['sku_code'], 'stock', 0 );
 					}
 				}
 				usces_update_sku( $ncart['post_id'], $ncart['sku_code'], 'stocknum', $value );
 			}
 		}
+	}
+
+	/**
+	 * Sum the quantity of cart rows by item and SKU.
+	 *
+	 * @param array $carts Cart data.
+	 * @return array
+	 */
+	private static function sum_cart_quantity( $carts ) {
+		$sums = array();
+		foreach ( (array) $carts as $cart ) {
+			$cart_key = $cart['post_id'] . ':' . $cart['sku_code'];
+			if ( ! isset( $sums[ $cart_key ] ) ) {
+				$sums[ $cart_key ] = array(
+					'post_id'  => $cart['post_id'],
+					'sku_code' => $cart['sku_code'],
+					'quantity' => 0,
+				);
+			}
+			$sums[ $cart_key ]['quantity'] += (int) $cart['quantity'];
+		}
+		return $sums;
 	}
 
 	/**
@@ -288,12 +320,23 @@ class USCES_STOCK_LINKAGE {
 	public function collective_update_order( $order_id, $statusstr, $old_status ) {
 		global $usces;
 
-		$action = isset( $_REQUEST['change']['word'] ) ? $_REQUEST['change']['word'] : '';
+		$change_word = isset( $_REQUEST['change']['word'] ) ? $_REQUEST['change']['word'] : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Only compared with the order statuses.
+		if ( ! is_array( $change_word ) ) {
+			$action = $change_word;
+		} elseif ( isset( $change_word['order_reciept'] ) ) {
+			$action = $change_word['order_reciept'];
+		} elseif ( isset( $change_word['order_status'] ) ) {
+			$action = $change_word['order_status'];
+		} else {
+			$action = '';
+		}
 		switch ( $action ) {
+			case 'frontorder':
 			case 'adminorder':
 				if (
 					$usces->is_status( 'estimate', $old_status )
 					&& ! $usces->is_status( 'cancel', $old_status )
+					&& ! $usces->is_status( 'estimate', $statusstr )
 				) {
 					$carts = usces_get_ordercartdata( $order_id );
 					foreach ( $carts as $cart ) {
@@ -342,7 +385,6 @@ class USCES_STOCK_LINKAGE {
 				} elseif (
 					! $usces->is_status( 'adminorder', $old_status )
 					&& ! $usces->is_status( 'estimate', $old_status )
-					&& ! $usces->is_status( 'completion', $old_status )
 					&& ! $usces->is_status( 'cancel', $old_status )
 				) {
 					$carts = usces_get_ordercartdata( $order_id );

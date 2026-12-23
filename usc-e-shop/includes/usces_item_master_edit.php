@@ -176,6 +176,11 @@ switch ( $action ) {
 			wp_die( esc_html__( 'You attempted to edit an item that doesn&#8217;t exist. Perhaps it was deleted?' ) );
 		}
 
+		// Only items, or drafts that may become items, can be edited here.
+		if ( 'post' !== $post->post_type || ( ! usces_is_item( $post->ID ) && ! in_array( $post->post_status, array( 'auto-draft', 'draft' ), true ) ) ) {
+			wp_die( esc_html__( 'You attempted to edit an item that doesn&#8217;t exist. Perhaps it was deleted?' ) );
+		}
+
 		if ( ! current_user_can( $post_type_object->cap->edit_post, $post_id ) ) {
 			wp_die( esc_html__( 'You are not allowed to edit this item.' ) );
 		}
@@ -214,6 +219,13 @@ switch ( $action ) {
 		add_action( 'check_admin_referer', 'usces_update_check_admin' );
 
 		check_admin_referer( 'update-' . $post_type . '_' . $post_id );
+
+		// Only items, or drafts that may become items, can be saved here.
+		$posted_id = isset( $_POST['post_ID'] ) ? (int) $_POST['post_ID'] : 0;
+		if ( empty( $post->ID ) || $posted_id !== (int) $post->ID || 'post' !== $post->post_type || ( ! usces_is_item( $post->ID ) && ! in_array( $post->post_status, array( 'auto-draft', 'draft' ), true ) ) ) {
+			wp_die( esc_html__( 'You attempted to edit an item that doesn&#8217;t exist. Perhaps it was deleted?' ) );
+		}
+
 		$post_id = edit_post();
 		$post_ID = $post_id;
 
@@ -271,7 +283,7 @@ switch ( $action ) {
 		$post_id = ( isset( $_GET['post'] ) )  ? intval( $_GET['post'] ) : intval( $_POST['post_ID'] );
 		check_admin_referer( 'delete-post_' . $post_id );
 
-		$post = & get_post( $post_id );
+		$post = get_post( $post_id );
 
 		if ( ! current_user_can( 'delete_post', $post_id ) ) {
 			wp_die( esc_html__( 'You are not allowed to delete this post.' ) );
@@ -287,15 +299,8 @@ switch ( $action ) {
 			}
 		}
 
-		$sendback = wp_get_referer();
-		if ( strpos( $sendback, 'admin.php' ) !== false ) {
-			$sendback = admin_url( 'admin.php?page=usces_itemedit&deleted=1' );
-		} elseif ( strpos( $sendback, 'attachments.php') !== false ) {
-			$sendback = admin_url( 'attachments.php' );
-		} else {
-			$sendback = admin_url( 'admin.php?page=usces_itemedit&deleted=1' );
-		}
-		exit;
+		require_once USCES_PLUGIN_DIR . '/includes/usces_item_master_list.php';
+		break;
 
 	default:
 		exit;

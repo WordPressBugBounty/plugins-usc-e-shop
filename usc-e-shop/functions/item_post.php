@@ -587,16 +587,15 @@ function usces_sort_item_skus( $post_id, $metastr ) {
 		$i = 0;
 		foreach ( $meta_ids as $meta_id ) {
 
-			$i = 0;
-			foreach ( $meta_ids as $meta_id ) {
-
-				$sku         = $skus[ $meta_id ];
-				$sku['sort'] = $i;
-
-				wel_update_sku_data_by_id( $meta_id, $post_id, $sku );
-
-				$i++;
+			if ( ! isset( $skus[ $meta_id ] ) ) {
+				continue;
 			}
+			$sku         = $skus[ $meta_id ];
+			$sku['sort'] = $i;
+
+			wel_update_sku_data_by_id( $meta_id, $post_id, $sku );
+
+			$i++;
 		}
 	}
 }
@@ -1060,6 +1059,10 @@ function select_common_option( $post_id ) {
 function order_item2cart_ajax() {
 	global $usces;
 
+	if ( ! current_user_can( 'wel_manage_order' ) ) {
+		wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+	}
+
 	check_ajax_referer( 'order_edit', 'wc_nonce' );
 
 	if ( 'order_item2cart_ajax' !== $_POST['action'] ) {
@@ -1312,6 +1315,9 @@ function usces_add_ordercartdata() {
 	if ( ! $order_id ) {
 		return $res;
 	}
+	if ( empty( $usces->get_order_data( $order_id, 'direct' ) ) ) {
+		return $res;
+	}
 
 	$post_id  = (int) $_POST['post_id'];
 	$sku_code = urldecode( $_POST['sku'] );
@@ -1328,9 +1334,15 @@ function usces_add_ordercartdata() {
 	$cart_meta_table = $wpdb->prefix . 'usces_ordercart_meta';
 
 	$product   = wel_get_product( $post_id );
+	if ( empty( $product ) ) {
+		return $res;
+	}
 	$item_name = $product['itemName'];
 	$item_code = $product['itemCode'];
 	$skus      = $usces->get_skus( $post_id, 'code' );
+	if ( ! isset( $skus[ $sku_code ] ) ) {
+		return $res;
+	}
 	$sku       = apply_filters( 'usces_filter_add_ordercart_sku', $skus[ $sku_code ], $_POST );
 	$tax       = 0;
 
@@ -1498,7 +1510,7 @@ function get_order_item( $item_code ) {
 		$r .= '<td>' . $unit . "</td>\n";
 		$r .= "<td>\n";
 		$r .= "<input name=\"itemNEWName[{$post_id}][{$key}]\" type=\"hidden\" id=\"itemNEWName[{$post_id}][{$key}]\" value=\"{$item_name}\" />\n";
-		$r .= "<input name=\"itemNEWCode[{$post_id}][{$key}]\" type=\"hidden\" id=\"itemNEWCode[{$post_id}][{$key}]\" value=\"{$item_code}\" />\n";
+		$r .= "<input name=\"itemNEWCode[{$post_id}][{$key}]\" type=\"hidden\" id=\"itemNEWCode[{$post_id}][{$key}]\" value=\"" . esc_attr( $item_code ) . "\" />\n";
 		$r .= "<input name=\"skuNEWName[{$post_id}][{$key}]\" type=\"hidden\" id=\"skuNEWName[{$post_id}][{$key}]\" value=\"{$key}\" />\n";
 		$r .= "<input name=\"skuNEWCprice[{$post_id}][{$key}]\" type=\"hidden\" id=\"skuNEWCprice[{$post_id}][{$key}]\" value=\"{$cprice}\" />\n";
 		$r .= "<input name=\"skuNEWDisp[{$post_id}][{$key}]\" type=\"hidden\" id=\"skuNEWDisp[{$post_id}][{$key}]\" value=\"{$disp}\" />\n";
@@ -1543,7 +1555,7 @@ function get_order_item( $item_code ) {
 							} else {
 								$selected = '';
 							}
-							$r .= "\t<option value=\"{$v}\"{$selected}>{$v}</option>\n";
+							$r .= "\t<option value=\"" . esc_attr( $v ) . "\"{$selected}>" . esc_html( $v ) . "</option>\n";
 							$s++;
 						}
 						$r .= "</select>\n";
@@ -1622,6 +1634,9 @@ function item_option_ajax() {
 	if ( ! $is_common_select && ! current_user_can( 'edit_post', $post_id ) ) {
 		wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
 	}
+	if ( (int) USCES_CART_NUMBER === $post_id && ! $is_common_select && ! current_user_can( 'wel_manage_setting' ) ) {
+		wp_die( esc_html__( 'You do not have sufficient permissions to access this page.' ) );
+	}
 
 	if ( null !== $inputs['update'] ) {
 
@@ -1693,6 +1708,9 @@ function item_sku_ajax() {
 
 	} elseif ( isset( $_POST['select'] ) ) {
 		check_ajax_referer( 'admin_setup', 'wc_nonce' );
+		if ( ! function_exists( 'select_item_sku' ) ) {
+			die( 0 );
+		}
 		$response = select_item_sku( $post_id );
 		wp_send_json( $response );
 
@@ -1809,8 +1827,6 @@ function item_save_metadata( $post_id, $post ) {
 		if ( isset( $post->post_status ) && 'auto-draft' === $post->post_status ) {
 			return $post_id;
 		}
-		$usces->set_item_mime( $post_id, 'item' );
-
 	} else {
 
 		return $post_id;
@@ -1830,6 +1846,8 @@ function item_save_metadata( $post_id, $post ) {
 	if ( isset( $post->post_type ) && 'post' !== $post->post_type ) {
 		return $post_id;
 	}
+
+	$usces->set_item_mime( $post_id, 'item' );
 
 	if ( preg_match( '/[^0-9a-zA-Z\-_]/', $inputs['itemCode'] ) ) {
 		// Do nothing.
@@ -1884,7 +1902,11 @@ function item_save_metadata( $post_id, $post ) {
 	if ( null !== $inputs['itemDeliveryMethod'] ) {
 		$dmethod = array();
 		foreach ( (array) $inputs['itemDeliveryMethod'] as $dmid ) {
-			$dmethod[] = $dmid;
+			$dmid = is_string( $dmid ) ? trim( $dmid ) : '';
+			// Only store numeric delivery method IDs.
+			if ( '' !== $dmid && ctype_digit( $dmid ) ) {
+				$dmethod[] = (string) (int) $dmid;
+			}
 		}
 		$item_data['itemDeliveryMethod'] = $dmethod;
 	}
@@ -1951,12 +1973,14 @@ function item_save_metadata( $post_id, $post ) {
 			$sku['code']     = $skucode;
 			$sku['name']     = $skuname;
 			$sku['cprice']   = $skucprice;
-			$sku['price']    = $skuprice;
 			$sku['unit']     = $skuunit;
 			$sku['stocknum'] = $skustocknum;
 			$sku['stock']    = $skustock;
 			$sku['gp']       = $skugp;
 			$sku['sort']     = $skusort;
+			if ( ! WCUtils::is_blank( $skuprice ) && ! preg_match( '/[^0-9.]/', $skuprice ) && 2 > substr_count( $skuprice, '.' ) ) {
+				$sku['price'] = $skuprice;
+			}
 			if ( ! empty( $skutaxrate ) ) {
 				$sku['taxrate'] = $skutaxrate;
 			}
@@ -2197,6 +2221,10 @@ function usces_has_custom_field_meta( $fieldname ) {
 function usces_getinfo_ajax() {
 	global $wp_version;
 
+	if ( ! current_user_can( 'wel_publish_products' ) ) {
+		die( 'ERROR' );
+	}
+
 	$wcex     = usces_get_wcex();
 	$wcex_str = join( ',', array_map( 
 		function( $key, $values ) {
@@ -2299,25 +2327,37 @@ function custom_field_ajax() {
 
 	if ( isset( $_POST['add'] ) ) {
 		$newkey       = ( isset( $_POST['newkey'] ) ) ? trim( $_POST['newkey'] ) : '';
+		if ( ! preg_match( '/\A[0-9a-zA-Z_-]+\z/', $newkey ) ) {
+			$data['status'] = 'NG';
+			wp_send_json( $data );
+		}
 		$newname      = ( isset( $_POST['newname'] ) ) ? trim( $_POST['newname'] ) : '';
 		$newmeans     = ( isset( $_POST['newmeans'] ) ) ? $_POST['newmeans'] : 0;
 		$newessential = ( isset( $_POST['newessential'] ) ) ? $_POST['newessential'] : 0;
 		$newposition  = ( isset( $_POST['newposition'] ) ) ? trim( $_POST['newposition'] ) : '';
 
+		if ( ! current_user_can( 'unfiltered_html' ) ) {
+			$newname = wp_strip_all_tags( $newname );
+		}
 		if ( 2 === (int) $newmeans || 5 === (int) $newmeans ) { // Text or Textarea.
 			$newvalue       = '';
 			$nv             = $newvalue;
 			$required_entry = ( ! empty( $newkey ) && ! empty( $newname ) ) ? true : false;
 		} else {
 			$newvalue = ( isset( $_POST['newvalue'] ) ) ? explode( "\n", trim( $_POST['newvalue'] ) ) : '';
+			$nv       = array();
 			foreach ( (array) $newvalue as $v ) {
 				if ( ! WCUtils::is_blank( $v ) ) {
 					$nv[] = trim( $v );
 				}
 			}
-			$required_entry = ( ( ! empty( $newvalue ) ) && ! empty( $newkey ) && ! empty( $newname ) ) ? true : false;
+			$required_entry = ( ( ! empty( $nv ) ) && ! empty( $newkey ) && ! empty( $newname ) ) ? true : false;
 		}
 
+		if ( ! wel_is_valid_custom_field_setting( $_POST['field'], $newmeans, $newposition, true ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Limited to known values by the switch above.
+			$data['status'] = 'NG';
+			wp_send_json( $data );
+		}
 		if ( ! array_key_exists( $newkey, $meta ) ) {
 			if ( $required_entry ) {
 				$meta[ $newkey ]['name']      = $newname;
@@ -2337,11 +2377,18 @@ function custom_field_ajax() {
 
 	} elseif ( isset( $_POST['update'] ) ) {
 		$key       = ( isset( $_POST['key'] ) ) ? trim( $_POST['key'] ) : '';
+		if ( ! preg_match( '/\A[0-9a-zA-Z_-]+\z/', $key ) ) {
+			$data['status'] = 'NG';
+			wp_send_json( $data );
+		}
 		$name      = ( isset( $_POST['name'] ) ) ? trim( $_POST['name'] ) : '';
 		$means     = ( isset( $_POST['means'] ) ) ? $_POST['means'] : 0;
 		$essential = ( isset( $_POST['essential'] ) ) ? $_POST['essential'] : 0;
 		$position  = ( isset( $_POST['position'] ) ) ? trim( $_POST['position'] ) : '';
 
+		if ( ! current_user_can( 'unfiltered_html' ) ) {
+			$name = wp_strip_all_tags( $name );
+		}
 		if ( 2 === (int) $means || 5 === (int) $means ) { // Text or Textarea.
 			$value          = '';
 			$nv             = $value;
@@ -2349,15 +2396,20 @@ function custom_field_ajax() {
 
 		} else {
 			$value = ( isset( $_POST['value'] ) ) ? explode( "\n", trim( $_POST['value'] ) ) : '';
+			$nv    = array();
 			foreach ( (array) $value as $v ) {
 				if ( ! WCUtils::is_blank( $v ) ) {
 					$nv[] = trim( $v );
 				}
 			}
-			$required_entry = ( ( ! empty( $value ) ) && ! empty( $key ) && ! empty( $name ) ) ? true : false;
+			$required_entry = ( ( ! empty( $nv ) ) && ! empty( $key ) && ! empty( $name ) ) ? true : false;
 		}
 
-		if ( $required_entry ) {
+		if ( ! wel_is_valid_custom_field_setting( $_POST['field'], $means, $position, false ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Limited to known values by the switch above.
+			$data['status'] = 'NG';
+			wp_send_json( $data );
+		}
+		if ( $required_entry && isset( $meta[ $key ] ) ) {
 			$meta[ $key ]['name']      = $name;
 			$meta[ $key ]['means']     = $means;
 			$meta[ $key ]['essential'] = $essential;
@@ -2407,6 +2459,31 @@ function custom_field_ajax() {
 	$data['dupkey']  = $dupkey;
 	$data['dupname'] = $dupname;
 	wp_send_json( $data );
+}
+
+/**
+ * Check the type and the position of a custom field.
+ *
+ * @param string $field    Field type.
+ * @param mixed  $means    Input type.
+ * @param mixed  $position Position.
+ * @param bool   $is_new   Whether the field is being added.
+ * @return bool
+ */
+function wel_is_valid_custom_field_setting( $field, $means, $position, $is_new ) {
+	$select_name = ( 'admin_member' === $field ) ? 'member' : $field;
+	$means_list  = get_option( 'usces_custom_' . $select_name . '_select', array() );
+	if ( ! is_scalar( $means ) || ! is_array( $means_list ) || ! array_key_exists( (string) $means, $means_list ) ) {
+		return false;
+	}
+	if ( ! is_scalar( $position ) ) {
+		return false;
+	}
+	if ( '' === $position ) {
+		return ! ( $is_new && in_array( $field, array( 'customer', 'delivery', 'member' ), true ) );
+	}
+	$positions = get_option( 'usces_custom_field_position_select', array() );
+	return is_array( $positions ) && array_key_exists( $position, $positions );
 }
 
 /**
@@ -2594,7 +2671,7 @@ function change_states_ajax() {
 
 	$_POST = $usces->stripslashes_deep_post( $_POST );
 
-	$c     = $_POST['country'];
+	$c     = ( isset( $_POST['country'] ) && is_scalar( $_POST['country'] ) ) ? $_POST['country'] : '';
 	$res   = '';
 	$prefs = get_usces_states( $c );
 	if ( is_array( $prefs ) && 0 < count( $prefs ) ) {
@@ -2653,6 +2730,11 @@ function get_usces_states( $country ) {
 function target_market_ajax() {
 	global $usces;
 
+	check_ajax_referer( 'target_market_ajax', 'wc_nonce' );
+	if ( ! current_user_can( 'wel_manage_setting' ) ) {
+		wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+	}
+
 	$_POST    = $usces->stripslashes_deep_post( $_POST );
 	$response = array();
 	$target   = explode( ',', $_POST['target'] );
@@ -2678,6 +2760,9 @@ function usces_admin_ajax() {
 	switch ( $_POST['mode'] ) {
 		case 'options_backup':
 			check_admin_referer( 'options_backup', 'wc_nonce' );
+			if ( ! current_user_can( 'wel_manage_setting' ) ) {
+				wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+			}
 			$options = get_option( 'usces' );
 			$res     = true;
 			if ( is_array( $options ) ) {
@@ -2692,9 +2777,18 @@ function usces_admin_ajax() {
 			break;
 		case 'options_restore':
 			check_admin_referer( 'options_restore', 'wc_nonce' );
+			if ( ! current_user_can( 'wel_manage_setting' ) ) {
+				wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
+			}
 			$options = get_option( 'usces_backup' );
 			$res     = true;
 			if ( is_array( $options ) ) {
+				$current_options = get_option( 'usces' );
+				if ( is_array( $current_options ) && isset( $current_options['acting_settings'] ) ) {
+					$options['acting_settings'] = $current_options['acting_settings'];
+				} else {
+					unset( $options['acting_settings'] );
+				}
 				update_option( 'usces', $options );
 			} else {
 				$res = false;
@@ -2851,7 +2945,7 @@ function usces_order_recalculation( $order_id, $mem_id, $post_id, $price, $quant
 			}
 		}
 
-		if ( 0 < $use_point ) {
+		if ( 0 < $use_point && 0 < $total_items_price ) {
 			$point = (float) sprintf( '%.3f', $point - ( $point * (int) $use_point / $total_items_price ) );
 			$point = ceil( $point );
 			if ( 0 > $point ) {
@@ -3069,7 +3163,7 @@ function usces_order_recalculation_reduced( $order_id, $mem_id, $post_id, $price
 			}
 		}
 
-		if ( 0 < $use_point ) {
+		if ( 0 < $use_point && 0 < $total_items_price ) {
 			$point = (float) sprintf( '%.3f', $point - ( $point * (int) $use_point / $total_items_price ) );
 			$point = ceil( $point );
 			if ( 0 > $point ) {
@@ -3198,12 +3292,13 @@ function usces_newsku_meta_row_reduced_taxrate() {
 /**
  * When deleting product data from the trash bin, also delete "_item", "_sku", and "_opt".
  *
- * @param int $post_id Post ID.
+ * @param int     $post_id Post ID.
+ * @param WP_Post $post    Optional. Deleted post object.
  */
-function usces_delete_all_item_data( $post_id ) {
-	$action = filter_input( INPUT_GET, 'action', FILTER_SANITIZE_SPECIAL_CHARS );
-
-	if ( ! empty( $action ) && 'delete' === $action && usces_is_item( $post_id ) ) {
+function usces_delete_all_item_data( $post_id, $post = null ) {
+	// The post row is already deleted, so use the post object passed by the hook when available.
+	$is_item = ( $post instanceof WP_Post ) ? ( 'item' === $post->post_mime_type ) : usces_is_item( $post_id );
+	if ( $is_item ) {
 		wel_delete_all_sku_data( $post_id );
 		wel_delete_all_opt_data( $post_id );
 		wel_delete_item_data( $post_id );

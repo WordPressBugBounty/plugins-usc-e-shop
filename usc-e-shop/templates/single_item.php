@@ -128,7 +128,7 @@ if ( 1 === usces_sku_num() ) {
 		$html .= '<br />' . usces_the_itemGpExp( 'return' ) . '</td>';
 		$html .= '</tr>';
 		$html .= '<tr>';
-		$html .= '<td class="zaiko">' . usces_get_itemZaiko( 'name' ) . '</td>';
+		$html .= '<td class="zaiko">' . esc_html( usces_get_itemZaiko( 'name' ) ) . '</td>';
 		$html .= '<td class="quant">' . usces_the_itemQuant( 'return' ) . '</td>';
 		$html .= '<td class="unit">' . usces_the_itemSkuUnit( 'return' ) . '</td>';
 		if ( ! usces_have_zaiko() ) {

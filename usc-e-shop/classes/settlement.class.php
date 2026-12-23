@@ -55,29 +55,29 @@ class usces_settlement {
 		 * 'paygent'      => ペイジェント,
 		 *);
 		 */
-		if ( in_array( 'veritrans', $this->available_settlement, true ) ) {
+		if ( isset( $this->available_settlement['veritrans'] ) ) {
 			unset( $this->available_settlement['veritrans'] );
 		}
-		if ( ! in_array( 'epsilon', $this->available_settlement, true ) ) {
+		if ( ! isset( $this->available_settlement['epsilon'] ) ) {
 			$this->available_settlement['epsilon'] = 'イプシロン';
 		}
-		if ( ! in_array( 'paypal_cp', $this->available_settlement, true ) ) {
+		if ( ! isset( $this->available_settlement['paypal_cp'] ) ) {
 			$this->available_settlement['paypal_cp'] = __( 'PayPal Commerce Platform', 'usces' );
 		}
-		if ( ! in_array( 'sbps', $this->available_settlement, true ) ) {
+		if ( ! isset( $this->available_settlement['sbps'] ) ) {
 			$this->available_settlement['sbps'] = 'SBペイメントサービス';
 		}
-		if ( ! in_array( 'dsk', $this->available_settlement, true ) ) {
+		if ( ! isset( $this->available_settlement['dsk'] ) ) {
 			$this->available_settlement['dsk'] = 'DSK 電算システム';
 		}
-		if ( ! in_array( 'escott', $this->available_settlement, true ) ) {
+		if ( ! isset( $this->available_settlement['escott'] ) ) {
 			$this->available_settlement['escott'] = 'e-SCOTT Smart';
 		}
-		if ( ! in_array( 'welcart', $this->available_settlement, true ) ) {
+		if ( ! isset( $this->available_settlement['welcart'] ) ) {
 			$settlement                 = array( 'welcart' => __( 'WelcartPay', 'usces' ) );
 			$this->available_settlement = array_merge( $settlement, $this->available_settlement );
 		}
-		if ( ! in_array( 'paidy', $this->available_settlement, true ) ) {
+		if ( ! isset( $this->available_settlement['paidy'] ) ) {
 			$this->available_settlement['paidy'] = 'ペイディ';
 		}
 		update_option( 'usces_available_settlement', $this->available_settlement );
