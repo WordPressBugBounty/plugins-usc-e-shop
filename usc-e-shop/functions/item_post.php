@@ -2327,7 +2327,7 @@ function custom_field_ajax() {
 
 	if ( isset( $_POST['add'] ) ) {
 		$newkey       = ( isset( $_POST['newkey'] ) ) ? trim( $_POST['newkey'] ) : '';
-		if ( ! preg_match( '/\A[0-9a-zA-Z_-]+\z/', $newkey ) ) {
+		if ( ! preg_match( '/\A[0-9a-zA-Z_|^-]+\z/', $newkey ) ) {
 			$data['status'] = 'NG';
 			wp_send_json( $data );
 		}
@@ -2377,7 +2377,7 @@ function custom_field_ajax() {
 
 	} elseif ( isset( $_POST['update'] ) ) {
 		$key       = ( isset( $_POST['key'] ) ) ? trim( $_POST['key'] ) : '';
-		if ( ! preg_match( '/\A[0-9a-zA-Z_-]+\z/', $key ) ) {
+		if ( ! ( is_array( $meta ) && array_key_exists( $key, $meta ) ) && ! preg_match( '/\A[0-9a-zA-Z_|^-]+\z/', $key ) ) {
 			$data['status'] = 'NG';
 			wp_send_json( $data );
 		}

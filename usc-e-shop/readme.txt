@@ -4,7 +4,7 @@ Tags: Welcart, e-Commerce, shopping, cart, store
 Requires at least: 5.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.12.12
+Stable tag: 2.12.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -72,13 +72,11 @@ Please see [Welcart Forum (Japanese)](https://www.welcart.com/community/forums).
 
 == Changelog ==
 
-23 Dec 2026
-= V2.12.12 =
+28 Dec 2026
+= V2.12.13 =
 -----------
-* Security - Enhanced the security of admin screens and payment processing.
-* Update - Improved protection of logout and cart operations.
-* Update - Improved input checks in the settings, item, order, member and operation log screens.
-* Update - Payment logs are now saved in the database instead of files in the plugin's "logs" folder. Logs older than 30 days are deleted automatically.
-* Fixed - Fixed an issue in 2.12.11 where orders could not be placed when no payment method was required (0 yen orders with WCEX DLSeller), or when the theme did not have fields to select the delivery address or delivery method.
+* Fixed - Fixed an issue in 2.12.12 where some product CSV files could not be imported when a product description contained HTML.
+* Fixed - Fixed other issues in 2.12.12 related to cart, payment and settings.
+* Fixed - [ZEUS] Fixed the settlement status display when a sales or cancellation process failed.
 
 For older versions, please see the [Changelog Archive (Japanese)](https://www.welcart.com/about/changelog/).

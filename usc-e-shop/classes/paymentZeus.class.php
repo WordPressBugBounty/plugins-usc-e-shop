@@ -2687,7 +2687,7 @@ jQuery(document).ready(function($) {
 							$res        .= '<td><input type="tel" class="settlement-amount" value="' . intval( $latest_log['amount'] ) . '" disabled="disabled" />' . __( usces_crcode( 'return' ), 'usces' ) . '</td>';
 							$res        .= '</tr>';
 							$res        .= '</table>';
-						} elseif ( 'payment' === $latest_log['status'] || 'change' === $latest_log['status'] ) {
+						} elseif ( 'payment' === $latest_log['status'] || 'sale' === $latest_log['status'] || 'change' === $latest_log['status'] ) {
 							$status      = 'OK';
 							$status_name = $this->get_status_name( 'payment' );
 							$res        .= '<div class="zeus-settlement-admin card-payment">' . $status_name . '</div>';
@@ -2739,10 +2739,13 @@ jQuery(document).ready(function($) {
 						}
 					}
 				} else {
-					$latest_log = $this->get_acting_latest_log( $order_id, $tracking_id, 'ALL' );
-					if ( 'autodelivery' === $latest_log['status'] || 'dlseller' === $latest_log['status'] ) {
+					$has_success = ! empty( $latest_log );
+					$latest_log  = $this->get_acting_latest_log( $order_id, $tracking_id, 'ALL' );
+					// A paid order whose order number was not recorded also comes here, so the result has to be checked too.
+					$is_failed = ( ! $has_success && 'payment' === $latest_log['status'] && ! in_array( $latest_log['result'], $this->payment_normal_results, true ) );
+					if ( 'autodelivery' === $latest_log['status'] || 'dlseller' === $latest_log['status'] || $is_failed ) {
 						$status      = 'OK';
-						$status_name = $this->get_status_name( $latest_log['status'] );
+						$status_name = $this->get_status_name( $latest_log['status'], $latest_log['result'] );
 						$res        .= '<div class="zeus-settlement-admin card-error">' . $status_name . '</div>';
 						$res        .= '<table class="settlement-admin-table">';
 						if ( ! empty( $member_id ) ) {
@@ -8544,10 +8547,16 @@ jQuery.event.add(window,'load',function() {
 	 */
 	private function get_acting_status( $order_id, $tracking_id, $result = 'OK' ) {
 		$acting_status = '';
+		$has_failure   = false;
 		$log_data      = $this->get_acting_log( $order_id, $tracking_id, $result );
 		if ( $log_data ) {
 			foreach ( (array) $log_data as $data ) {
 				if ( 'change' === $data['status'] ) {
+					continue;
+				}
+				// A failed process does not change the settlement status.
+				if ( in_array( $data['status'], array( 'auth', 'sale', 'cancel', 'payment' ), true ) && ! in_array( $data['result'], $this->payment_normal_results, true ) ) {
+					$has_failure = true;
 					continue;
 				}
 				if ( 'TEST' === $data['status'] || 'test' === $data['status'] ) {
@@ -8567,6 +8576,10 @@ jQuery.event.add(window,'load',function() {
 					break;
 				}
 			}
+			// Only failed processes are recorded.
+			if ( '' === $acting_status && $has_failure ) {
+				$acting_status = 'error';
+			}
 		}
 		return $acting_status;
 	}
@@ -8579,6 +8592,16 @@ jQuery.event.add(window,'load',function() {
 	 * @return string
 	 */
 	private function get_status_name( $payment_status, $payment_result = '' ) {
+		$error_names = array(
+			'sale'    => '売上処理エラー',
+			'cancel'  => '取消処理エラー',
+			'change'  => '金額変更エラー',
+			'payment' => '新規決済エラー',
+		);
+		if ( ! empty( $payment_result ) && isset( $error_names[ $payment_status ] ) && ! in_array( $payment_result, $this->payment_normal_results, true ) ) {
+			return $error_names[ $payment_status ];
+		}
+
 		$status_name = '';
 		switch ( $payment_status ) {
 			case 'TEST':

@@ -1105,7 +1105,7 @@ class usc_e_shop {
 				break;
 			case 'delete':
 				$member_id = ( isset( $_REQUEST['member_id'] ) && is_scalar( $_REQUEST['member_id'] ) ) ? (int) wp_unslash( $_REQUEST['member_id'] ) : 0;
-				check_admin_referer( 'delete_member_' . $member_id, 'wc_nonce' );
+				usces_check_admin_member_list_referer( 'delete_member_' . $member_id, 'wc_nonce', 'delete_member' );
 				if ( 0 === $member_id || ! $this->member_exists( $member_id ) ) {
 					$this->set_action_status( 'none', '' );
 				} else {
@@ -1258,6 +1258,19 @@ class usc_e_shop {
 				return false;
 			}
 		}
+		$stored_keys = array(
+			'postage_privilege' => 'postage_privilege',
+			'discount_num'      => 'privilege_discount',
+			'tax_rate'          => 'tax_rate',
+			'tax_rate_reduced'  => 'tax_rate_reduced',
+		);
+		foreach ( $stored_keys as $key => $option_key ) {
+			// Accept a value that is unchanged from the stored one.
+			if ( isset( $post[ $key ], $this->options[ $option_key ] ) && is_scalar( $this->options[ $option_key ] )
+				&& trim( (string) $post[ $key ] ) === trim( (string) $this->options[ $option_key ] ) ) {
+				unset( $post[ $key ] );
+			}
+		}
 		if ( isset( $post['postage_privilege'] ) ) {
 			$postage_privilege = str_replace( ',', '', trim( $post['postage_privilege'] ) );
 			if ( '' !== $postage_privilege && ! ctype_digit( $postage_privilege ) ) {
@@ -1359,7 +1372,17 @@ class usc_e_shop {
 			$year  = (int) $schedule[ $edge ]['year'];
 			$month = (int) $schedule[ $edge ]['month'];
 			$day   = (int) $schedule[ $edge ]['day'];
-			if ( 0 !== $year && 0 !== $month && 0 !== $day && ! checkdate( $month, $day, $year ) ) {
+
+			$stored = ( isset( $this->options['campaign_schedule'][ $edge ] ) && is_array( $this->options['campaign_schedule'][ $edge ] ) ) ? $this->options['campaign_schedule'][ $edge ] : array();
+			$same   = true;
+			foreach ( array( 'year', 'month', 'day' ) as $unit ) {
+				if ( ! isset( $stored[ $unit ] ) || ! is_scalar( $stored[ $unit ] ) || (string) $schedule[ $edge ][ $unit ] !== (string) $stored[ $unit ] ) {
+					$same = false;
+					break;
+				}
+			}
+			// Accept the stored date as it is.
+			if ( ! $same && 0 !== $year && 0 !== $month && 0 !== $day && ! checkdate( $month, $day, $year ) ) {
 				return false;
 			}
 		}
@@ -1405,22 +1428,23 @@ class usc_e_shop {
 			check_admin_referer( 'admin_delivery', 'wc_nonce' );
 
 			$_POST = $this->stripslashes_deep_post( $_POST );
-			$valid = $this->validate_delivery_options( $_POST );
+			$valid = true;
+			foreach ( array( 'delivery_time_limit', 'shortest_delivery_time', 'delivery_after_days' ) as $key ) {
+				if ( ! isset( $_POST[ $key ] ) ) {
+					continue;
+				}
+				// Keep the current value of a field that is not valid.
+				if ( $this->validate_delivery_options( array( $key => $_POST[ $key ] ) ) ) {
+					$this->options[ $key ] = $_POST[ $key ];
+				} else {
+					$valid = false;
+				}
+			}
+			$this->options = apply_filters( 'usces_filter_admin_delivery_options', $this->options );
 
-			if ( $valid && isset( $_POST['delivery_time_limit'] ) ) {
-				$this->options['delivery_time_limit'] = $_POST['delivery_time_limit'];
-			}
-			if ( $valid && isset( $_POST['shortest_delivery_time'] ) ) {
-				$this->options['shortest_delivery_time'] = $_POST['shortest_delivery_time'];
-			}
-			if ( $valid && isset( $_POST['delivery_after_days'] ) ) {
-				$this->options['delivery_after_days'] = $_POST['delivery_after_days'];
-			}
+			update_option( 'usces', $this->options );
+
 			if ( $valid ) {
-				$this->options = apply_filters( 'usces_filter_admin_delivery_options', $this->options );
-
-				update_option( 'usces', $this->options );
-
 				$this->action_status  = 'success';
 				$this->action_message = __( 'options are updated', 'usces' );
 			} else {
@@ -1462,7 +1486,9 @@ class usc_e_shop {
 			// An empty value or 0 means the default number of days.
 			if ( '' !== $days && '0' !== $days ) {
 				$days = trim( $days );
-				if ( ! ctype_digit( $days ) || 1 > (int) $days || 365 < (int) $days ) {
+				// The number the screen shows for the stored value.
+				$stored = empty( $this->options['delivery_after_days'] ) ? '15' : (string) (int) $this->options['delivery_after_days'];
+				if ( $stored !== $days && ( ! ctype_digit( $days ) || 1 > (int) $days || 365 < (int) $days ) ) {
 					return false;
 				}
 			}
@@ -3564,11 +3590,6 @@ class usc_e_shop {
 
 	public function inCart() {
 		global $wp_query;
-		if ( $this->is_cross_site_request() ) {
-			// Requests from other sites do not change the cart.
-			$this->backCart();
-			return;
-		}
 		$this->page = 'cart';
 		$this->incart_check();
 		$this->cart->inCart();

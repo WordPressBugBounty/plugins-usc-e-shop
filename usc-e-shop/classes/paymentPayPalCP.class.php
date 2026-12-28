@@ -973,6 +973,7 @@ jQuery( document ).ready( function( $ ) {
 		$on_off          = array( 'on', 'off' );
 		$intent          = array( 'CAPTURE', 'AUTHORIZE' );
 
+		$before = ( isset( $options['acting_settings']['paypal_cp'] ) && is_array( $options['acting_settings']['paypal_cp'] ) ) ? $options['acting_settings']['paypal_cp'] : array();
 		unset( $options['acting_settings']['paypal_cp'] );
 		$options['acting_settings']['paypal_cp']['cp_activate']        = $choice( 'cp_activate', $on_off, 'off' );
 		$options['acting_settings']['paypal_cp']['card_activate']      = $choice( 'card_activate', $on_off, 'off' );
@@ -990,6 +991,22 @@ jQuery( document ).ready( function( $ ) {
 		$options['acting_settings']['paypal_cp']['button_shape']       = $choice( 'cp_button_shape', array( 'rect', 'pill' ), 'rect' );
 		$options['acting_settings']['paypal_cp']['button_label']       = $choice( 'cp_button_label', array( 'paypal', 'checkout', 'buynow', 'pay' ), 'paypal' );
 		$options['acting_settings']['paypal_cp']['agree']              = $choice( 'cp_agree', array( 'agree' ), '' );
+		// Same values as the last accepted save.
+		$unchanged = function ( $keys ) use ( $before, $options ) {
+			if ( ! isset( $before['activate'] ) || 'on' !== $before['activate'] ) {
+				return false;
+			}
+			foreach ( $keys as $key ) {
+				$old = ( isset( $before[ $key ] ) ) ? $before[ $key ] : '';
+				if ( 'card_activate' === $key && 'token' === $old ) {
+					$old = 'on';
+				}
+				if ( $old !== $options['acting_settings']['paypal_cp'][ $key ] ) {
+					return false;
+				}
+			}
+			return true;
+		};
 
 		if ( 'on' === $options['acting_settings']['paypal_cp']['cp_activate'] || 'on' === $options['acting_settings']['paypal_cp']['card_activate'] ) {
 			$unavailable_activate = false;
@@ -1009,7 +1026,8 @@ jQuery( document ).ready( function( $ ) {
 				if ( WCUtils::is_blank( $options['acting_settings']['paypal_cp']['secret'] ) ) {
 					$this->error_mes .= __( '* Enter Secret.', 'usces' ) . '<br />';
 				}
-				if ( 'on' === $options['acting_settings']['paypal_cp']['card_activate'] && 'on' === $options['acting_settings']['paypal_cp']['card_vault'] ) {
+				if ( 'on' === $options['acting_settings']['paypal_cp']['card_activate'] && 'on' === $options['acting_settings']['paypal_cp']['card_vault'] &&
+					! $unchanged( array( 'card_activate', 'card_vault', 'card_prefix' ) ) ) {
 					if ( ! $this->check_prefix( $options['acting_settings']['paypal_cp']['card_prefix'] ) ) {
 						$this->error_mes .= __( '* The prefix must be at least one and no more than four single-byte uppercase alphabetic characters.', 'usces' ) . '<br />';
 					}

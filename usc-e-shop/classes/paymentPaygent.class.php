@@ -1843,6 +1843,7 @@ jQuery( document ).ready( function( $ ) {
 		$on_off           = array( 'on', 'off' );
 		$module_off       = array( 'module', 'off' );
 
+		$before = ( isset( $options['acting_settings']['paygent'] ) && is_array( $options['acting_settings']['paygent'] ) ) ? $options['acting_settings']['paygent'] : array();
 		unset( $options['acting_settings']['paygent'] );
 		$options['acting_settings']['paygent']['seq_merchant_id']      = trim( $str( 'seq_merchant_id' ) );
 		$options['acting_settings']['paygent']['connect_id']           = trim( $str( 'connect_id' ) );
@@ -1898,6 +1899,25 @@ jQuery( document ).ready( function( $ ) {
 			}
 		}
 
+		// Same values as the last accepted save.
+		$unchanged = function ( $keys ) use ( $before, $options ) {
+			if ( ! isset( $before['activate'] ) || 'on' !== $before['activate'] ) {
+				return false;
+			}
+			foreach ( $keys as $key ) {
+				$old = ( isset( $before[ $key ] ) ) ? $before[ $key ] : '';
+				if ( 'card_activate' === $key && 'token' === $old ) {
+					$old = 'on';
+				}
+				if ( $old !== $options['acting_settings']['paygent'][ $key ] ) {
+					return false;
+				}
+			}
+			return true;
+		};
+
+		$kept = $unchanged( array( 'card_activate', 'conv_activate', 'connect_id', 'connect_password', 'client_file', 'ca_file', 'token_key', 'threedsecure_ryaku', 'threedsecure_hc' ) );
+
 		if ( WCUtils::is_blank( $options['acting_settings']['paygent']['seq_merchant_id'] ) ) {
 			$this->error_mes .= '※マーチャントIDを入力してください<br />';
 		}
@@ -1906,7 +1926,8 @@ jQuery( document ).ready( function( $ ) {
 				$this->error_mes .= '※ハッシュ値生成キーを入力してください<br />';
 			}
 		}
-		if ( 'module' == $options['acting_settings']['paygent']['card_activate'] || 'module' == $options['acting_settings']['paygent']['conv_activate'] ) {
+		if ( ( 'module' == $options['acting_settings']['paygent']['card_activate'] || 'module' == $options['acting_settings']['paygent']['conv_activate'] ) &&
+			( ! $kept || ( 'on' !== $options['acting_settings']['paygent']['card_activate'] && 'on' !== $options['acting_settings']['paygent']['conv_activate'] ) ) ) {
 			if ( '' == $options['acting_settings']['paygent']['connect_id'] ) {
 				$this->error_mes .= '※接続IDを入力してください<br />';
 			}
@@ -1914,20 +1935,24 @@ jQuery( document ).ready( function( $ ) {
 				$this->error_mes .= '※接続パスワードを入力してください<br />';
 			}
 			if ( '' === $options['acting_settings']['paygent']['client_file'] ) {
-				$this->error_mes .= '※クライアント証明書ファイルを入力してください<br />';
+				if ( ! $kept ) {
+					$this->error_mes .= '※クライアント証明書ファイルを入力してください<br />';
+				}
 			} elseif ( ! file_exists( $options['acting_settings']['paygent']['certificate_path'] . '/' . $options['acting_settings']['paygent']['client_file'] ) ) {
 				$this->error_mes .= '※クライアント証明書ファイルがアップロードされていません<br />';
 			}
 			if ( '' === $options['acting_settings']['paygent']['ca_file'] ) {
-				$this->error_mes .= '※CAファイルを入力してください<br />';
+				if ( ! $kept ) {
+					$this->error_mes .= '※CAファイルを入力してください<br />';
+				}
 			} elseif ( ! file_exists( $options['acting_settings']['paygent']['certificate_path'] . '/' . $options['acting_settings']['paygent']['ca_file'] ) ) {
 				$this->error_mes .= '※CAファイルがアップロードされていません<br />';
 			}
 		}
-		if ( 'module' === $options['acting_settings']['paygent']['card_activate'] && WCUtils::is_blank( $options['acting_settings']['paygent']['token_key'] ) ) {
+		if ( ! $kept && 'module' === $options['acting_settings']['paygent']['card_activate'] && WCUtils::is_blank( $options['acting_settings']['paygent']['token_key'] ) ) {
 			$this->error_mes .= '※トークン生成鍵を入力してください<br />';
 		}
-		if ( 'module' === $options['acting_settings']['paygent']['card_activate'] && 'on' === $options['acting_settings']['paygent']['threedsecure_ryaku'] && WCUtils::is_blank( $options['acting_settings']['paygent']['threedsecure_hc'] ) ) {
+		if ( ! $kept && 'module' === $options['acting_settings']['paygent']['card_activate'] && 'on' === $options['acting_settings']['paygent']['threedsecure_ryaku'] && WCUtils::is_blank( $options['acting_settings']['paygent']['threedsecure_hc'] ) ) {
 			$this->error_mes .= '※3Dセキュア結果受付ハッシュ鍵を入力してください<br />';
 		}
 		if ( WCUtils::is_blank( $options['acting_settings']['paygent']['ope'] ) ) {

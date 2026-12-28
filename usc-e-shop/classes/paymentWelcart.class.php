@@ -1335,6 +1335,7 @@ jQuery(document).ready( function( $ ) {
 		$on_off          = array( 'on', 'off' );
 		$operateid       = array( '1Auth', '1Gathering' );
 
+		$before = ( isset( $options['acting_settings']['welcart'] ) && is_array( $options['acting_settings']['welcart'] ) ) ? $options['acting_settings']['welcart'] : array();
 		unset( $options['acting_settings']['welcart'] );
 		$options['acting_settings']['welcart']['merchant_id']                   = trim( $str( 'merchant_id' ) );
 		$options['acting_settings']['welcart']['merchant_pass']                 = trim( $str( 'merchant_pass' ) );
@@ -1388,12 +1389,29 @@ jQuery(document).ready( function( $ ) {
 		$options['acting_settings']['welcart']['unionpay_key_aes']              = $str( 'unionpay_key_aes' );
 		$options['acting_settings']['welcart']['unionpay_key_iv']               = $str( 'unionpay_key_iv' );
 		$options['acting_settings']['welcart']['unionpay_pagelanguage']         = $choice( 'unionpay_pagelanguage', array( '', 'zh_CN', 'zh_TW', 'en_US', 'ja_JP', 'ko_KR' ), '' );
+		// Same values as the last accepted save.
+		$unchanged = function ( $keys ) use ( $before, $options ) {
+			if ( ! isset( $before['activate'] ) || 'on' !== $before['activate'] ) {
+				return false;
+			}
+			foreach ( $keys as $key ) {
+				$old = ( isset( $before[ $key ] ) ) ? $before[ $key ] : '';
+				if ( 'card_activate' === $key && 'token' === $old ) {
+					$old = 'on';
+				}
+				if ( $old !== $options['acting_settings']['welcart'][ $key ] ) {
+					return false;
+				}
+			}
+			return true;
+		};
 
-		if ( 'on' === $options['acting_settings']['welcart']['card_activate'] || 'link' === $options['acting_settings']['welcart']['card_activate'] ||
-			'on' === $options['acting_settings']['welcart']['conv_activate'] ||
+		if ( 'on' === $options['acting_settings']['welcart']['card_activate'] || 'on' === $options['acting_settings']['welcart']['conv_activate'] ||
+			( ( 'link' === $options['acting_settings']['welcart']['card_activate'] ||
 			'on' === $options['acting_settings']['welcart']['atodene_activate'] ||
 			'on' === $options['acting_settings']['welcart']['applepay_activate'] ||
-			'on' === $options['acting_settings']['welcart']['unionpay_activate'] ) {
+			'on' === $options['acting_settings']['welcart']['unionpay_activate'] ) &&
+			! $unchanged( array( 'card_activate', 'conv_activate', 'atodene_activate', 'applepay_activate', 'unionpay_activate', 'merchant_id', 'merchant_pass', 'tenant_id', 'auth_key', 'ope' ) ) ) ) {
 			$unavailable_activate = false;
 			foreach ( $payment_method as $settlement => $payment ) {
 				if ( in_array( $settlement, $this->unavailable_method, true ) && 'activate' === $payment['use'] ) {
@@ -1434,7 +1452,8 @@ jQuery(document).ready( function( $ ) {
 					}
 				}
 				if ( 'public' === $options['acting_settings']['welcart']['ope'] &&
-					( ( 'on' === $options['acting_settings']['welcart']['card_activate'] && 'on' === $options['acting_settings']['welcart']['sec3d_activate'] ) || 'link' === $options['acting_settings']['welcart']['card_activate'] ) ) {
+					( ( 'on' === $options['acting_settings']['welcart']['card_activate'] && 'on' === $options['acting_settings']['welcart']['sec3d_activate'] ) || 'link' === $options['acting_settings']['welcart']['card_activate'] ) &&
+					! $unchanged( array( 'ope', 'card_activate', 'sec3d_activate', 'card_key_aes', 'card_key_iv' ) ) ) {
 					if ( WCUtils::is_blank( $options['acting_settings']['welcart']['card_key_aes'] ) ) {
 						$this->error_mes .= __( '* Please enter the 3D Secure Encryption Key.', 'usces' ) . '<br />';
 					}

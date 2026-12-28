@@ -155,7 +155,7 @@ class WlcMemberList {
 				if ( ! current_user_can( 'wel_manage_order' ) ) {
 					wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
 				}
-				check_admin_referer( 'member_list_post', 'wc_post_nonce' );
+				usces_check_admin_member_list_referer( 'member_list_post', 'wc_post_nonce', 'member_list' );
 				usces_all_change_member_rank( $this );
 				$this->SearchIn();
 				$res = $this->GetRows();
@@ -165,7 +165,7 @@ class WlcMemberList {
 				if ( ! current_user_can( 'wel_manage_order' ) ) {
 					wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
 				}
-				check_admin_referer( 'member_list_post', 'wc_post_nonce' );
+				usces_check_admin_member_list_referer( 'member_list_post', 'wc_post_nonce', 'member_list' );
 				usces_all_change_member_point( $this );
 				$this->SearchIn();
 				$res = $this->GetRows();
@@ -175,7 +175,7 @@ class WlcMemberList {
 				if ( ! current_user_can( 'wel_manage_order' ) ) {
 					wp_die( __( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
 				}
-				check_admin_referer( 'member_list_post', 'wc_post_nonce' );
+				usces_check_admin_member_list_referer( 'member_list_post', 'wc_post_nonce', 'member_list' );
 				usces_all_delete_member_data( $this );
 				$this->SearchIn();
 				$res = $this->GetRows();

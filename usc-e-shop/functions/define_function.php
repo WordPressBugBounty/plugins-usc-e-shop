@@ -114,7 +114,7 @@ function usces_define_functions() {
 				}
 
 				/* check ext */
-				if ( 'csv' !== $fext || ! is_array( $filechecked ) || 'csv' !== $filechecked['ext'] ) {
+				if ( 'csv' !== $fext ) {
 					$progress = array(
 						'info'     => $file_info,
 						'status'   => __( 'forced termination', 'usces' ) . $check_label,

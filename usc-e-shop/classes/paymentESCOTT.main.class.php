@@ -270,6 +270,7 @@ class ESCOTT_MAIN {
 
 		if ( $this->is_validity_acting( 'card' ) ) {
 			add_action( 'init', array( $this, 'done_3dsecure' ) );
+			add_filter( 'usces_filter_confirm_fingerprint_data', array( $this, 'confirm_fingerprint_data' ) );
 			add_action( 'admin_notices', array( $this, 'display_admin_notices' ) );
 			add_action( 'wp_print_footer_scripts', array( $this, 'footer_scripts' ), 9 );
 			add_filter( 'usces_filter_delivery_check', array( $this, 'delivery_check' ), 15 );
@@ -1385,6 +1386,24 @@ class ESCOTT_MAIN {
 </html>
 		<?php
 		exit();
+	}
+
+	/**
+	 * Data the fingerprint of the confirmation page is made from.
+	 * usces_filter_confirm_fingerprint_data
+	 *
+	 * With the token type, the payment type is sent with the purchase request
+	 * and is not in the entry of the confirmation page.
+	 *
+	 * @param  array $data Cart and entry.
+	 * @return array
+	 */
+	public function confirm_fingerprint_data( $data ) {
+		$acting_opts = $this->get_acting_settings();
+		if ( isset( $acting_opts['card_activate'] ) && 'token' === $acting_opts['card_activate'] && isset( $data['entry']['order'] ) && is_array( $data['entry']['order'] ) ) {
+			unset( $data['entry']['order']['paytype'] );
+		}
+		return $data;
 	}
 
 	/**

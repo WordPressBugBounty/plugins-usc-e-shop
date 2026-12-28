@@ -178,6 +178,7 @@ jQuery( document ).ready( function( $ ) {
 		};
 		$on_off          = array( 'on', 'off' );
 
+		$before = ( isset( $options['acting_settings']['dsk'] ) && is_array( $options['acting_settings']['dsk'] ) ) ? $options['acting_settings']['dsk'] : array();
 		unset( $options['acting_settings']['dsk'] );
 		$options['acting_settings']['dsk']['merchant_id']      = trim( $str( 'merchant_id' ) );
 		$options['acting_settings']['dsk']['service_id']       = trim( $str( 'service_id' ) );
@@ -190,11 +191,32 @@ jQuery( document ).ready( function( $ ) {
 		$options['acting_settings']['dsk']['payeasy_activate'] = $choice( 'payeasy_activate', $on_off, 'off' );
 		$options['acting_settings']['dsk']['wallet_activate']  = 'off';
 		$options['acting_settings']['dsk']['mobile_activate']  = 'off';
+		// Same values as the last accepted save.
+		$unchanged = function ( $keys ) use ( $before, $options ) {
+			if ( ! isset( $before['activate'] ) || 'on' !== $before['activate'] ) {
+				return false;
+			}
+			foreach ( $keys as $key ) {
+				$old = ( isset( $before[ $key ] ) ) ? $before[ $key ] : '';
+				if ( 'card_activate' === $key && 'token' === $old ) {
+					$old = 'on';
+				}
+				if ( $old !== $options['acting_settings']['dsk'][ $key ] ) {
+					return false;
+				}
+			}
+			return true;
+		};
+
+		$unavailable_method = $this->unavailable_method;
+		if ( $unchanged( array( 'card_activate', 'conv_activate', 'payeasy_activate' ) ) ) {
+			$unavailable_method = array_diff( $unavailable_method, array( 'acting_sbps_paypay' ) );
+		}
 
 		if ( 'on' === $options['acting_settings']['dsk']['card_activate'] || 'on' === $options['acting_settings']['dsk']['conv_activate'] || 'on' === $options['acting_settings']['dsk']['payeasy_activate'] ) {
 			$unavailable_activate = false;
 			foreach ( $payment_method as $settlement => $payment ) {
-				if ( in_array( $settlement, $this->unavailable_method ) && 'activate' === $payment['use'] ) {
+				if ( in_array( $settlement, $unavailable_method ) && 'activate' === $payment['use'] ) {
 					$unavailable_activate = true;
 					break;
 				}

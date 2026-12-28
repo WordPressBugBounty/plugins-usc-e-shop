@@ -493,7 +493,7 @@ class REMISE_SETTLEMENT {
 		$options['acting_settings']['remise']['continuation']   = $choice( 'continuation', $on_off, '' );
 		$options['acting_settings']['remise']['conv_activate']  = $choice( 'conv_activate', $on_off, '' );
 		$options['acting_settings']['remise']['conv_pc_ope']    = $choice( 'conv_pc_ope', array( 'test', 'public' ), '' );
-		$options['acting_settings']['remise']['S_PAYDATE']      = $number( 'S_PAYDATE' );
+		$options['acting_settings']['remise']['S_PAYDATE']      = ( isset( $before['S_PAYDATE'] ) && $before['S_PAYDATE'] === $str( 'S_PAYDATE' ) ) ? $before['S_PAYDATE'] : $number( 'S_PAYDATE' );
 		$options['acting_settings']['remise']['show_x_pay_csv'] = $choice( 'show_x_pay_csv', $on_off, '' );
 		$send_urls = array(
 			'send_url_pc'      => '※クレジットカード決済の本番URLが正しくありません<br />',

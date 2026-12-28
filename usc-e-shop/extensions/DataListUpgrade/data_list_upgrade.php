@@ -185,7 +185,7 @@ class USCES_DATALIST_UPGRADE {
 		if ( ! current_user_can( 'wel_manage_order' ) ) {
 			wp_die( esc_html__( 'You do not have sufficient privileges to perform this operation.', 'usces' ) );
 		}
-		check_admin_referer( 'member_list_post', 'wc_nonce' );
+		usces_check_admin_member_list_referer( 'member_list_post', 'wc_nonce', 'member_list' );
 
 		require_once USCES_PLUGIN_DIR . '/classes/memberList.class.php';
 

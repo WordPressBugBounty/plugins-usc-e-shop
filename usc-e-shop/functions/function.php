@@ -2828,6 +2828,11 @@ function usces_setup_cod_ajax() {
 		$message = __( 'There is the item where a value is dirty.', 'usces' );
 	}
 	foreach ( array( 'cod_fee', 'cod_limit_amount', 'cod_first_amount', 'cod_first_fee', 'cod_end_fee' ) as $cod_key ) {
+		if ( isset( $cod_post[ $cod_key ], $usces->options[ $cod_key ] ) && is_scalar( $cod_post[ $cod_key ] ) && is_scalar( $usces->options[ $cod_key ] )
+			&& trim( (string) $cod_post[ $cod_key ] ) === (string) $usces->options[ $cod_key ] ) {
+			// Accept a value that is unchanged from the stored one.
+			continue;
+		}
 		if ( isset( $cod_post[ $cod_key ] ) && ( ! is_scalar( $cod_post[ $cod_key ] ) || ( ! WCUtils::is_blank( $cod_post[ $cod_key ] ) && ! ctype_digit( trim( (string) $cod_post[ $cod_key ] ) ) ) ) ) {
 			$message = __( 'There is the item where a value is dirty.', 'usces' );
 		}
@@ -2835,6 +2840,13 @@ function usces_setup_cod_ajax() {
 	if ( isset( $cod_post['cod_amounts'] ) ) {
 		$cod_amounts_count = ( is_array( $cod_post['cod_amounts'] ) ) ? count( $cod_post['cod_amounts'] ) : 0;
 		for ( $i = 0; $i < $cod_amounts_count; $i++ ) {
+			if ( isset( $cod_post['cod_amounts'][ $i ], $cod_post['cod_fees'][ $i ], $usces->options['cod_amounts'][ $i ], $usces->options['cod_fees'][ $i ] )
+				&& is_scalar( $cod_post['cod_amounts'][ $i ] ) && is_scalar( $cod_post['cod_fees'][ $i ] ) && is_scalar( $usces->options['cod_amounts'][ $i ] ) && is_scalar( $usces->options['cod_fees'][ $i ] )
+				&& trim( (string) $cod_post['cod_amounts'][ $i ] ) === (string) $usces->options['cod_amounts'][ $i ]
+				&& trim( (string) $cod_post['cod_fees'][ $i ] ) === (string) $usces->options['cod_fees'][ $i ] ) {
+				// Accept a row that is unchanged from the stored one.
+				continue;
+			}
 			if ( ! isset( $cod_post['cod_amounts'][ $i ], $cod_post['cod_fees'][ $i ] ) || ! is_scalar( $cod_post['cod_amounts'][ $i ] ) || ! is_scalar( $cod_post['cod_fees'][ $i ] )
 				|| ! ctype_digit( trim( (string) $cod_post['cod_amounts'][ $i ] ) ) || ! ctype_digit( trim( (string) $cod_post['cod_fees'][ $i ] ) ) ) {
 				$message = __( 'There is the item where a value is dirty.', 'usces' );
@@ -6330,6 +6342,47 @@ function usces_admin_user_can_download_list() {
 		}
 	}
 	return $can_dl;
+}
+
+/**
+ * Whether the member list template is replaced by the usces_admin_member_list filter.
+ *
+ * @return bool
+ */
+function usces_admin_member_list_is_replaced() {
+	$template = apply_filters( 'usces_admin_member_list', USCES_PLUGIN_DIR . '/includes/member_list.php' );
+	if ( ! is_string( $template ) ) {
+		return true;
+	}
+	$template_path = realpath( $template );
+	$template_path = wp_normalize_path( false !== $template_path ? $template_path : $template );
+	foreach ( array( 'member_list.php', 'memberlist_page.php' ) as $file ) {
+		$core_path = realpath( USCES_PLUGIN_DIR . '/includes/' . $file );
+		$core_path = wp_normalize_path( false !== $core_path ? $core_path : USCES_PLUGIN_DIR . '/includes/' . $file );
+		if ( $core_path === $template_path ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * Check the nonce of a member list action.
+ * A replaced member list template may still send the nonce action it was made with.
+ *
+ * @param string $action        Nonce action.
+ * @param string $query_arg     Key of the nonce.
+ * @param string $legacy_action Nonce action of the earlier member list template ( sent as wc_nonce ).
+ * @return int|false
+ */
+function usces_check_admin_member_list_referer( $action, $query_arg, $legacy_action ) {
+	if ( usces_admin_member_list_is_replaced() && isset( $_REQUEST['wc_nonce'] ) && is_string( $_REQUEST['wc_nonce'] ) ) {
+		$legacy_nonce = sanitize_text_field( wp_unslash( $_REQUEST['wc_nonce'] ) );
+		if ( wp_verify_nonce( $legacy_nonce, $legacy_action ) ) {
+			return check_admin_referer( $legacy_action, 'wc_nonce' );
+		}
+	}
+	return check_admin_referer( $action, $query_arg );
 }
 
 /**

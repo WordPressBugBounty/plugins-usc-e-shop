@@ -436,6 +436,7 @@ jQuery(document).ready( function($) {
 		};
 		$on_off          = array( 'on', 'off' );
 
+		$before = ( isset( $options['acting_settings']['escott'] ) && is_array( $options['acting_settings']['escott'] ) ) ? $options['acting_settings']['escott'] : array();
 		unset( $options['acting_settings']['escott'] );
 		$options['acting_settings']['escott']['merchant_id']           = trim( $str( 'merchant_id' ) );
 		$options['acting_settings']['escott']['merchant_pass']         = trim( $str( 'merchant_pass' ) );
@@ -461,6 +462,22 @@ jQuery(document).ready( function($) {
 		$options['acting_settings']['escott']['conv_fee_amounts']      = $numbers( 'conv_fee_amounts' );
 		$options['acting_settings']['escott']['conv_fee_fees']         = $numbers( 'conv_fee_fees' );
 		$options['acting_settings']['escott']['conv_fee_end_fee']      = $number( 'conv_fee_end_fee' );
+		// Same values as the last accepted save.
+		$unchanged = function ( $keys ) use ( $before, $options ) {
+			if ( ! isset( $before['activate'] ) || 'on' !== $before['activate'] ) {
+				return false;
+			}
+			foreach ( $keys as $key ) {
+				$old = ( isset( $before[ $key ] ) ) ? $before[ $key ] : '';
+				if ( 'card_activate' === $key && 'token' === $old ) {
+					$old = 'on';
+				}
+				if ( $old !== $options['acting_settings']['escott'][ $key ] ) {
+					return false;
+				}
+			}
+			return true;
+		};
 
 		if ( 'on' === $options['acting_settings']['escott']['card_activate'] || 'on' === $options['acting_settings']['escott']['conv_activate'] ) {
 			$unavailable_activate = false;
@@ -492,7 +509,8 @@ jQuery(document).ready( function($) {
 					if ( WCUtils::is_blank( $options['acting_settings']['escott']['token_code'] ) ) {
 						$this->error_mes .= __( '* Please enter the Token auth code.', 'usces' ) . '<br />';
 					}
-					if ( 'public' === $options['acting_settings']['escott']['ope'] && 'on' === $options['acting_settings']['escott']['sec3d_activate'] ) {
+					if ( 'public' === $options['acting_settings']['escott']['ope'] && 'on' === $options['acting_settings']['escott']['sec3d_activate'] &&
+						! $unchanged( array( 'ope', 'card_activate', 'sec3d_activate', 'card_key_aes', 'card_key_iv' ) ) ) {
 						if ( WCUtils::is_blank( $options['acting_settings']['escott']['card_key_aes'] ) ) {
 							$this->error_mes .= __( '* Please enter the 3D Secure Encryption Key.', 'usces' ) . '<br />';
 						}
