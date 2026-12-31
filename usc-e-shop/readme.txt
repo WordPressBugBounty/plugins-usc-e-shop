@@ -4,7 +4,7 @@ Tags: Welcart, e-Commerce, shopping, cart, store
 Requires at least: 5.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.12.13
+Stable tag: 2.12.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -72,11 +72,10 @@ Please see [Welcart Forum (Japanese)](https://www.welcart.com/community/forums).
 
 == Changelog ==
 
-28 Dec 2026
-= V2.12.13 =
+31 Dec 2026
+= V2.12.14 =
 -----------
-* Fixed - Fixed an issue in 2.12.12 where some product CSV files could not be imported when a product description contained HTML.
-* Fixed - Fixed other issues in 2.12.12 related to cart, payment and settings.
-* Fixed - [ZEUS] Fixed the settlement status display when a sales or cancellation process failed.
+* Security - [e-SCOTT] [WelcartPay] Improved the handling of the data kept in the settlement logs.
+* Update - [e-SCOTT] [WelcartPay] Old settlement logs that are no longer needed are deleted automatically after the update.
 
 For older versions, please see the [Changelog Archive (Japanese)](https://www.welcart.com/about/changelog/).

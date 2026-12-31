@@ -77,6 +77,7 @@ function wel_db_check() {
 	}
 
 	wel_protect_upload_temp_dir( WP_CONTENT_DIR . USCES_UPLOAD_TEMP );
+	wel_clearup_card_entry_log();
 }
 
 /**

@@ -1454,7 +1454,7 @@ class ESCOTT_MAIN {
 						'acting' => $this->acting_card . '(3ds_process)',
 						'key'    => $post_data['rand'],
 						'result' => 'SESSION RESULT ERROR',
-						'data'   => $post_data,
+						'data'   => $this->omit_card_entry( $post_data ),
 					);
 					usces_save_order_acting_error( $log );
 					wp_redirect(
@@ -1475,7 +1475,7 @@ class ESCOTT_MAIN {
 					'acting' => $this->acting_card,
 					'key'    => $post_data['rand'],
 					'result' => 'SESSION ERROR',
-					'data'   => $post_data,
+					'data'   => $this->omit_card_entry( $post_data ),
 				);
 				usces_save_order_acting_error( $log );
 				wp_redirect(
@@ -3366,7 +3366,7 @@ jQuery(document).ready( function($) {
 			if ( isset( $post_data['SecureResultCode'] ) && isset( $post_data['ResponseCd'] ) && 'OK' === $post_data['ResponseCd'] ) {
 				$response_member = $this->escott_member_reference( $member_id );
 			} else {
-				usces_log( '[' . $this->acting_name . '] 4MemChg NG : ' . print_r( $post_data, true ), 'acting_transaction.log' );
+				usces_log( '[' . $this->acting_name . '] 4MemChg NG : ' . print_r( $this->omit_card_entry( $post_data ), true ), 'acting_transaction.log' );
 			}
 		} else {
 			if ( $kaiin_id && $kaiin_pass ) {
@@ -4847,6 +4847,16 @@ jQuery(document).ready( function($) {
 	}
 
 	/**
+	 * Get the post data to keep.
+	 *
+	 * @param  array $post_data Post data.
+	 * @return array
+	 */
+	private function omit_card_entry( $post_data ) {
+		return array_diff_key( (array) $post_data, array_flip( array( 'cardno', 'seccd', 'expyy', 'expmm' ) ) );
+	}
+
+	/**
 	 * Save session data.
 	 *
 	 * @param  string $key Key.
@@ -4858,7 +4868,7 @@ jQuery(document).ready( function($) {
 
 		$query = $wpdb->prepare( "INSERT INTO {$wpdb->prefix}usces_log ( `datetime`, `log`, `log_type`, `log_key` ) VALUES ( %s, %s, %s, %s )",
 			current_time( 'mysql' ),
-			usces_serialize( $post_data ),
+			usces_serialize( $this->omit_card_entry( $post_data ) ),
 			'acting_post_data',
 			$key
 		);

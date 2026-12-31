@@ -5420,7 +5420,62 @@ function usces_clearup_acting_log() {
 	$res   = $wpdb->query( $query );
 	// Logs named by a file ( 'unwritable' is the type they were kept with before ).
 	$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE log_type IN ( %s, %s ) AND datetime < %s", 'file_log', 'unwritable', $date ) );
+	// Post data kept before the 3-D Secure authentication and never taken back.
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_log WHERE log_type = %s AND datetime < %s", 'acting_post_data', $date ) );
+	wel_clearup_card_entry_log();
 	do_action( 'usces_clearup_acting_log', $res );
+}
+
+/**
+ * Clear old settlement logs. Runs until none is left, then never again.
+ *
+ * @since 2.12.14
+ */
+function wel_clearup_card_entry_log() {
+	global $wpdb;
+
+	if ( get_option( 'usces_card_entry_log_cleared' ) ) {
+		return;
+	}
+
+	$rows = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT `ID`, `datetime` FROM {$wpdb->prefix}usces_log WHERE `log_type` IN ( 'acting_post_data', 'acting_error', 'file_log', 'unwritable' ) AND (
+				( `log_type` = 'acting_post_data' AND `log` LIKE %s )
+				OR ( `log_type` = 'acting_error' AND `log` LIKE %s AND ( `log` LIKE %s OR `log` LIKE %s ) )
+				OR ( `log_type` IN ( 'file_log', 'unwritable' ) AND `log` LIKE %s AND `log` LIKE %s )
+			)",
+			'%' . $wpdb->esc_like( '"cardno":' ) . '%',
+			'%' . $wpdb->esc_like( '"cardno";' ) . '%',
+			'%' . $wpdb->esc_like( '"escott_card' ) . '%',
+			'%' . $wpdb->esc_like( '"welcart_card' ) . '%',
+			'%' . $wpdb->esc_like( '4MemChg NG' ) . '%',
+			'%' . $wpdb->esc_like( '[cardno] =>' ) . '%'
+		)
+	);
+	if ( ! is_array( $rows ) || '' !== $wpdb->last_error ) {
+		return;
+	}
+
+	// The latest ones may belong to a purchase in progress.
+	$date    = date_i18n( 'Y-m-d H:i:s', (int) current_time( 'timestamp' ) - HOUR_IN_SECONDS );
+	$cleared = true;
+	$ids     = array();
+	foreach ( $rows as $row ) {
+		if ( $row->datetime >= $date ) {
+			$cleared = false;
+		} else {
+			$ids[] = $row->ID;
+		}
+	}
+	foreach ( array_chunk( $ids, 500 ) as $chunk ) {
+		if ( false === $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}usces_log WHERE `ID` IN( " . implode( ',', array_fill( 0, count( $chunk ), '%d' ) ) . ' )', $chunk ) ) ) {
+			$cleared = false;
+		}
+	}
+	if ( $cleared ) {
+		update_option( 'usces_card_entry_log_cleared', 1 );
+	}
 }
 
 function usces_acting_key() {
